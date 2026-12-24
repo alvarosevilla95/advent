@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 1 || ! $1 =~ ^(0?[1-9]|1[0-2])$ ]]; then
+    echo "Usage: ./get_input DAY (1-12)" >&2
+    exit 1
+fi
+
+cd "$(dirname "$0")"
+day=$((10#$1))
+file="inputs/day$day.txt"
+if [[ -e $file ]]; then
+    echo "$file already exists" >&2
+    exit 1
+fi
+
+: "${AOC_SESSION:?Set AOC_SESSION to your Advent of Code session cookie}"
+mkdir -p inputs
+tmp=$(mktemp "$file.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+
+printf 'adventofcode.com\tFALSE\t/\tTRUE\t0\tsession\t%s\n' "$AOC_SESSION" |
+    curl --fail --silent --show-error --cookie - \
+        "https://adventofcode.com/2026/day/$day/input" --output "$tmp"
+if [[ ! -s $tmp ]] || grep -qi '^<!doctype html' "$tmp"; then
+    echo "Unexpected response from Advent of Code" >&2
+    exit 1
+fi
+mv "$tmp" "$file"

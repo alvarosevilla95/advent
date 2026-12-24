@@ -1,0 +1,3 @@
+/.blood/
+/inputs/*
+!/inputs/day0.txt

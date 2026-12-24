@@ -1,0 +1,25 @@
+namespace advent.day00
+
+// Each line counts socks of one color. Only matching colors make a pair.
+priv fn pairs(input: str) -> u64 fails { std.Malformed, std.Overflow } {
+    let total: u64 = 0
+    for line in input.lines() {
+        let socks = std.num.parse_u64(line)?
+        total += socks / 2
+    }
+    total
+}
+
+pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let input = std.sys.Fs.read_text("inputs/day0.txt")?
+    let answer = pairs(input)?
+    std.sys.Stdio.write_out("$answer pairs\n")?
+}
+
+test "leftovers of different colors cannot pair up" {
+    assert pairs("3\n5\n4\n")? == 5
+}
+
+test "an empty drawer has no pairs" {
+    assert pairs("")? == 0
+}

@@ -1,0 +1,4 @@
+Package {
+    name: "advent"
+    entry: "advent.day00.main"
+}
