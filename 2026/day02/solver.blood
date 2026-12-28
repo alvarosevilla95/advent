@@ -6,6 +6,18 @@ priv enum Color { Red, Orange, Yellow, Green, Blue, Violet }
 priv type ColorIndex = u64 where self < 6
 priv type Steps = u64 where self >= 1 && self <= 6
 
+priv fn Color.from_byte(byte: u8) -> Option<Color> {
+    match byte {
+        'r' => .Some(.Red)
+        'o' => .Some(.Orange)
+        'y' => .Some(.Yellow)
+        'g' => .Some(.Green)
+        'b' => .Some(.Blue)
+        'v' => .Some(.Violet)
+        _ => .None
+    }
+}
+
 priv fn Color.index(color: Color) -> ColorIndex {
     match color {
         .Red => 0
@@ -20,4 +32,28 @@ priv fn Color.index(color: Color) -> ColorIndex {
 priv fn distance(current: Color, target: Color) -> Steps {
     // Take one mandatory step, then count the remaining steps around the cycle.
     (target.index() + 5 - current.index()) % 6 + 1
+}
+
+@derive(Copy, Show)
+priv struct InvalidInstruction {
+    offset: u64
+    byte: u8
+}
+
+priv fn part_one(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
+    let end = if std.bytes.ends_with(input, "\r\n") { input.len() - 2 }
+        else if std.bytes.ends_with(input, "\n") { input.len() - 1 }
+        else { input.len() }
+
+    let current = Color.Red
+    let total: u64 = 0
+    for offset in 0..end {
+        let byte = input[offset]
+        let .Some(target) = Color.from_byte(byte) else {
+            fail InvalidInstruction { offset, byte }
+        }
+        total = total.checked_add(distance(current, target))?
+        current = target
+    }
+    total
 }

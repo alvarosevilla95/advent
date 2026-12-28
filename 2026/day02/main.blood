@@ -1,0 +1,15 @@
+namespace advent.day02
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, InvalidInstruction, std.Overflow }
+{
+    let path = "inputs/day2.txt"
+    let answer = if std.sys.Fs.exists(path)? {
+        let input = std.sys.Fs.read(path)?
+        part_one(input)?
+    } else {
+        part_one("obbvb")?
+    }
+    std.sys.Stdio.write_out("$answer\n")?
+}

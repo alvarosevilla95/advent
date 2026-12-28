@@ -140,3 +140,15 @@ Compare `median_ns_per_iter` across repeated runs on the same machine.
 bytes allocated per call, including memory freed before the call returns.
 For a first experiment, change only `std.text.lines_views(input)` to
 `input.lines()` and rerun the tests and benchmark.
+
+## Day 2 · Fulminating Farmland
+
+Run `blood run advent.day02.main` for Part 1. The [entry point](day02/main.blood)
+uses the example `obbvb` (16 steps) until you download `inputs/day2.txt`
+with `./get_input 2`.
+
+The [solver](day02/solver.blood) borrows the program as a byte slice. Each
+instruction selects the next waypoint of that color, so repeating a color
+costs a full lap. The `Steps` type constrains a move to 1–6 steps. The
+[tests](day02/solver_tests.blood) walk the cycle to check the direction and
+distance of all 36 transitions. Run `blood test day02/solver_tests.blood`.

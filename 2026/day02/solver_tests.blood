@@ -1,5 +1,31 @@
 namespace advent.day02
 
+test "the robot starts at red and follows the example programs" {
+    assert part_one("obbvb")? == 16
+    assert part_one("roygbv")? == 11
+    assert part_one("vbgyor")? == 30
+    assert part_one("vvvvvv")? == 35
+}
+
+test "a final line ending is not an instruction" {
+    assert part_one("r\n")? == 6
+    assert part_one("r\r\n")? == 6
+    assert part_one("")? == 0
+}
+
+test "invalid instructions report the first offending byte and offset" {
+    for input in ["obx", "ob\nv", "obé"] {
+        let rejected = try {
+            let _ = part_one(input)?
+            false
+        } catch {
+            InvalidInstruction { offset, byte } => offset == 2 && byte == input.byte(2)
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
 test "distance agrees with walking to the next waypoint for all 36 color pairs" {
     let cycle: [Color; 6] = [.Red, .Orange, .Yellow, .Green, .Blue, .Violet]
     for start in 0..cycle.len() {
