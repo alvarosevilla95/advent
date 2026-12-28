@@ -76,7 +76,7 @@ priv fn on_key(mut s: Inventory, ev: terminal.Event) -> tui.Action {
     .None
 }
 
-priv fn answer(ranking: Vec<(u64, u64)>) -> str {
+priv fn answer(ranking: advent.day01.Ranking) -> str {
     let product = advent.day01.id_product(ranking) catch {
         advent.day01.TooFewIds { .. } => return "Need 3 IDs"
         std.Overflow {} => return "Overflow"
@@ -85,15 +85,16 @@ priv fn answer(ranking: Vec<(u64, u64)>) -> str {
 }
 
 priv fn leaderboard(
-    mut v: tui.View<Msg>, ranking: Vec<(u64, u64)>, peak: u64, id_width: u16,
+    mut v: tui.View<Msg>, ranking: advent.day01.Ranking, peak: u64, id_width: u16,
     title: str, part: str, color: tui.Color, done: bool, roomy: bool,
 ) {
+    let entries = ranking.entries_view()
     v.col(width: .Fill, border: .Rounded, border_color: color, padding: .x(1)) { mut v =>
         v.text(title, foreground: color, bold: true)
         if roomy { v.spacer(.Fill, .fixed(1)) }
         for i in 0..3u64 {
-            if i < ranking.len() {
-                let (id, count) = ranking[i]
+            if i < entries.len() {
+                let (id, count) = entries[i]
                 v.row(width: .Fill, gap: 1) { mut v =>
                     v.text("#$id", width: .fixed(id_width), bold: true)
                     v.progress(permille: (count * 1000 / peak).to_u16(), foreground: color,
@@ -171,7 +172,8 @@ priv fn draw(s: Inventory, mut v: tui.View<Msg>) {
     }
     let most = advent.day01.top_3(s.counts) { a, b => a > b }
     let least = advent.day01.top_3(s.counts) { a, b => a < b }
-    let peak = if most.is_empty() { 1u64 } else { most[0].1 }
+    let leaders = most.entries_view()
+    let peak = if leaders.is_empty() { 1u64 } else { leaders[0].1 }
     v.col(width: .Fill, height: .Fill, align: .Center, justify: .Center) { mut v =>
         v.col(width: .Fill, max_width: 100, padding: .x(2), gap: if wide || rows >= 23 { 1 } else { 0 }) { mut v =>
             v.row(width: .Fill, justify: .SpaceBetween) { mut v =>

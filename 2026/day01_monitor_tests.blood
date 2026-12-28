@@ -81,3 +81,16 @@ test "similar IDs stay distinguishable" {
     assert app.contains("#123456")
     assert app.contains("#123457")
 }
+
+test "a warm redraw of the example needs no heap allocations" {
+    let s = inventory(advent.day01.example())?
+    let app = tui.TestApp.new<Msg>(80, 24)
+    advance(mut s, 13)
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+
+    let before = std.perf.heap_allocs()
+    let bytes = app.draw { mut v => frame(mut s, mut v) }
+    let allocations = std.perf.heap_allocs() - before
+    assert allocations == 0
+    assert bytes == 0
+}

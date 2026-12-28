@@ -13,7 +13,7 @@ test "both rankings agree with full stable sorts" {
         { counts =>
             let most = top_3(counts) { a, b => a > b }
             let least = top_3(counts) { a, b => a < b }
-            (most, least)
+            (most.entries_view().to_vec(), least.entries_view().to_vec())
         },
         { counts =>
             let most = counts.entries()
