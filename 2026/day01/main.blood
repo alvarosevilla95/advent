@@ -1,7 +1,29 @@
 namespace advent.day01
 
 pub fn example() -> str {
-    "57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76\n"
+    """
+    57
+    57
+    55
+    57
+    76
+    78
+    57
+    45
+    43
+    78
+    43
+    76
+    43
+    78
+    57
+    45
+    57
+    76
+    43
+    43
+    76
+    """
 }
 
 pub fn read_input() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
