@@ -1,0 +1,74 @@
+namespace advent.day02.farm
+
+@derive(Copy)
+priv enum Msg { Play, Back, Next, Seek(f32), Speed, Switch, Tick, Quit }
+
+priv struct Replay {
+    programs: Vec<advent.day02.Routes>
+    selected: u64 = 0
+    // A whole number is a stop. The fractional part is progress to the next one.
+    playhead: f32 = 0.0
+    speed: u64 = 1
+    last_ns: Option<u64> = .None
+    pending: bool = false
+}
+
+priv fn moves(s: Replay) -> u64 {
+    s.programs[s.selected].original.len() - 1
+}
+
+priv fn position(stops: [u64], playhead: f32) -> f32 {
+    let i = playhead.to_u64()
+    let start = stops[i].to_f32()
+    if i + 1 == stops.len() { return start }
+    let t = playhead - i.to_f32()
+    let eased = t * t * (3.0 - 2.0 * t)
+    start + (stops[i + 1].to_f32() - start) * eased
+}
+
+priv fn seek(mut s: Replay, to: f32) {
+    let end = moves(s).to_f32()
+    s.playhead = std.num.clamp(to, 0.0, end)
+    s.last_ns = .None
+}
+
+// Timer messages wake the app. The monotonic clock sets the actual pace.
+priv fn update(mut s: Replay, msg: Msg, now: u64, mut cmds: ui.Cmds<Msg>) {
+    if msg is .Tick { s.pending = false }
+    let end = moves(s).to_f32()
+    let playing = s.last_ns.is_some()
+    if s.last_ns is .Some(last) {
+        let elapsed = (now - last).to_f32() / 1000000000.0
+        s.playhead = std.num.min(end, s.playhead + elapsed * s.speed.to_f32())
+        s.last_ns = if s.playhead < end { .Some(now) } else { .None }
+    }
+    match msg {
+        .Play => {
+            if playing { s.last_ns = .None }
+            else if end > 0.0 {
+                if s.playhead == end { s.playhead = 0.0 }
+                s.last_ns = .Some(now)
+            }
+        }
+        .Back => seek(mut s, std.f32.ceil(s.playhead) - 1.0)
+        .Next => seek(mut s, std.f32.floor(s.playhead) + 1.0)
+        .Seek(to) => {
+            seek(mut s, to)
+            // Return arrow keys to the replay so they step one full instruction.
+            cmds.focus(ui.NO_KEY)
+        }
+        .Speed => { s.speed = if s.speed == 64 { 1 } else { s.speed * 4 } }
+        .Switch => {
+            s.selected = (s.selected + 1) % s.programs.len()
+            s.speed = if s.selected == 0 { 1 } else { 16 }
+            seek(mut s, 0.0)
+        }
+        .Quit => { cmds.quit(); return }
+        .Tick => {}
+    }
+    // A pause and resume can happen before the previous timer fires.
+    if s.last_ns.is_some() && !s.pending {
+        s.pending = true
+        cmds.after(std.time.millis(16), .Tick)
+    }
+}

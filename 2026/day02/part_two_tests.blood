@@ -6,6 +6,11 @@ priv fn check_rearrangement(input: [u8], expected: u64) fails { InvalidInstructi
     assert part_two_simd(input)? == expected
     assert part_two_swizzle(input)? == expected
     assert part_two_gather(input)? == expected
+    let paths = routes(input)?
+    let n = program(input).len()
+    assert paths.original.len() == n + 1 && paths.rearranged.len() == n + 1
+    assert paths.original[n] == part_one(input)?
+    assert paths.rearranged[n] == expected
 }
 
 test "the rearranged programs follow the greedy rule" {

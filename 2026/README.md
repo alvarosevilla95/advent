@@ -219,3 +219,29 @@ blood test day02
 blood test -k "stack order" --seeds 1000
 blood bench --json -k bench_two --samples 31 --warmup-ms 100 day02/bench.blood
 ```
+
+### Farm replay
+
+From `2026/`, run `blood run advent.day02.farm.main` to open a native
+window. On Apple Silicon the Nix shell selects the Command Line Tools SDK
+for Blood's AppKit and Metal host. Run `blood pkg fetch` after updating the
+lockfile.
+
+Press **Play** or **Space**. Both robots take one instruction per beat.
+On move three, the original program `rybryb` reaches step 10 while the
+rearranged program `rrbbyy` reaches step 16. They finish at 16 and 32.
+The underlined letter is the next destination.
+
+- Drag the timeline, use **←** and **→** to step, or **Home** and **End** to
+  jump to either end. Seeking pauses playback. **↺** returns to the start.
+- Click the speed to cycle through 1×, 4×, 16× and 64×. **Escape** quits.
+- With `inputs/day2.txt` present, **Example ⇄** switches to your program at
+  16×. Each lane follows its robot on long routes. Use the step counters to
+  compare distances once the tracks start scrolling.
+
+Start at [the entry point](day02/farm/main.blood). [Playback](day02/farm/playback.blood)
+handles messages and schedules the next tick. [The view](day02/farm/view.blood)
+draws the current state with Blood's UI controls, [track and robot
+shapes](day02/farm/track.blood) and [canvas scenery](day02/farm/scenery.blood).
+Run `blood test day02/farm` to exercise the clock, routes and controls without
+opening a window.

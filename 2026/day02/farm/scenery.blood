@@ -1,0 +1,108 @@
+namespace advent.day02.farm
+
+priv fn cloud(mut v: ui.View<Msg>, x: f32, y: f32, r: f32) {
+    dot(mut v, x - r, y, r * 0.76, 0xfff8df)
+    dot(mut v, x, y - r * 0.38, r, 0xfff8df)
+    dot(mut v, x + r, y, r * 0.62, 0xfff8df)
+    box(mut v, x - r * 2.7, y, r * 5.4, r * 0.78, r * 0.39, 0xfff8df)
+}
+
+priv fn tree(mut v: ui.View<Msg>, x: f32, y: f32, r: f32) {
+    box(mut v, x - 2.0, y - 2.0 * r, 4.0, r * 2.0, 1.0, 0x714b35)
+    box(mut v, x - r, y - 4.2 * r, r * 2.0, r * 3.5, r, 0x205647)
+    box(mut v, x - r, y - 4.2 * r, r * 1.35, r * 2.9, r * 0.67, 0x397c54)
+}
+
+priv fn line(mut c: ui.canvas.Ctx, x: f32, y: f32, x2: f32, y2: f32, width: f32, ink: u32) {
+    c.line(ui.canvas.Pt.new(x, y), ui.canvas.Pt.new(x2, y2),
+        ui.canvas.StrokeStyle { width, ink: rgb(ink), caps: ui.CAP_ROUND })
+}
+
+priv fn barn(mut v: ui.View<Msg>, x: f32, y: f32, r: f32) {
+    // The silo sits just behind the long side of the barn.
+    box(mut v, x + r * 1.4, y - r * 1.8, r * 0.63, r * 1.8, r * 0.32, 0x53483e)
+    box(mut v, x + r * 1.4, y - r * 1.48, r * 0.63, r * 1.48, 0.0, 0xffebbe)
+    box(mut v, x + r * 1.83, y - r * 1.48, r * 0.2, r * 1.48, 0.0, 0xdab488)
+    box(mut v, x, y - r, r * 1.88, r, 0.0, 0xb94936)
+    box(mut v, x, y - r, r, r, 0.0, 0xe56644)
+    box(mut v, x + r * 0.23, y - r * 0.6, r * 0.54, r * 0.6, 1.0, 0xffefc8)
+    box(mut v, x + r * 0.29, y - r * 0.54, r * 0.42, r * 0.54, 0.0, 0x884030)
+    for i in 0..2u64 {
+        let wx = x + (1.13 + i.to_f32() * 0.37) * r
+        box(mut v, wx, y - r * 0.69, r * 0.24, r * 0.33, 1.0, 0xffd485)
+        box(mut v, wx + 1.0, y - r * 0.66, r * 0.18, r * 0.23, 1.0, 0x503e32)
+    }
+}
+
+priv fn roof(mut c: ui.canvas.Ctx, x: f32, y: f32, r: f32) {
+    let peak = ui.canvas.Pt.new(x + 0.5 * r, y - 1.55 * r)
+    let end = ui.canvas.Pt.new(x + 1.42 * r, peak.y)
+    let right = ui.canvas.Pt.new(x + r, y - 0.98 * r)
+    let corner = ui.canvas.Pt.new(x + 1.98 * r, right.y)
+    c.tri_solid(ui.canvas.Pt.new(x, right.y), peak, right, rgb(0xe56644), 0)
+    c.tri_solid(peak, end, right, rgb(INK), 0)
+    c.tri_solid(right, end, corner, rgb(INK), 0)
+    line(mut c, x - r * 0.06, y - r * 0.97, peak.x, peak.y, r * 0.09, INK)
+    line(mut c, peak.x, peak.y, right.x, right.y, r * 0.09, INK)
+    for sign in [-1.0f32, 1.0f32] {
+        line(mut c, peak.x - r * 0.19 * sign, y - r * 0.51, peak.x + r * 0.19 * sign, y - 1.0, r * 0.045, 0xffedc8)
+    }
+}
+
+priv fn blades(mut c: ui.canvas.Ctx, x: f32, y: f32, r: f32, t: f32) {
+    for i in 0..4u64 {
+        let angle = 0.57 + t * 1.4 + i.to_f32() * 1.570796
+        let dx = r * std.f32.cos(angle)
+        let dy = r * std.f32.sin(angle)
+        line(mut c, x, y, x + dx, y + dy, 3.0, 0x7c4c31)
+        line(mut c, x + dx * 0.4 - dy * 0.09, y + dy * 0.4 + dx * 0.09,
+            x + dx - dy * 0.09, y + dy + dx * 0.09, r * 0.14, 0xfff3cf)
+    }
+    line(mut c, x, y, x + 0.1, y, r * 0.31, 0x704634)
+}
+
+priv fn landscape(mut v: ui.View<Msg>, w: f32, h: f32, t: f32) {
+    let style = v.style(ui.Style { radius: 12.0, bg: .Some(rgb(0x96d6db)), clip_children: true })
+    v.col("sky", ui.Box { h: .Fixed(h), style }) { mut v =>
+        let ground = h * 0.84
+        let r = std.num.min(h * 0.27, w * 0.065)
+        let house = w * 0.61
+        let mill = w * 0.85
+        let drift = std.f32.sin(t * 0.08) * 0.04 * w
+        dot(mut v, w * 0.21, h * 0.43, h * 0.31, 0xffde90)
+        dot(mut v, w * 0.21, h * 0.43, h * 0.275, 0xfff1b5)
+        cloud(mut v, w * 0.10 + drift, h * 0.32, r * 0.38)
+        cloud(mut v, w * 0.43 + drift, h * 0.23, r * 0.47)
+        cloud(mut v, w * 0.96 + drift, h * 0.17, r * 0.30)
+        // Overlapping rounded hills extend below the clipped landscape.
+        for i in 0..6u64 {
+            let x = (i.to_f32() - 0.7) * w * 0.22
+            let y = if i % 2 == 0 { h * 0.54 } else { h * 0.42 }
+            box(mut v, x, y, w * 0.36, w * 0.34, w * 0.16, 0x609c88)
+        }
+        for i in 0..4u64 {
+            let x = (i.to_f32() - 0.6) * w * 0.35
+            let y = if i % 2 == 0 { h * 0.49 } else { h * 0.61 }
+            box(mut v, x, y, w * 0.56, w * 0.32, w * 0.155, 0x387c61)
+        }
+        box(mut v, 0.0, ground - r * 0.45, w, h, 0.0, 0xaec859)
+        box(mut v, 0.0, ground, w, h, 0.0, 0xf0c465)
+        tree(mut v, w * 0.05, ground, r * 0.4)
+        tree(mut v, w * 0.09, ground, r * 0.25)
+        tree(mut v, house - r * 0.70, ground, r * 0.34)
+        tree(mut v, house - r * 0.27, ground, r * 0.23)
+        tree(mut v, w * 0.94, ground, r * 0.33)
+        tree(mut v, w * 0.98, ground, r * 0.24)
+        barn(mut v, house, ground, r)
+        box(mut v, mill - 0.26 * r, ground - 1.8 * r, r * 0.52, 1.8 * r, 4.0, 0xffefc9)
+        box(mut v, mill - 0.09 * r, ground - 0.47 * r, r * 0.18, r * 0.47, 2.0, 0x865038)
+        v.canvas("detail", ui.Size { w, h }) { mut c, _ =>
+            roof(mut c, house, ground, r)
+            blades(mut c, mill, ground - 1.78 * r, r * 0.97, t)
+            for i in 0..26u64 {
+                let x = (i.to_f32() - 1.0) * w / 23.0
+                line(mut c, x, ground + 3.0, x * 1.28 - 0.10 * w, h + 2.0, 5.0, 0xcc8c43)
+            }
+        }
+    }
+}

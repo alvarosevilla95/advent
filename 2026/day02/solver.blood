@@ -46,7 +46,7 @@ priv fn distance(current: Color, target: Color) -> Steps {
 }
 
 @derive(Copy, Show)
-priv struct InvalidInstruction {
+pub struct InvalidInstruction {
     offset: u64
     byte: u8
 }
@@ -76,20 +76,24 @@ priv fn part_one(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } 
     total
 }
 
-// The farthest remaining waypoint is the first available counterclockwise.
-// After reaching it, every repeat is a full lap.
-priv fn part_two_stacks(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
-    let bytes = program(input)
+priv fn color_counts(bytes: [u8]) -> [u64; 6] fails { InvalidInstruction } {
     let counts: [u64; 6] = [0; 6]
     for offset in 0..bytes.len() {
         let color = instruction(bytes[offset], offset)?
         counts[color.index()] += 1
     }
+    counts
+}
 
-    let order: [Color; 6] = [.Red, .Violet, .Blue, .Green, .Yellow, .Orange]
+// The farthest remaining waypoint is the first available counterclockwise.
+// After reaching it, every repeat is a full lap.
+priv const GREEDY_ORDER: [Color; 6] = [.Red, .Violet, .Blue, .Green, .Yellow, .Orange]
+
+priv fn part_two_stacks(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
+    let counts = color_counts(program(input))?
     let current = Color.Red
     let total: u64 = 0
-    for target in order {
+    for target in GREEDY_ORDER {
         let count = counts[target.index()]
         if count == 0 { continue }
         total = total.checked_add(distance(current, target))?
@@ -109,4 +113,35 @@ priv fn part_two_scalar(input: [u8]) -> u64 fails { InvalidInstruction, std.Over
         penalty = std.num.max(penalty, 6 - distance(.Red, color))
     }
     bytes.len().checked_mul(6)? - penalty
+}
+
+// Stop zero is the starting red waypoint. Store absolute positions so a
+// seek can sample either route directly, even halfway through a move.
+pub struct Routes {
+    original: Vec<u64>
+    rearranged: Vec<u64>
+}
+
+pub fn routes(input: [u8]) -> Routes fails { InvalidInstruction, std.Overflow } {
+    let bytes = program(input)
+    let original: Vec<u64> = [0]
+    let current = Color.Red
+    for i in 0..bytes.len() {
+        let target = instruction(bytes[i], i)?
+        original.push(original[i].checked_add(distance(current, target))?)
+        current = target
+    }
+
+    let counts = color_counts(bytes)?
+    let rearranged: Vec<u64> = [0]
+    current = .Red
+    let position: u64 = 0
+    for target in GREEDY_ORDER {
+        for _ in 0..counts[target.index()] {
+            position = position.checked_add(distance(current, target))?
+            rearranged.push(position)
+            current = target
+        }
+    }
+    Routes { original: move original, rearranged: move rearranged }
 }

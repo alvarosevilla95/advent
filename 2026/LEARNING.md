@@ -158,6 +158,22 @@ For generated tests, vary the alphabet as well as the length. Long random
 programs drawn from all six colors almost always contain orange and leave
 the other possible maxima poorly tested.
 
+### Day 2 · Our first native window
+
+The [farm replay](README.md#farm-replay) needs every stop, while the SIMD
+solver can discard the order. We store two vectors of cumulative distances,
+starting at zero. That costs linear space and lets us jump straight to
+any instruction. The fractional part of the playhead interpolates between
+neighboring stops. Seeking backward uses the same calculation as playing
+forward.
+
+The [app](day02/farm/main.blood) gives `ui.app.run` a state, a draw function
+and a message handler. `Cmds.after` requests a wakeup. The elapsed time
+comes from a monotonic clock, so a late timer doesn't slow the simulation.
+[Tests](day02/farm/playback_tests.blood) supply timestamps directly and
+route pointer and keyboard events through a headless `ui.Scene`.
+How would the two robots synchronize if each waypoint took one second?
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and

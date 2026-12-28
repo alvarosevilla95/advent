@@ -1,0 +1,98 @@
+namespace advent.day02.farm
+
+priv fn rgb(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
+
+priv fn box(mut v: ui.View<Msg>, x: f32, y: f32, w: f32, h: f32, r: f32, color: u32) {
+    let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(x, y, w, h), radius: r, fill: rgb(color) })
+}
+
+priv fn dot(mut v: ui.View<Msg>, x: f32, y: f32, radius: f32, color: u32) {
+    box(mut v, x - radius, y - radius, radius * 2.0, radius * 2.0, radius, color)
+}
+
+priv fn label(mut v: ui.View<Msg>, text: str, x: f32, y: f32, w: f32, size: f32, color: u32, align: ui.TextAlign) {
+    let _ = v.paint_text(text, ui.PaintText {
+        at: ui.Rect.new(x, y, w, 28.0), color: rgb(color)
+        font: ui.Font.aligned(size, ui.FACE_SEMIBOLD, align)
+    })
+}
+
+priv fn button(mut v: ui.View<Msg>, key: str, title: str, width: f32, primary: bool, msg: Msg) {
+    let style = v.style(ui.Style {
+        radius: 9.0
+        font: ui.Font.aligned(14.0, ui.FACE_SEMIBOLD, .Center)
+        color: .Some(rgb(if primary { 0x102f2c } else { 0xf7f2d8 }))
+        bg: .Some(rgb(if primary { 0xffcd68 } else { 0x274944 }))
+        hover_bg: .Some(rgb(if primary { 0xffde8e } else { 0x365c55 }))
+        pressed_bg: .Some(rgb(if primary { 0xecaa45 } else { 0x3f6c63 }))
+    })
+    v.button_box(key, title, .Fixed(width), .Fixed(36.0), style, msg)
+}
+
+priv fn controls(s: Replay, mut v: ui.View<Msg>, width: f32) {
+    let n = moves(s)
+    let at = std.f32.ceil(s.playhead).to_u64()
+    let play = if s.last_ns.is_some() { "Pause" } else if s.playhead == n.to_f32() { "Replay" } else { "Play" }
+    let narrow = width < 590.0
+    let track = if narrow { width } else { width - 430.0 }
+    let spec = ui.kit.SliderSpec { max: n.to_f32(), width: track, disabled: n == 0 }
+    if narrow {
+        ui.kit.slider(mut v, "timeline", "Instruction", s.playhead, spec, .Dark) { t => .Seek(t) }
+    }
+    v.row("controls", ui.Box { h: .Fixed(40.0), gap: 8.0, align: .Center }) { mut v =>
+        button(mut v, "start", "↺", 38.0, false, .Seek(0.0))
+        button(mut v, "prev", "‹", 38.0, false, .Back)
+        button(mut v, "play", play, 84.0, true, .Play)
+        button(mut v, "next", "›", 38.0, false, .Next)
+        if !narrow {
+            ui.kit.slider(mut v, "timeline", "Instruction", s.playhead, spec, .Dark) { t => .Seek(t) }
+        }
+        v.space()
+        let count = if narrow { "$at / $n" } else { "Move $at / $n" }
+        v.text("move", count, v.style(ui.Style { color: .Some(rgb(0xe6efdc)), font: ui.Font.sized(13.0, ui.FACE_MEDIUM) }))
+        button(mut v, "speed", "${s.speed}×", 58.0, false, .Speed)
+    }
+}
+
+priv fn draw(s: Replay, mut v: ui.View<Msg>) {
+    let w = v.width()
+    let h = v.height()
+    let width = w - 36.0
+    let root = v.style(ui.Style { bg: .Some(rgb(0x102e2b)), pad: ui.Insets.all(18.0) })
+    v.col("farm", ui.Box { h: .Fill, gap: 10.0, style: root }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Quit)
+        v.key(.Space, ui.Mods {}, .Play)
+        v.key(.Left, ui.Mods {}, .Back)
+        v.key(.Right, ui.Mods {}, .Next)
+        v.key(.Home, ui.Mods {}, .Seek(0.0))
+        v.key(.End, ui.Mods {}, .Seek(moves(s).to_f32()))
+        let compact = width < 590.0
+        let room = h - (if compact { 194.0 } else { 160.0 })
+        if width < 370.0 || room < 282.0 {
+            v.text("small", "Enlarge the window to see both routes", v.style(ui.Style { color: .Some(rgb(0xffedba)) }))
+            return
+        }
+        // On short windows give the two robots the space normally used by the skyline.
+        let sky = if room < 392.0 { 0.0f32 } else { std.num.min(room * 0.36, room - 292.0) }
+        let lane = if sky == 0.0 { (room + 10.0) * 0.5 } else { (room - sky) * 0.5 }
+        v.row("header", ui.Box { h: .Fixed(44.0), gap: 12.0, align: .Center }) { mut v =>
+            if !compact {
+                v.text("day", "DAY 02", v.style(ui.Style { color: .Some(rgb(0xffce70)), font: ui.Font.sized(13.0, ui.FACE_BOLD) }))
+            }
+            let size = if compact { 18.0 } else { 25.0 }
+            v.text("title", "Fulminating Farmland", v.style(ui.Style {
+                color: .Some(rgb(0xfffae5)), font: ui.Font.sized(size, ui.FACE_BOLD)
+            }))
+            v.space()
+            if s.programs.len() > 1 {
+                let source = if s.selected == 0 { "Example" } else { "Puzzle input" }
+                button(mut v, "source", "$source  ⇄", 136.0, false, .Switch)
+            }
+        }
+        if sky > 0.0 { landscape(mut v, width, sky, s.playhead) }
+        let paths = s.programs[s.selected]
+        track(mut v, "Original", paths.original, s.playhead, width, lane, 0x65dbd6)
+        track(mut v, "Rearranged", paths.rearranged, s.playhead, width, lane, 0xffc564)
+        controls(s, mut v, width)
+    }
+}

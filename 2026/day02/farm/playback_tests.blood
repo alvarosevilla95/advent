@@ -1,0 +1,129 @@
+namespace advent.day02.farm
+
+priv fn example_replay() -> Replay fails { advent.day02.InvalidInstruction, std.Overflow } {
+    let paths = advent.day02.routes("rybryb\r\n")?
+    Replay { programs: [move paths] }
+}
+
+test "two robots reach different waypoints on the same clock" {
+    let s = example_replay()?
+    let routes = s.programs[0]
+    assert routes.original == [0, 6, 8, 10, 12, 14, 16]
+    assert routes.rearranged == [0, 6, 12, 16, 22, 26, 32]
+    assert position(routes.original, 1.5) == 7.0
+    assert position(routes.rearranged, 1.5) == 9.0
+    assert position(routes.rearranged, 6.0) == 32.0
+}
+
+test "pause, seek and resume preserve one outstanding wakeup" {
+    let s = example_replay()?
+    let cmds = ui.Cmds.new<Msg>()
+    update(mut s, .Play, 0, mut cmds)
+    update(mut s, .Play, 250000000, mut cmds)
+    assert s.playhead == 0.25
+    update(mut s, .Play, 5000000000, mut cmds)
+    assert cmds.len() == 1
+    assert cmds.pop() is .Some(.After { msg: .Tick, .. })
+    update(mut s, .Tick, 5250000000, mut cmds)
+    assert s.playhead == 0.5
+    update(mut s, .Seek(2.5), 5250000000, mut cmds)
+    assert s.last_ns.is_none()
+    assert cmds.pop() is .Some(.Focus { .. })
+    let _ = cmds.pop()
+    update(mut s, .Tick, 6000000000, mut cmds)
+    assert s.playhead == 2.5 && cmds.is_empty()
+    update(mut s, .Back, 6000000000, mut cmds)
+    assert s.playhead == 2.0
+    update(mut s, .Next, 6000000000, mut cmds)
+    assert s.playhead == 3.0
+    update(mut s, .Speed, 6000000000, mut cmds)
+    update(mut s, .Play, 6000000000, mut cmds)
+    let _ = cmds.pop()
+    update(mut s, .Tick, 7000000000, mut cmds)
+    assert s.playhead == 6.0 && s.last_ns.is_none() && cmds.is_empty()
+    update(mut s, .Play, 8000000000, mut cmds)
+    assert s.playhead == 0.0 && s.last_ns.is_some()
+}
+
+priv fn test_on(mut s: Replay, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    update(mut s, msg, 0, mut cmds)
+    move cmds
+}
+
+test "headless window routes clicks, arrow keys and timeline drags" {
+    let s = example_replay()?
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(128, 960.0, 680.0)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert sh.core.gpu.error is .None
+    assert sh.core.fb.strokes.len() > 0
+    let bar = ui.key("farm").child("controls")
+    let .Some(next) = scene.rect_of(bar.child("next")) else { assert false; return }
+    scene.input_with(mut s, .Down { x: next.x + 10.0, y: next.y + 10.0 }, draw, test_on)
+    scene.input_with(mut s, .Up { x: next.x + 10.0, y: next.y + 10.0 }, draw, test_on)
+    assert s.playhead == 1.0
+    scene.input_with(mut s, .Key { key: .Right }, draw, test_on)
+    assert s.playhead == 2.0
+    let .Some(slider) = scene.rect_of(bar.child("timeline").child("action")) else { assert false; return }
+    let y = slider.y + 12.0
+    scene.input_with(mut s, .Down { x: slider.x + 10.0, y }, draw, test_on)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Move { x: slider.x + 8.0 + (slider.w - 16.0) * 0.25, y }, draw, test_on)
+    assert s.playhead == 1.5
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Move { x: slider.x + slider.w * 0.5, y }, draw, test_on)
+    assert s.playhead == 3.0
+    scene.input_with(mut s, .Up { x: slider.x + slider.w * 0.5, y }, draw, test_on)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Key { key: .Right }, draw, test_on)
+    assert s.playhead == 4.0
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert sh.core.gpu.error is .None
+}
+
+test "switching programs resets both lanes and resizing keeps the timeline available" {
+    let s = example_replay()?
+    let bytes = Vec.filled<u8>(932, 'o')
+    s.programs.push(advent.day02.routes(bytes)?)
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(128, 960.0, 680.0)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Key { key: .End }, draw, test_on)
+    assert s.playhead == 6.0
+    let source = ui.key("farm").child("header").child("source")
+    scene.input_with(mut s, .Activate { id: source }, draw, test_on)
+    assert s.selected == 1 && s.playhead == 0.0 && s.speed == 16
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Key { key: .End }, draw, test_on)
+    assert s.playhead == 932.0
+    assert position(s.programs[1].original, s.playhead) == 5587.0
+    scene.input_with(mut s, .Resize { width: 470.0, height: 510.0 }, draw, test_on)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert scene.rect_of(ui.key("farm").child("timeline")) is .Some(_)
+    assert sh.core.gpu.error is .None
+    scene.input_with(mut s, .Key { key: .Home }, draw, test_on)
+    assert s.playhead == 0.0
+}
+
+test "Space starts the timer chain and pausing lets the last timer drain" {
+    let s = example_replay()?
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(128, 960.0, 680.0)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Key { key: .Space }, draw, test_on)
+    assert s.last_ns.is_some() && scene.later.len() == 1
+    let now = scene.later[0].due_ns
+    scene.input_with(mut s, .Tick { now_ns: now }, draw, { mut state, move msg, move cmds =>
+        update(mut state, msg, now, mut cmds)
+        move cmds
+    })
+    assert s.playhead > 0.0 && scene.later.len() == 1
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Key { key: .Space }, draw, { mut state, move msg, move cmds =>
+        update(mut state, msg, now, mut cmds)
+        move cmds
+    })
+    assert s.last_ns.is_none()
+    scene.input_with(mut s, .Tick { now_ns: now + 20000000 }, draw, test_on)
+    assert scene.later.is_empty() && !s.pending
+}
