@@ -1,0 +1,47 @@
+namespace advent.day03
+
+@derive(Copy, Show)
+pub struct InvalidMap {
+    row: u64
+    col: u64
+}
+
+priv fn parse(input: str) -> std.BitMatrix fails { InvalidMap, std.Overflow } {
+    let rows = std.text.lines_views(input)
+    if rows.len() == 0 || rows[0].len() == 0 { fail InvalidMap { row: 0, col: 0 } }
+    let width = rows[0].len()
+    let forest = std.BitMatrix.new(rows.len(), width)
+    // A matrix larger than MAX_WORDS comes back as 0 by 0.
+    if forest.rows() == 0 { fail std.Overflow {} }
+    for y in 0..rows.len() {
+        let row = rows[y]
+        if row.len() != width {
+            fail InvalidMap { row: y, col: std.num.min(row.len(), width) }
+        }
+        for x in 0..width {
+            match row.byte(x) {
+                '#' => { let _ = forest.set(y, x) }
+                '.' => {}
+                _ => fail InvalidMap { row: y, col: x }
+            }
+        }
+    }
+    forest
+}
+
+priv fn count_squares(forest: std.BitMatrix) -> u64 {
+    let total: u64 = 0
+    for y in 0..forest.rows() {
+        forest.row_for_each_set(y) { x =>
+            let limit = std.num.min(forest.rows() - y, forest.cols() - x)
+            for side in 1..limit {
+                if forest.get(y, x + side)
+                    && forest.get(y + side, x)
+                    && forest.get(y + side, x + side) {
+                    total += 1
+                }
+            }
+        }
+    }
+    total
+}

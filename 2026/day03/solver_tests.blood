@@ -1,0 +1,64 @@
+namespace advent.day03
+
+test "squares can share corners and contain other trees" {
+    assert count_squares(parse(example())?) == 5
+    assert count_squares(parse("#####\n#####\n#####\n#####\n#####")?) == 30
+    assert count_squares(parse("#..#\n.##.\n.##.\n#..#")?) == 2
+}
+
+test "rectangles and single rows do not count" {
+    assert count_squares(parse("#.#\r\n#.#\r\n")?) == 0
+    assert count_squares(parse("####")?) == 0
+}
+
+test "a forest must be nonempty, rectangular and use only tree and ground cells" {
+    for (input, y, x) in [("", 0u64, 0u64), ("\n", 0, 0), ("#.\n#", 1, 1), ("#x", 0, 1)] {
+        let rejected = try {
+            let _ = parse(input)?
+            false
+        } catch {
+            InvalidMap { row, col } => row == y && col == x
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+priv fn rotate_clockwise(forest: std.BitMatrix) -> std.BitMatrix {
+    let rotated = std.BitMatrix.new(forest.cols(), forest.rows())
+    for y in 0..forest.rows() {
+        for x in 0..forest.cols() {
+            if forest.get(y, x) {
+                let _ = rotated.set(x, forest.rows() - 1 - y)
+            }
+        }
+    }
+    rotated
+}
+
+test "three occupied corners still leave a square incomplete" {
+    let forest = parse("#.\n##")?
+    let rotated = rotate_clockwise(forest)
+    assert rotated == parse("##\n#.")?
+    assert count_squares(forest) == 0
+    assert count_squares(rotated) == 0
+}
+
+@tag("vm")
+test "a quarter turn preserves the number of squares" (seed: u64, mut t: std.Tape) {
+    let width = t.uint_span(1, 10)
+    // Give the shrinker a span for each row so it can remove whole rows.
+    let rows = t.vec(10) { mut draw =>
+        let row = ""
+        for _ in 0..width { row.push(if draw.bool() { "#" } else { "." }) }
+        row
+    }
+    if rows.len() == 0 {
+        t.reject()
+        return
+    }
+    let input = std.text.join(rows, "\n")
+    t.show("forest", input)
+    let forest = parse(input)?
+    assert count_squares(forest) == count_squares(rotate_clockwise(forest))
+}

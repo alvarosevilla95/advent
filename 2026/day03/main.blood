@@ -1,0 +1,21 @@
+namespace advent.day03
+
+priv fn example() -> str {
+    """
+    #.#.#
+    .....
+    #.#.#
+    .....
+    #.#.#
+    """
+}
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, InvalidMap, std.Overflow }
+{
+    let path = "inputs/day3.txt"
+    let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
+    let answer = count_squares(parse(input)?)
+    std.sys.Stdio.write_out("$answer\n")?
+}
