@@ -161,8 +161,24 @@ From this directory, ask Blood for assembly interleaved with source lines.
 blood profile advent.day02.main --release --fn advent.day02.main --asm
 ```
 
-Search for `target.index()`. Blood 0.0.25 inlined `distance` into `main` on
-Apple Silicon, so filtering for `distance` alone found no function.
-The value before `% 6` is between 0 and 10. A single comparison and a
-conditional select (`csel`) suffice to keep it or subtract six. Look a few
-instructions further for the separate overflow check on the running total.
+Search for `COLOR_BY_BYTE` and `target.index()`. Blood 0.0.25 inlined
+`distance` into `main` on Apple Silicon, so filtering for `distance` alone
+found no function. The compiler evaluates `build_color_table()` in the
+`const` initializer. The loop loads a single byte from the table and checks
+for `.None` before calculating the distance.
+
+### Comparing the two decoders
+
+The [benchmarks](day02/bench.blood) time Part 1 on two sizes of mixed
+program and one program that repeats red. Input generation and file I/O
+stay outside the timer.
+
+```sh
+blood bench --json --samples 31 --warmup-ms 100 day02/bench.blood
+```
+
+For the original version, replace `COLOR_BY_BYTE[byte.to_u64()]` in
+`part_one` with `Color.from_byte(byte)` in a scratch copy. Rerun both
+commands. Even the code for `% 6` changed on our machine. The direct
+`match` version used a comparison and conditional select (`csel`), while
+the table version used a multiply, shift and multiply-subtract.

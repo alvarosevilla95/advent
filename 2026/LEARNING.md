@@ -63,12 +63,21 @@ fails. The refined types express two different ranges, 0–5 for a color
 index and 1–6 for a movement. Reversing the direction still satisfied
 both types, but the [walking test](day02/solver_tests.blood) caught it.
 
-**What did the types cost?** On Apple Silicon with Blood 0.0.25, replacing
+**What did the types cost?** With the original `match` decoder on
+Apple Silicon and Blood 0.0.25, replacing
 both refined return types with `u64` produced identical machine code for
 the 40 instructions of the [release loop](README.md#reading-the-optimized-loop).
 The byte parser still rejects unknown colors and the sum still checks for
 overflow. Would the optimizer see the same bounds if the indices came
 directly from a file?
+
+**Can we do the parsing at compile time?** We can evaluate the same
+`Color.from_byte` function for every possible input byte in a `const`
+initializer. The resulting `[Option<Color>; 256]` occupied 256 bytes
+in this build. Blood used the spare value 6 for `.None`. This is a
+compiler representation detail, so the solver still matches on `.Some`.
+The [decoder benchmarks](README.md#comparing-the-two-decoders) let us
+test how the pattern of colors affects the benefit of the lookup.
 
 ## Ideas for later days
 

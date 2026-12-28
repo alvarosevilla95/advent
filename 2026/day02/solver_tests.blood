@@ -1,5 +1,7 @@
 namespace advent.day02
 
+priv const CYCLE: [Color; 6] = [.Red, .Orange, .Yellow, .Green, .Blue, .Violet]
+
 test "the robot starts at red and follows the example programs" {
     assert part_one("obbvb")? == 16
     assert part_one("roygbv")? == 11
@@ -27,14 +29,26 @@ test "invalid instructions report the first offending byte and offset" {
 }
 
 test "distance agrees with walking to the next waypoint for all 36 color pairs" {
-    let cycle: [Color; 6] = [.Red, .Orange, .Yellow, .Green, .Blue, .Violet]
-    for start in 0..cycle.len() {
+    for start in 0..CYCLE.len() {
         let position = start
-        for walked in 1..=cycle.len() {
+        for walked in 1..=CYCLE.len() {
             position += 1
-            if position == cycle.len() { position = 0 }
-            let steps: u64 = distance(cycle[start], cycle[position])
+            if position == CYCLE.len() { position = 0 }
+            let steps: u64 = distance(CYCLE[start], CYCLE[position])
             assert steps == walked
         }
     }
+}
+
+test "only the six waypoint bytes name a color" {
+    let alphabet = "roygbv"
+    for i in 0..CYCLE.len() {
+        let byte = alphabet.byte(i)
+        assert COLOR_BY_BYTE[byte.to_u64()] == .Some(CYCLE[i])
+    }
+    let valid: u64 = 0
+    for entry in COLOR_BY_BYTE {
+        if entry.is_some() { valid += 1 }
+    }
+    assert valid == CYCLE.len()
 }

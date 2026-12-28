@@ -18,6 +18,17 @@ priv fn Color.from_byte(byte: u8) -> Option<Color> {
     }
 }
 
+// Evaluate the decoder once per possible byte when the compiler builds the constant.
+priv const COLOR_BY_BYTE: [Option<Color>; 256] = build_color_table()
+
+priv fn build_color_table() -> [Option<Color>; 256] {
+    let table: [Option<Color>; 256] = [.None; 256]
+    for i in 0..table.len() {
+        table[i] = Color.from_byte(i.to_u8())
+    }
+    table
+}
+
 priv fn Color.index(color: Color) -> ColorIndex {
     match color {
         .Red => 0
@@ -49,7 +60,7 @@ priv fn part_one(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } 
     let total: u64 = 0
     for offset in 0..end {
         let byte = input[offset]
-        let .Some(target) = Color.from_byte(byte) else {
+        let .Some(target) = COLOR_BY_BYTE[byte.to_u64()] else {
             fail InvalidInstruction { offset, byte }
         }
         total = total.checked_add(distance(current, target))?
