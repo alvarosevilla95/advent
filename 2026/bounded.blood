@@ -1,0 +1,37 @@
+namespace advent
+
+// Blood needs a literal array length. Keep that choice local to the owner.
+@derive(Copy)
+pub struct BoundedVec3<T: std.Copy> {
+    priv slots: [T; 3]
+    priv used: u64 = 0
+}
+
+// The initial value fills unused slots. Only the occupied prefix is visible.
+pub fn BoundedVec3.new<T: std.Copy>(fill: T) -> BoundedVec3<T> {
+    BoundedVec3 { slots: [fill; 3] }
+}
+
+pub fn BoundedVec3.view_of<T: std.Copy>(v: BoundedVec3<T>) -> [T] {
+    v.slots[..v.used]
+}
+
+pub fn BoundedVec3.insert_top_k<T: std.Copy>(
+    mut v: BoundedVec3<T>, item: T, beats: (T, T) -> bool,
+) {
+    v.used = insert_top_k(mut v.slots, v.used, item, beats)
+}
+
+// Keep a sorted prefix in caller-owned storage. Return its new length.
+// A strict comparator leaves earlier entries ahead of later ties.
+pub fn insert_top_k<T: std.Copy>(
+    mut slots: [T], used: u64, item: T, beats: (T, T) -> bool,
+) -> u64 requires used <= slots.len() {
+    let pos = used
+    while pos > 0 && beats(item, slots[pos - 1]) {
+        if pos < slots.len() { slots[pos] = slots[pos - 1] }
+        pos -= 1
+    }
+    if pos < slots.len() { slots[pos] = item }
+    std.num.min(used + 1, slots.len())
+}

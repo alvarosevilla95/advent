@@ -64,6 +64,13 @@ IDs, then the three least common. Both parts borrow the same frequency map.
 The `beats` callback in [top_3](day01.blood) compares counts. Strict `>` and
 `<` keep tied entries in first-seen order.
 
+The [leaderboard storage](bounded.blood) separates two kinds of reuse.
+Blood 0.0.22 requires literal array lengths, so `BoundedVec3<T>` owns three
+inline slots for any `Copy` element type. Its `view_of()` lends only the
+occupied prefix. The insertion function takes a mutable slice and the
+current length. The [collection tests](bounded_tests.blood) use that same
+function with five slots. Run them with `blood test bounded_tests.blood`.
+
 ### North Pole Express
 
 Run the [inventory monitor](day01_monitor.blood) in an interactive terminal.

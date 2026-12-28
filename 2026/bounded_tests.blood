@@ -1,0 +1,29 @@
+namespace advent
+
+test "unused slots stay hidden even when zero is a valid entry" {
+    let v = BoundedVec3.new(0u8)
+    assert v.view_of().is_empty()
+    v.insert_top_k(0) { a, b => a < b }
+    assert v.view_of().len() == 1
+    for n in 1..=3u64 { v.insert_top_k(n.to_u8()) { a, b => a < b } }
+    assert v.view_of().to_vec() == [0, 1, 2]
+}
+
+test "a late leader displaces the last tie without reordering the rest" {
+    let v = BoundedVec3.new((0u64, 0u64))
+    for id in 1..=4u64 {
+        v.insert_top_k((id, 2)) { a, b => a.1 > b.1 }
+    }
+    v.insert_top_k((5, 3)) { a, b => a.1 > b.1 }
+    assert v.view_of().to_vec() == [(5, 3), (1, 2), (2, 2)]
+}
+
+test "the same insertion works with five slots" {
+    let slots: [u64; 5] = [0; 5]
+    let used: u64 = 0
+    for n in 1..=7u64 {
+        used = insert_top_k(mut slots, used, n) { a, b => a > b }
+    }
+    assert used == 5
+    assert slots[..used].to_vec() == [7, 6, 5, 4, 3]
+}

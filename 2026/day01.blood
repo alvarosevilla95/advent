@@ -23,29 +23,10 @@ pub fn frequencies(input: str) -> Map<u64, u64>
     counts
 }
 
-@derive(Copy)
-pub struct Ranking {
-    priv slots: [(u64, u64); 3]
-    priv used: u64 = 0
-}
-
-pub fn Ranking.entries_view(r: Ranking) -> [(u64, u64)] {
-    r.slots[0..r.used]
-}
-
-pub fn top_3(counts: Map<u64, u64>, beats: (u64, u64) -> bool) -> Ranking {
-    let best = Ranking { slots: [(0, 0); 3] }
+pub fn top_3(counts: Map<u64, u64>, beats: (u64, u64) -> bool) -> advent.BoundedVec3<(u64, u64)> {
+    let best = advent.BoundedVec3.new((0u64, 0u64))
     counts.for_each { id, count =>
-        // Shift only strictly outranked entries, preserving the order of ties.
-        let pos = best.used
-        while pos > 0 && beats(count, best.slots[pos - 1].1) {
-            if pos < best.slots.len() { best.slots[pos] = best.slots[pos - 1] }
-            pos -= 1
-        }
-        if pos < best.slots.len() {
-            best.slots[pos] = (id, count)
-            best.used = std.num.min(best.used + 1, best.slots.len())
-        }
+        best.insert_top_k((id, count)) { a, b => beats(a.1, b.1) }
     }
     best
 }
@@ -55,8 +36,7 @@ pub struct TooFewIds {
     found: u64
 }
 
-pub fn id_product(ranking: Ranking) -> u64 fails { std.Overflow, TooFewIds } {
-    let top = ranking.entries_view()
+pub fn id_product(top: [(u64, u64)]) -> u64 fails { std.Overflow, TooFewIds } {
     if top.len() < 3 { fail TooFewIds { found: top.len() } }
     top[0].0
         .checked_mul(top[1].0)?
@@ -65,12 +45,12 @@ pub fn id_product(ranking: Ranking) -> u64 fails { std.Overflow, TooFewIds } {
 
 priv fn part_one(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds } {
     let most = top_3(counts) { a, b => a > b }
-    id_product(most)?
+    id_product(most.view_of())?
 }
 
 priv fn part_two(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds } {
     let least = top_3(counts) { a, b => a < b }
-    id_product(least)?
+    id_product(least.view_of())?
 }
 
 pub fn main()
