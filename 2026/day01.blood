@@ -24,10 +24,10 @@ priv fn frequencies(input: str) -> Map<u64, u64>
     counts
 }
 
-priv fn top_3(counts: Map<u64, u64>) -> Vec<(u64, u64)> {
+priv fn top_3(counts: Map<u64, u64>, beats: (u64, u64) -> bool) -> Vec<(u64, u64)> {
     let best: Vec<(u64, u64)> = Vec.with_capacity(3)
     counts.for_each { id, count =>
-        best.insert_top_k((id, count), 3, { a, b => a.1 > b.1 })
+        best.insert_top_k((id, count), 3) { a, b => beats(a.1, b.1) }
     }
     best
 }
@@ -37,24 +37,31 @@ priv struct TooFewIds {
     found: u64
 }
 
-priv fn part_one(input: str) -> u64
-    fails { std.Malformed, std.Overflow, TooFewIds }
-{
-    let counts = frequencies(input)?
-    let top = top_3(counts)
+priv fn id_product(top: Vec<(u64, u64)>) -> u64 fails { std.Overflow, TooFewIds } {
     if top.len() < 3 { fail TooFewIds { found: top.len() } }
     top[0].0
         .checked_mul(top[1].0)?
         .checked_mul(top[2].0)?
 }
 
+priv fn part_one(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds } {
+    let most = top_3(counts) { a, b => a > b }
+    id_product(most)?
+}
+
+priv fn part_two(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds } {
+    let least = top_3(counts) { a, b => a < b }
+    id_product(least)?
+}
+
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, std.Overflow, TooFewIds }
 {
-    let input = read_input()?
-    let answer = part_one(input)?
-    std.sys.Stdio.write_out("$answer\n")?
+    let counts = frequencies(read_input()?)?
+    let one = part_one(counts)?
+    let two = part_two(counts)?
+    std.sys.Stdio.write_out("$one\n$two\n")?
 }
 
 test "use the example until the puzzle input is available" {
@@ -105,8 +112,9 @@ test "appending an ID changes only its count" (seed: u64, mut t: std.Tape) {
 }
 
 test "three containers with only two distinct IDs" {
+    let counts = frequencies("57\n57\n55\n")?
     let rejected = try {
-        let _ = part_one("57\n57\n55\n")?
+        let _ = part_one(counts)?
         false
     } catch {
         TooFewIds { found } => found == 2
@@ -117,8 +125,9 @@ test "three containers with only two distinct IDs" {
 }
 
 test "product overflow is a typed failure" {
+    let counts = frequencies("18446744073709551615\n2\n3\n")?
     let overflowed = try {
-        let _ = part_one("18446744073709551615\n2\n3\n")?
+        let _ = part_one(counts)?
         false
     } catch {
         std.Overflow {} => true
@@ -127,6 +136,8 @@ test "product overflow is a typed failure" {
     assert overflowed
 }
 
-test "part one example" {
-    assert part_one(example())? == 186276
+test "both parts use the same inventory" {
+    let counts = frequencies(example())?
+    assert part_one(counts)? == 186276
+    assert part_two(counts)? == 193050
 }

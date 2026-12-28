@@ -57,7 +57,14 @@ Each day gets its own namespace so every file can have a `main` and tests.
 3. Run `blood test day01.blood` and `blood run advent.day01.main`.
    Use `blood test` to run the whole year.
 
-## Day 1 · How small is the bug?
+## Day 1 · Dusty Shed
+
+`blood run advent.day01.main` prints the product for the three most common
+IDs, then the three least common. Both parts borrow the same frequency map.
+The `beats` callback in [top_3](day01.blood) compares counts. Strict `>` and
+`<` keep tied entries in first-seen order.
+
+### How small is the bug?
 
 The [frequency properties](day01.blood) use `t.vec` so the shrinker can
 remove whole IDs. Try the same seed on a scratch copy with `count += 2`.
@@ -71,8 +78,8 @@ blood test -k "every container" --fuzz 500
 blood test day01_tests.blood
 ```
 
-The [differential test](day01_tests.blood) checks `top_3` against a full
-stable sort, including ties. It uses the test-only [verify package](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/verify).
+The [differential test](day01_tests.blood) checks both rankings against
+full stable sorts, including ties. It uses the test-only [verify package](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/verify).
 Run `blood pkg fetch` once on a fresh checkout to fetch the locked dependency.
 
 ### Measuring Part 1

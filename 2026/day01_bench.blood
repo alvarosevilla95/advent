@@ -13,8 +13,13 @@ priv fn benchmark_input() -> str {
     input
 }
 
+// Keep parsing and counting in the timed work, as in the original Part 1 benchmark.
+priv fn solve_part_one(input: str) -> u64 fails { std.Malformed, std.Overflow, TooFewIds } {
+    part_one(frequencies(input)?)?
+}
+
 test "benchmark input has a known answer" {
-    assert part_one(benchmark_input())? == 101 * 233 * 499
+    assert solve_part_one(benchmark_input())? == 101 * 233 * 499
 }
 
 pub fn bench_part_one(mut b: std.perf.Bencher) -> u64 {
@@ -22,7 +27,7 @@ pub fn bench_part_one(mut b: std.perf.Bencher) -> u64 {
     b.set_bytes_per_iter(input.len())
     let checksum: u64 = 0
     while b.step() {
-        let answer = (part_one(input) ?? 0).black_box()
+        let answer = (solve_part_one(input) ?? 0).black_box()
         assert answer == 101 * 233 * 499
         checksum = checksum.wrapping_add(answer)
     }
