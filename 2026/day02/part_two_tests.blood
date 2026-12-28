@@ -1,0 +1,100 @@
+namespace advent.day02
+
+priv fn check_rearrangement(input: [u8], expected: u64) fails { InvalidInstruction, std.Overflow } {
+    assert part_two_stacks(input)? == expected
+    assert part_two_scalar(input)? == expected
+    assert part_two_simd(input)? == expected
+}
+
+test "the rearranged programs follow the greedy rule" {
+    check_rearrangement("rybryb", 32)?
+    check_rearrangement("vrvbvg", 33)?
+    check_rearrangement("groovyyoyo", 55)?
+    check_rearrangement("roygbvroygbvroygbv", 103)?
+    check_rearrangement("", 0)?
+    check_rearrangement("r\r\n", 6)?
+    check_rearrangement("o\n", 1)?
+    assert solve("obbvb")? == (16, 25)
+}
+
+// Apply the puzzle rule literally. Scan all six destinations on every move
+// and take the last one we can still visit, without assuming a stack order.
+priv fn greedy(input: [u8]) -> u64 {
+    let colors = "roygbv"
+    let remaining: [u64; 256] = [0; 256]
+    for byte in input { remaining[byte.to_u64()] += 1 }
+    let walked: u64 = 0
+    for _ in 0..input.len() {
+        let best: u64 = 0
+        for steps in 1..=6u64 {
+            let candidate = colors.byte((walked + steps) % 6)
+            if remaining[candidate.to_u64()] > 0 { best = steps }
+        }
+        walked += best
+        remaining[colors.byte(walked % 6).to_u64()] -= 1
+    }
+    walked
+}
+
+@tag("vm")
+test "stack order, scalar and SIMD agree on generated programs" (seed: u64, mut t: std.Tape) {
+    // Vary the available colors so long programs don't all contain orange.
+    let available = t.uint_span(1, 6)
+    let input = t.vec(128) { mut draw => "rvbgyo".byte(draw.pick(available)) }
+    check_rearrangement(input, greedy(input))?
+}
+
+test "skipping intermediate colors preserves the penalty" {
+    // Keep one final color. Replace any subset of earlier stops with red
+    // so the number of instructions stays the same.
+    let order = "rvbgyo"
+    check_rearrangement("rrrrrr", 36)?
+    for last in 1..6u64 {
+        for mask in 0..(1u64 << (last - 1)) {
+            let input = Vec.filled<u8>(6, 'r')
+            for i in 1..last {
+                if mask & (1u64 << (i - 1)) != 0 { input[i] = order.byte(i) }
+            }
+            input[last] = order.byte(last)
+            check_rearrangement(input, 36 - last)?
+        }
+    }
+}
+
+test "every lane can supply the maximum, including in a partial block" {
+    for size in 1..=33u64 {
+        let input = Vec.filled<u8>(size, 'r')
+        check_rearrangement(input, size * 6)?
+        for i in 0..size {
+            input[i] = 'o'
+            check_rearrangement(input, size * 6 - 5)?
+            input[i] = 'r'
+        }
+    }
+}
+
+@derive(Copy)
+priv enum Strategy { Stacks, Scalar, Simd }
+
+test "the first invalid byte is reported even after the largest valid penalty" {
+    let strategies: [Strategy; 3] = [.Stacks, .Scalar, .Simd]
+    for offset in 0..=33u64 {
+        let input = Vec.filled<u8>(35, 'o')
+        input[offset] = 255
+        input[offset + 1] = 'x'
+        for strategy in strategies {
+            let rejected = try {
+                let _ = match strategy {
+                    .Stacks => part_two_stacks(input)?
+                    .Scalar => part_two_scalar(input)?
+                    .Simd => part_two_simd(input)?
+                }
+                false
+            } catch {
+                InvalidInstruction { offset: at, byte } => at == offset && byte == 255
+                _ => ?
+            }
+            assert rejected
+        }
+    }
+}

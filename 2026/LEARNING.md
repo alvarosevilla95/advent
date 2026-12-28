@@ -119,6 +119,25 @@ line instead of three. Both loops used one load per movement. ARM64's
 instruction. Four alternating runs per version showed no consistent speed
 advantage across the three programs.
 
+### Day 2 · Fulminating Farmland, Part 2
+
+**A change of algorithm exposed parallel work.** In Part 1 each distance
+depends on two consecutive colors. In Part 2 the penalties telescope.
+Only the largest penalty matters, so each instruction can be scored
+independently. Read the [three approaches](README.md#skipping-colors-in-part-2)
+alongside the [literal greedy simulation](day02/part_two_tests.blood).
+
+The [SIMD loop](day02/simd.blood) keeps 16 maxima and reduces them once at
+the end. Padding the tail with red contributes zero. Invalid bytes score
+six, higher than any color, and trigger a scalar pass to find the first
+bad offset. In Blood 0.0.25 the final ordinary loop over the lanes compiled
+to the single ARM64 instruction `umaxv.16b`. Which other reductions will
+the compiler recognize on its own?
+
+For generated tests, vary the alphabet as well as the length. Long random
+programs drawn from all six colors almost always contain orange and leave
+the other possible maxima poorly tested.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and

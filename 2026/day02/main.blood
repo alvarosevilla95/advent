@@ -1,15 +1,19 @@
 namespace advent.day02
 
+priv fn solve(input: [u8]) -> (u64, u64) fails { InvalidInstruction, std.Overflow } {
+    (part_one(input)?, part_two_simd(input)?)
+}
+
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, InvalidInstruction, std.Overflow }
 {
     let path = "inputs/day2.txt"
-    let answer = if std.sys.Fs.exists(path)? {
+    let (one, two) = if std.sys.Fs.exists(path)? {
         let input = std.sys.Fs.read(path)?
-        part_one(input)?
+        solve(input)?
     } else {
-        part_one("obbvb")?
+        solve("obbvb")?
     }
-    std.sys.Stdio.write_out("$answer\n")?
+    std.sys.Stdio.write_out("$one\n$two\n")?
 }

@@ -51,20 +51,62 @@ priv struct InvalidInstruction {
     byte: u8
 }
 
-priv fn part_one(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
-    let end = if std.bytes.ends_with(input, "\r\n") { input.len() - 2 }
-        else if std.bytes.ends_with(input, "\n") { input.len() - 1 }
-        else { input.len() }
+priv fn program(input: [u8]) -> [u8] from { input } {
+    if std.bytes.ends_with(input, "\r\n") { return input[..input.len() - 2] }
+    if std.bytes.ends_with(input, "\n") { return input[..input.len() - 1] }
+    input
+}
 
+priv fn instruction(byte: u8, offset: u64) -> Color fails { InvalidInstruction } {
+    let .Some(color) = COLOR_BY_BYTE[byte.to_u64()] else {
+        fail InvalidInstruction { offset, byte }
+    }
+    color
+}
+
+priv fn part_one(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
+    let bytes = program(input)
     let current = Color.Red
     let total: u64 = 0
-    for offset in 0..end {
-        let byte = input[offset]
-        let .Some(target) = COLOR_BY_BYTE[byte.to_u64()] else {
-            fail InvalidInstruction { offset, byte }
-        }
+    for offset in 0..bytes.len() {
+        let target = instruction(bytes[offset], offset)?
         total = total.checked_add(distance(current, target))?
         current = target
     }
     total
+}
+
+// The farthest remaining waypoint is the first available counterclockwise.
+// After reaching it, every repeat is a full lap.
+priv fn part_two_stacks(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
+    let bytes = program(input)
+    let counts: [u64; 6] = [0; 6]
+    for offset in 0..bytes.len() {
+        let color = instruction(bytes[offset], offset)?
+        counts[color.index()] += 1
+    }
+
+    let order: [Color; 6] = [.Red, .Violet, .Blue, .Green, .Yellow, .Orange]
+    let current = Color.Red
+    let total: u64 = 0
+    for target in order {
+        let count = counts[target.index()]
+        if count == 0 { continue }
+        total = total.checked_add(distance(current, target))?
+        total = total.checked_add((count - 1).checked_mul(6)?)?
+        current = target
+    }
+    total
+}
+
+// Each change of color costs the difference between successive penalties.
+// Those differences telescope, leaving only the last (largest) penalty.
+priv fn part_two_scalar(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
+    let bytes = program(input)
+    let penalty: u64 = 0
+    for offset in 0..bytes.len() {
+        let color = instruction(bytes[offset], offset)?
+        penalty = std.num.max(penalty, 6 - distance(.Red, color))
+    }
+    bytes.len().checked_mul(6)? - penalty
 }

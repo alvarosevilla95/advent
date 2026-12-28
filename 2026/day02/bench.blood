@@ -13,11 +13,11 @@ priv fn mixed_program(size: u64) -> Vec<u8> {
     input
 }
 
-priv fn measure(mut b: std.perf.Bencher, input: [u8], expected: u64) -> u64 {
+priv fn measure(mut b: std.perf.Bencher, input: [u8], expected: u64, run: [u8] -> u64) -> u64 {
     b.set_bytes_per_iter(input.len())
     let checksum: u64 = 0
     while b.step() {
-        let answer = (part_one(input) ?? 0).black_box()
+        let answer = run(input).black_box()
         assert answer == expected
         checksum = checksum.wrapping_add(answer)
     }
@@ -25,13 +25,38 @@ priv fn measure(mut b: std.perf.Bencher, input: [u8], expected: u64) -> u64 {
 }
 
 pub fn bench_mixed(mut b: std.perf.Bencher) -> u64 {
-    measure(mut b, mixed_program(932), 3346)
+    measure(mut b, mixed_program(932), 3346) { input => part_one(input) ?? 0 }
 }
 
 pub fn bench_long(mut b: std.perf.Bencher) -> u64 {
-    measure(mut b, mixed_program(32768), 114366)
+    measure(mut b, mixed_program(32768), 114366) { input => part_one(input) ?? 0 }
 }
 
 pub fn bench_repeat(mut b: std.perf.Bencher) -> u64 {
-    measure(mut b, Vec.filled<u8>(932, 'r'), 932 * 6)
+    measure(mut b, Vec.filled<u8>(932, 'r'), 932 * 6) { input => part_one(input) ?? 0 }
+}
+
+// Both mixed fixtures contain orange, so the final penalty is five.
+pub fn bench_two_stacks(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, mixed_program(932), 5587) { input => part_two_stacks(input) ?? 0 }
+}
+
+pub fn bench_two_scalar(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, mixed_program(932), 5587) { input => part_two_scalar(input) ?? 0 }
+}
+
+pub fn bench_two_simd(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, mixed_program(932), 5587) { input => part_two_simd(input) ?? 0 }
+}
+
+pub fn bench_two_stacks_long(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, mixed_program(32768), 196603) { input => part_two_stacks(input) ?? 0 }
+}
+
+pub fn bench_two_scalar_long(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, mixed_program(32768), 196603) { input => part_two_scalar(input) ?? 0 }
+}
+
+pub fn bench_two_simd_long(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, mixed_program(32768), 196603) { input => part_two_simd(input) ?? 0 }
 }

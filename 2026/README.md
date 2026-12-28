@@ -143,9 +143,9 @@ For a first experiment, change only `std.text.lines_views(input)` to
 
 ## Day 2 · Fulminating Farmland
 
-Run `blood run advent.day02.main` for Part 1. The [entry point](day02/main.blood)
-uses the example `obbvb` (16 steps) until you download `inputs/day2.txt`
-with `./get_input 2`.
+Run `blood run advent.day02.main` for both parts. The [entry point](day02/main.blood)
+uses the example `obbvb` (16 and 25 steps) until you download
+`inputs/day2.txt` with `./get_input 2`.
 
 The [solver](day02/solver.blood) borrows the program as a byte slice. Each
 instruction selects the next waypoint of that color, so repeating a color
@@ -158,11 +158,11 @@ distance of all 36 transitions. Run `blood test day02/solver_tests.blood`.
 From this directory, ask Blood for assembly interleaved with source lines.
 
 ```sh
-blood profile advent.day02.main --release --fn advent.day02.main --asm
+blood profile advent.day02.main --release --fn advent.day02.solve --asm
 ```
 
 Search for `COLOR_BY_BYTE` and `target.index()`. Blood 0.0.25 inlined
-`distance` into `main` on Apple Silicon, so filtering for `distance` alone
+`distance` into `solve` on Apple Silicon, so filtering for `distance` alone
 found no function. The compiler evaluates `build_color_table()` in the
 `const` initializer. The loop loads a single byte from the table and checks
 for `.None` before calculating the distance.
@@ -174,11 +174,34 @@ program and one program that repeats red. Input generation and file I/O
 stay outside the timer.
 
 ```sh
-blood bench --json --samples 31 --warmup-ms 100 day02/bench.blood
+blood bench --json -k bench_mixed --samples 31 --warmup-ms 100 day02/bench.blood
 ```
 
+Change the filter to `bench_long` or `bench_repeat` for the other inputs.
 For the original version, replace `COLOR_BY_BYTE[byte.to_u64()]` in
-`part_one` with `Color.from_byte(byte)` in a scratch copy. Rerun both
+`instruction` with `Color.from_byte(byte)` in a scratch copy. Rerun both
 commands. Even the code for `% 6` changed on our machine. The direct
 `match` version used a comparison and conditional select (`csel`), while
 the table version used a multiply, shift and multiply-subtract.
+
+### Skipping colors in Part 2
+
+The greedy robot uses up each color before moving on. The [stack and
+scalar solvers](day02/solver.blood) take advantage of that in different ways.
+The first counts instructions and visits nonempty stacks in `rvbgyo` order.
+The second assigns each color its position in that order, starting at zero.
+Moving from position `a` to `b` costs `b - a` steps off a full lap. Skipping
+violet on the way from red to blue changes two losses of one to a single
+loss of two. Either way, the losses add up to the largest position present.
+
+The CLI uses the [SIMD version](day02/simd.blood) to find that maximum
+16 bytes at a time. In the assembly above, look for `cmeq.16b` (compare
+16 bytes), `umax.16b` (keep 16 running maxima) and `umaxv.16b` (collapse
+them to one byte). The [tests](day02/part_two_tests.blood) compare all
+three solvers with a robot that checks every possible step on every move.
+
+```sh
+blood test day02
+blood test -k "stack order" --seeds 1000
+blood bench --json -k bench_two --samples 31 --warmup-ms 100 day02/bench.blood
+```

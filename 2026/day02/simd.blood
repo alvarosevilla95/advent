@@ -1,0 +1,32 @@
+namespace advent.day02
+
+// The index in this string is the number of steps lost from a full lap.
+// An unknown byte keeps the value 6, larger than every valid penalty.
+priv fn penalties(block: simd<u8, 16>) -> simd<u8, 16> {
+    let colors = "rvbgyo"
+    let result = std.simd.u8x16.splat(6)
+    for i in 0..colors.len() {
+        let matches = block == colors.byte(i)
+        result = std.simd.u8x16.select(matches, std.simd.u8x16.splat(i.to_u8()), result)
+    }
+    result
+}
+
+priv fn part_two_simd(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
+    let bytes = program(input)
+    let maxima = std.simd.u8x16.splat(0)
+    let offset: u64 = 0
+    while offset < bytes.len() {
+        // Red pads a partial block with zero penalties. Only real bytes count.
+        let block = std.simd.u8x16.load_tail(bytes, offset, 'r')
+        maxima = std.simd.u8x16.max(maxima, penalties(block))
+        offset += 16
+    }
+    let penalty: u8 = 0
+    for lane in std.simd.u8x16.to_array(maxima) {
+        penalty = std.num.max(penalty, lane)
+    }
+    // On malformed input, let the scalar decoder locate the first bad byte.
+    if penalty == 6 { return part_two_scalar(input)? }
+    bytes.len().checked_mul(6)? - penalty.to_u64()
+}
