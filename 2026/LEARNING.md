@@ -124,7 +124,7 @@ advantage across the three programs.
 **A change of algorithm exposed parallel work.** In Part 1 each distance
 depends on two consecutive colors. In Part 2 the penalties telescope.
 Only the largest penalty matters, so each instruction can be scored
-independently. Read the [four approaches](README.md#skipping-colors-in-part-2)
+independently. Read the [five approaches](README.md#skipping-colors-in-part-2)
 alongside the [literal greedy simulation](day02/part_two_tests.blood).
 
 The [SIMD loop](day02/simd.blood) keeps 16 maxima and reduces them once at
@@ -145,6 +145,14 @@ On the M5 Max the 932-instruction synthetic benchmark took 32.5 ns
 per solve versus 90.6 ns with the comparison decoder. Both used the same
 reduction and tail handling. These are medians of three run medians with
 31 samples each, excluding file I/O.
+
+**What if the table lives in memory?** The [software gather](day02/simd.blood)
+uses a full 256-byte table. In the M5 Max release binary we inspected,
+the six valid entries occupied one cache line. The CPU still had to
+extract the indices and load 16 individual bytes per block. In a paired
+rerun on the 932-instruction fixture, the full Part 2 solve took 147.8 ns
+with software gather and 32.8 ns with swizzle. This measures the NEON
+implementation. A CPU with native gather would need its own experiment.
 
 For generated tests, vary the alphabet as well as the length. Long random
 programs drawn from all six colors almost always contain orange and leave

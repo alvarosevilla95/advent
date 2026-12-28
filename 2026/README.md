@@ -196,7 +196,8 @@ loss of two. Either way, the losses add up to the largest position present.
 
 The [SIMD solvers](day02/simd.blood) share a loop that finds the maximum
 16 bytes at a time. The CLI uses `part_two_swizzle`. Compare `bench_two_simd`
-(six comparisons) with `bench_two_swizzle` (two register lookups) on the
+(six comparisons), `bench_two_swizzle` (two register lookups) and
+`bench_two_gather` (16 indexed byte loads from a 256-byte table) on the
 same 932 instructions. The `_long` variants use 32,768 instructions.
 
 In the ARM64 assembly above, look for two `tbl.16b` instructions. One
@@ -204,8 +205,14 @@ retrieves the expected character and one retrieves its penalty. The
 `cmeq.16b` comparison rejects lookalikes such as `c` in the slot for `b`.
 Then `umax.16b` keeps 16 running maxima and `umaxv.16b` collapses them to
 one byte. The [tests](day02/part_two_tests.blood) check all 256 byte
-values before reduction and compare all four solvers with a robot that
+values before reduction and compare all five solvers with a robot that
 checks every possible step on every move.
+
+To inspect the software gather on Apple Silicon, change `part_two_swizzle`
+to `part_two_gather` in a scratch copy of [main.blood](day02/main.blood)
+and rerun the assembly command. NEON has no general memory gather
+instruction. Look for `umov.b` extracting the indices and `ld1.b` loading
+individual lanes. Use `--hw` on the benchmark for a separate counter run.
 
 ```sh
 blood test day02

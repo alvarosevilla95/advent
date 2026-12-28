@@ -42,12 +42,37 @@ priv fn swizzle_penalties(block: simd<u8, 16>) -> simd<u8, 16> {
     std.simd.u8x16.select(block == expected, penalties, std.simd.u8x16.splat(INVALID))
 }
 
+priv const PENALTY_BY_BYTE: [u8; 256] = build_byte_penalties()
+
+priv fn build_byte_penalties() -> [u8; 256] {
+    let table: [u8; 256] = [INVALID; 256]
+    for i in 0..COLORS.len() {
+        table[COLORS.byte(i).to_u64()] = i.to_u8()
+    }
+    table
+}
+
+// NEON has no general memory gather. Use each byte as an index into
+// the full table, then pack the results for the same SIMD reduction.
+priv fn gather_penalties(block: simd<u8, 16>) -> simd<u8, 16> {
+    let bytes = std.simd.u8x16.to_array(block)
+    let result: [u8; 16] = [0; 16]
+    for lane in 0..bytes.len() {
+        result[lane] = PENALTY_BY_BYTE[bytes[lane].to_u64()]
+    }
+    std.simd.u8x16.from_array(result)
+}
+
 priv fn part_two_simd(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
     reduce_penalties(input) { block => compare_penalties(block) }?
 }
 
 priv fn part_two_swizzle(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
     reduce_penalties(input) { block => swizzle_penalties(block) }?
+}
+
+priv fn part_two_gather(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
+    reduce_penalties(input) { block => gather_penalties(block) }?
 }
 
 priv fn reduce_penalties(
