@@ -49,6 +49,10 @@ pub fn bench_two_simd(mut b: std.perf.Bencher) -> u64 {
     measure(mut b, mixed_program(932), 5587) { input => part_two_simd(input) ?? 0 }
 }
 
+pub fn bench_two_swizzle(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, mixed_program(932), 5587) { input => part_two_swizzle(input) ?? 0 }
+}
+
 pub fn bench_two_stacks_long(mut b: std.perf.Bencher) -> u64 {
     measure(mut b, mixed_program(32768), 196603) { input => part_two_stacks(input) ?? 0 }
 }
@@ -59,4 +63,8 @@ pub fn bench_two_scalar_long(mut b: std.perf.Bencher) -> u64 {
 
 pub fn bench_two_simd_long(mut b: std.perf.Bencher) -> u64 {
     measure(mut b, mixed_program(32768), 196603) { input => part_two_simd(input) ?? 0 }
+}
+
+pub fn bench_two_swizzle_long(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, mixed_program(32768), 196603) { input => part_two_swizzle(input) ?? 0 }
 }

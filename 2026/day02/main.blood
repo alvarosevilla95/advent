@@ -1,7 +1,7 @@
 namespace advent.day02
 
 priv fn solve(input: [u8]) -> (u64, u64) fails { InvalidInstruction, std.Overflow } {
-    (part_one(input)?, part_two_simd(input)?)
+    (part_one(input)?, part_two_swizzle(input)?)
 }
 
 pub fn main()

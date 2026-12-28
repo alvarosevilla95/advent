@@ -4,6 +4,7 @@ priv fn check_rearrangement(input: [u8], expected: u64) fails { InvalidInstructi
     assert part_two_stacks(input)? == expected
     assert part_two_scalar(input)? == expected
     assert part_two_simd(input)? == expected
+    assert part_two_swizzle(input)? == expected
 }
 
 test "the rearranged programs follow the greedy rule" {
@@ -73,14 +74,32 @@ test "every lane can supply the maximum, including in a partial block" {
     }
 }
 
+test "swizzle agrees with comparisons for all 256 bytes before reduction" {
+    // A maximum could hide an incorrect lane. Compare the decoded bytes directly.
+    for batch in 0..16u64 {
+        let bytes: [u8; 16] = [0; 16]
+        for i in 0..16u64 { bytes[i] = (16 * batch + i).to_u8() }
+        let block = std.simd.u8x16.from_array(bytes)
+        let actual = swizzle_penalties(block)
+        let expected = compare_penalties(block)
+        assert std.simd.boolx16.all(actual == expected)
+    }
+}
+
 @derive(Copy)
-priv enum Strategy { Stacks, Scalar, Simd }
+priv enum Strategy { Stacks, Scalar, Simd, Swizzle }
 
 test "the first invalid byte is reported even after the largest valid penalty" {
-    let strategies: [Strategy; 3] = [.Stacks, .Scalar, .Simd]
+    // Exercise both a non-ASCII byte and a collision with the slot for blue.
+    check_invalid_byte(255)?
+    check_invalid_byte('c')?
+}
+
+priv fn check_invalid_byte(invalid: u8) fails { std.Overflow } {
+    let strategies: [Strategy; 4] = [.Stacks, .Scalar, .Simd, .Swizzle]
     for offset in 0..=33u64 {
         let input = Vec.filled<u8>(35, 'o')
-        input[offset] = 255
+        input[offset] = invalid
         input[offset + 1] = 'x'
         for strategy in strategies {
             let rejected = try {
@@ -88,10 +107,11 @@ test "the first invalid byte is reported even after the largest valid penalty" {
                     .Stacks => part_two_stacks(input)?
                     .Scalar => part_two_scalar(input)?
                     .Simd => part_two_simd(input)?
+                    .Swizzle => part_two_swizzle(input)?
                 }
                 false
             } catch {
-                InvalidInstruction { offset: at, byte } => at == offset && byte == 255
+                InvalidInstruction { offset: at, byte } => at == offset && byte == invalid
                 _ => ?
             }
             assert rejected

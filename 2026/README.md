@@ -194,11 +194,18 @@ Moving from position `a` to `b` costs `b - a` steps off a full lap. Skipping
 violet on the way from red to blue changes two losses of one to a single
 loss of two. Either way, the losses add up to the largest position present.
 
-The CLI uses the [SIMD version](day02/simd.blood) to find that maximum
-16 bytes at a time. In the assembly above, look for `cmeq.16b` (compare
-16 bytes), `umax.16b` (keep 16 running maxima) and `umaxv.16b` (collapse
-them to one byte). The [tests](day02/part_two_tests.blood) compare all
-three solvers with a robot that checks every possible step on every move.
+The [SIMD solvers](day02/simd.blood) share a loop that finds the maximum
+16 bytes at a time. The CLI uses `part_two_swizzle`. Compare `bench_two_simd`
+(six comparisons) with `bench_two_swizzle` (two register lookups) on the
+same 932 instructions. The `_long` variants use 32,768 instructions.
+
+In the ARM64 assembly above, look for two `tbl.16b` instructions. One
+retrieves the expected character and one retrieves its penalty. The
+`cmeq.16b` comparison rejects lookalikes such as `c` in the slot for `b`.
+Then `umax.16b` keeps 16 running maxima and `umaxv.16b` collapses them to
+one byte. The [tests](day02/part_two_tests.blood) check all 256 byte
+values before reduction and compare all four solvers with a robot that
+checks every possible step on every move.
 
 ```sh
 blood test day02

@@ -1,25 +1,65 @@
 namespace advent.day02
 
-// The index in this string is the number of steps lost from a full lap.
-// An unknown byte keeps the value 6, larger than every valid penalty.
-priv fn penalties(block: simd<u8, 16>) -> simd<u8, 16> {
-    let colors = "rvbgyo"
-    let result = std.simd.u8x16.splat(6)
-    for i in 0..colors.len() {
-        let matches = block == colors.byte(i)
+// The index is the penalty. Unknown bytes must outrank all valid penalties.
+priv const COLORS: str = "rvbgyo"
+priv const INVALID: u8 = 6
+
+priv fn compare_penalties(block: simd<u8, 16>) -> simd<u8, 16> {
+    let result = std.simd.u8x16.splat(INVALID)
+    for i in 0..COLORS.len() {
+        let matches = block == COLORS.byte(i)
         result = std.simd.u8x16.select(matches, std.simd.u8x16.splat(i.to_u8()), result)
     }
     result
 }
 
+@derive(Copy)
+priv struct PenaltyTables {
+    expected: [u8; 16]
+    penalties: [u8; 16]
+}
+
+priv const TABLES: PenaltyTables = build_penalty_tables()
+
+priv fn build_penalty_tables() -> PenaltyTables {
+    let expected: [u8; 16] = [0; 16]
+    let penalties: [u8; 16] = [INVALID; 16]
+    for i in 0..COLORS.len() {
+        let byte = COLORS.byte(i)
+        let slot = ((byte >> 1) & 0x0f).to_u64()
+        assert penalties[slot] == INVALID
+        expected[slot] = byte
+        penalties[slot] = i.to_u8()
+    }
+    PenaltyTables { expected, penalties }
+}
+
+priv fn swizzle_penalties(block: simd<u8, 16>) -> simd<u8, 16> {
+    // Bits 1 through 4 separate the six colors, but 'c' still shares a slot with 'b'.
+    let slots = (block >> 1u8) & 0x0fu8
+    let expected = std.simd.u8x16.swizzle(std.simd.u8x16.from_array(TABLES.expected), slots)
+    let penalties = std.simd.u8x16.swizzle(std.simd.u8x16.from_array(TABLES.penalties), slots)
+    std.simd.u8x16.select(block == expected, penalties, std.simd.u8x16.splat(INVALID))
+}
+
 priv fn part_two_simd(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
+    reduce_penalties(input) { block => compare_penalties(block) }?
+}
+
+priv fn part_two_swizzle(input: [u8]) -> u64 fails { InvalidInstruction, std.Overflow } {
+    reduce_penalties(input) { block => swizzle_penalties(block) }?
+}
+
+priv fn reduce_penalties(
+    input: [u8], decode: simd<u8, 16> -> simd<u8, 16>,
+) -> u64 fails { InvalidInstruction, std.Overflow } {
     let bytes = program(input)
     let maxima = std.simd.u8x16.splat(0)
     let offset: u64 = 0
     while offset < bytes.len() {
         // Red pads a partial block with zero penalties. Only real bytes count.
         let block = std.simd.u8x16.load_tail(bytes, offset, 'r')
-        maxima = std.simd.u8x16.max(maxima, penalties(block))
+        maxima = std.simd.u8x16.max(maxima, decode(block))
         offset += 16
     }
     let penalty: u8 = 0
@@ -27,6 +67,6 @@ priv fn part_two_simd(input: [u8]) -> u64 fails { InvalidInstruction, std.Overfl
         penalty = std.num.max(penalty, lane)
     }
     // On malformed input, let the scalar decoder locate the first bad byte.
-    if penalty == 6 { return part_two_scalar(input)? }
+    if penalty == INVALID { return part_two_scalar(input)? }
     bytes.len().checked_mul(6)? - penalty.to_u64()
 }
