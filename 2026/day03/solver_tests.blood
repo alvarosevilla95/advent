@@ -62,3 +62,20 @@ test "a quarter turn preserves the number of squares" (seed: u64, mut t: std.Tap
     let forest = parse(input)?
     assert count_squares(forest) == count_squares(rotate_clockwise(forest))
 }
+
+@tag("vm")
+test "a full forest contains every possible square" (seed: u64, mut t: std.Tape) {
+    let width = t.uint_span(1, 12)
+    let height = t.uint_span(1, 12)
+    let forest = std.BitMatrix.new(height, width)
+    for y in 0..height {
+        for x in 0..width { let _ = forest.set(y, x) }
+    }
+
+    // For a fixed side, each legal column pairs with every legal row.
+    let expected: u64 = 0
+    for side in 1..std.num.min(width, height) {
+        expected += (width - side) * (height - side)
+    }
+    assert count_squares(forest) == expected
+}
