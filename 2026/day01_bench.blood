@@ -1,0 +1,30 @@
+namespace advent.day01
+
+// 2,012 rows and 500 distinct IDs, with three unambiguous winners.
+priv fn benchmark_input() -> str {
+    let input = ""
+    for i in 0..2000u64 {
+        let id = 100 + i % 500
+        input.push("$id\n")
+    }
+    for i in 0..6u64 { input.push("101\n") }
+    for i in 0..4u64 { input.push("233\n") }
+    for i in 0..2u64 { input.push("499\n") }
+    input
+}
+
+test "benchmark input has a known answer" {
+    assert part_one(benchmark_input())? == 101 * 233 * 499
+}
+
+pub fn bench_part_one(mut b: std.perf.Bencher) -> u64 {
+    let input = benchmark_input()
+    b.set_bytes_per_iter(input.len())
+    let checksum: u64 = 0
+    while b.step() {
+        let answer = (part_one(input) ?? 0).black_box()
+        assert answer == 101 * 233 * 499
+        checksum = checksum.wrapping_add(answer)
+    }
+    checksum
+}

@@ -56,3 +56,39 @@ Each day gets its own namespace so every file can have a `main` and tests.
    sock example and tests with your own.
 3. Run `blood test day01.blood` and `blood run advent.day01.main`.
    Use `blood test` to run the whole year.
+
+## Day 1 · How small is the bug?
+
+The [frequency properties](day01.blood) use `t.vec` so the shrinker can
+remove whole IDs. Try the same seed on a scratch copy with `count += 2`.
+Blood can reduce the failing case to two identical IDs. Run the printed
+`--replay` command while the bug is still present.
+
+```sh
+blood test -k "every container" --seed 0
+blood test -k "every container" -k "appending an ID" --seeds 1000
+blood test -k "every container" --fuzz 500
+blood test day01_tests.blood
+```
+
+The [differential test](day01_tests.blood) checks `top_3` against a full
+stable sort, including ties. It uses the test-only [verify package](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/verify).
+Run `blood pkg fetch` once on a fresh checkout to fetch the locked dependency.
+
+### Measuring Part 1
+
+```sh
+blood test day01_bench.blood
+blood bench --json --samples 31 --warmup-ms 100 day01_bench.blood
+```
+
+The [benchmark](day01_bench.blood) builds synthetic input before the first
+`b.step()`. Each iteration includes parsing, counting, ranking and multiplying.
+It checks the answer and feeds it through `black_box()` into a checksum.
+File I/O and fixture construction stay outside the timer.
+
+Compare `median_ns_per_iter` across repeated runs on the same machine.
+`allocs_per_iter` counts heap allocations and `heap_bytes_per_iter` sums the
+bytes allocated per call, including memory freed before the call returns.
+For a first experiment, change only `std.text.lines_views(input)` to
+`input.lines()` and rerun the tests and benchmark.

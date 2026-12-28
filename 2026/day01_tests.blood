@@ -1,0 +1,20 @@
+namespace advent.day01
+
+test "top three agrees with a full stable sort" {
+    verify.compare<Map<u64, u64>, Vec<(u64, u64)>>(
+        .{ name: "top_3", seed: 1, trials: 100 },
+        { mut t =>
+            let counts: Map<u64, u64> = Map.new()
+            let n = t.pick(32)
+            // A small range of counts exercises ties, including at the cutoff.
+            for id in 0..n { counts.insert(id, t.uint_span(1, 8)) }
+            counts
+        },
+        { counts => top_3(counts) },
+        { counts =>
+            let ranked = counts.entries()
+            ranked.sort_by { a, b => b.1.cmp(a.1) }
+            ranked.slice(0, std.num.min(3, ranked.len()))
+        },
+    )
+}
