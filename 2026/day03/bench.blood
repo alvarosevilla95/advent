@@ -15,8 +15,17 @@ priv fn benchmark_forest(percent: u64) -> std.BitMatrix {
     forest
 }
 
-priv fn measure(mut b: std.perf.Bencher, percent: u64, solve: std.BitMatrix -> u64) -> u64 {
-    let forest = benchmark_forest(percent)
+priv fn checkerboard() -> std.BitMatrix {
+    let forest = std.BitMatrix.new(512, 512)
+    for y in 0..forest.rows() {
+        for x in 0..forest.cols() {
+            if (x + y) % 2 == 0 { let _ = forest.set(y, x) }
+        }
+    }
+    forest
+}
+
+priv fn measure(mut b: std.perf.Bencher, forest: std.BitMatrix, solve: std.BitMatrix -> u64) -> u64 {
     let expected = count_squares(forest)
     let checksum: u64 = 0
     while b.step() {
@@ -27,8 +36,7 @@ priv fn measure(mut b: std.perf.Bencher, percent: u64, solve: std.BitMatrix -> u
     checksum
 }
 
-priv fn measure_pack(mut b: std.perf.Bencher, percent: u64) -> u64 {
-    let forest = benchmark_forest(percent)
+priv fn measure_pack(mut b: std.perf.Bencher, forest: std.BitMatrix) -> u64 {
     let checksum: u64 = 0
     while b.step() {
         let words = pack_rows(forest)
@@ -38,37 +46,49 @@ priv fn measure_pack(mut b: std.perf.Bencher, percent: u64) -> u64 {
 }
 
 pub fn bench_sparse_scalar(mut b: std.perf.Bencher) -> u64 {
-    measure(mut b, 1, count_squares)
+    measure(mut b, benchmark_forest(1), count_squares)
 }
 
 pub fn bench_sparse_packed(mut b: std.perf.Bencher) -> u64 {
-    measure(mut b, 1, count_squares_packed)
+    measure(mut b, benchmark_forest(1), count_squares_packed)
 }
 
 pub fn bench_sparse_pack_only(mut b: std.perf.Bencher) -> u64 {
-    measure_pack(mut b, 1)
+    measure_pack(mut b, benchmark_forest(1))
 }
 
 pub fn bench_mixed_scalar(mut b: std.perf.Bencher) -> u64 {
-    measure(mut b, 50, count_squares)
+    measure(mut b, benchmark_forest(50), count_squares)
 }
 
 pub fn bench_mixed_packed(mut b: std.perf.Bencher) -> u64 {
-    measure(mut b, 50, count_squares_packed)
+    measure(mut b, benchmark_forest(50), count_squares_packed)
 }
 
 pub fn bench_mixed_pack_only(mut b: std.perf.Bencher) -> u64 {
-    measure_pack(mut b, 50)
+    measure_pack(mut b, benchmark_forest(50))
+}
+
+pub fn bench_checkerboard_scalar(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, checkerboard(), count_squares)
+}
+
+pub fn bench_checkerboard_packed(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, checkerboard(), count_squares_packed)
+}
+
+pub fn bench_checkerboard_pack_only(mut b: std.perf.Bencher) -> u64 {
+    measure_pack(mut b, checkerboard())
 }
 
 pub fn bench_dense_scalar(mut b: std.perf.Bencher) -> u64 {
-    measure(mut b, 100, count_squares)
+    measure(mut b, benchmark_forest(100), count_squares)
 }
 
 pub fn bench_dense_packed(mut b: std.perf.Bencher) -> u64 {
-    measure(mut b, 100, count_squares_packed)
+    measure(mut b, benchmark_forest(100), count_squares_packed)
 }
 
 pub fn bench_dense_pack_only(mut b: std.perf.Bencher) -> u64 {
-    measure_pack(mut b, 100)
+    measure_pack(mut b, benchmark_forest(100))
 }

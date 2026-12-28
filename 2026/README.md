@@ -266,8 +266,8 @@ blood bench --json --samples 11 --warmup-ms 100 day03/bench.blood
 blood bench --hw --samples 7 --warmup-ms 100 day03/bench.blood
 ```
 
-The [benchmarks](day03/bench.blood) use the same seeded shuffle for each
-512×512 forest. The sparse, mixed and dense cases have 2,621, 131,072 and
+The [benchmarks](day03/bench.blood) use 512×512 forests. The sparse, mixed
+and dense cases share a seeded shuffle and have 2,621, 131,072 and
 262,144 trees respectively. Each solver starts with an existing `BitMatrix`.
 Fixture generation and the reference count happen before the timer starts.
 
@@ -276,3 +276,10 @@ accessible words on every solve. The `pack_only` cases time that step in
 isolation. Its cost is already included in `packed`. Compare the scalar
 instruction and cycle counts at 50% and 100% density. Which input executes
 more instructions, and which takes longer?
+
+Compare `bench_mixed_scalar` with `bench_checkerboard_scalar` to hold tree
+density at 50% while changing the layout. On the checkerboard, the first
+corner check alternates between missing and hitting a tree as the side
+length increases. Every hit also passes the remaining two checks. Compare
+the `packed` versions as a control. A timing difference alone cannot tell
+us how many branches the CPU mispredicted.

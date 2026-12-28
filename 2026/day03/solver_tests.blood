@@ -94,6 +94,14 @@ test "packed rows end at the forest boundary even when the final word is full" {
     check_full_forest(139, 138)
 }
 
+test "the benchmark checkerboard splits into two full 256x256 forests" {
+    let forest = checkerboard()
+    // Only even side lengths work. Corners are all even-even or all odd-odd.
+    let expected = 2u64 * 255 * 256 * 511 / 6
+    assert count_squares(forest) == expected
+    assert count_squares_packed(forest) == expected
+}
+
 test "a square can cross a word boundary or span whole words" {
     for (left, side) in [
         (59u64, 8u64), (63, 1), (1, 63), (0, 64), (63, 65),
