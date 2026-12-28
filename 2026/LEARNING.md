@@ -111,6 +111,14 @@ medians per version, 31 samples each, alternating run order). The mixed
 932-instruction case saved about 0.24 µs. We kept the short formula in
 the solver. The timing alone can't tell us how often the loads hit L1.
 
+**Does shrinking the table help?** We tried refining `Steps` over `u8`
+and kept the total as `u64`. In our Apple Silicon release binaries the
+movement table shrank from 288 to 36 bytes, spanning one 128-byte cache
+line instead of three. Both loops used one load per movement. ARM64's
+`ldrb` zero-extends the byte, so widening it for the sum took no extra
+instruction. Four alternating runs per version showed no consistent speed
+advantage across the three programs.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
