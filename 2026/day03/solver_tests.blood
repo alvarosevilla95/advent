@@ -79,3 +79,43 @@ test "a full forest contains every possible square" (seed: u64, mut t: std.Tape)
     }
     assert count_squares(forest) == expected
 }
+
+// Read each group of four bits as a row, starting at the top left.
+// The 4×4 board has nine unit squares, four of side two and one of side three.
+priv const SQUARES_4X4: [u64; 14] = [
+    0b1100_1100_0000_0000, 0b0110_0110_0000_0000, 0b0011_0011_0000_0000,
+    0b0000_1100_1100_0000, 0b0000_0110_0110_0000, 0b0000_0011_0011_0000,
+    0b0000_0000_1100_1100, 0b0000_0000_0110_0110, 0b0000_0000_0011_0011,
+
+    0b1010_0000_1010_0000, 0b0101_0000_0101_0000,
+    0b0000_1010_0000_1010, 0b0000_0101_0000_0101,
+
+    0b1001_0000_0000_1001,
+]
+
+test "every 4x4 forest agrees with the fourteen square masks" {
+    let total: u64 = 0
+    for trees in 0..(1u64 << 16) {
+        let forest = std.BitMatrix.new(4, 4)
+        for i in 0..16u64 {
+            if trees.bit(15 - i) { let _ = forest.set(i / 4, i % 4) }
+        }
+
+        let expected: u64 = 0
+        for square in SQUARES_4X4 {
+            if (trees & square) == square { expected += 1 }
+        }
+        let actual = count_squares(forest)
+        total += actual
+        if actual != expected {
+            let map = ""
+            for y in 0..4u64 {
+                for x in 0..4u64 { map.push(if forest.get(y, x) { "#" } else { "." }) }
+                map.push("\n")
+            }
+            std.test.fail_msg("Square count for forest $trees was $actual, expected $expected\n$map")
+        }
+    }
+    // Each square fixes four bits and leaves the other twelve free.
+    assert total == 14 * (1u64 << 12)
+}
