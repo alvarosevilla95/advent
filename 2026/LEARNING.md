@@ -1,0 +1,90 @@
+# Advent of Blood
+
+We're using Advent of Code to learn Blood, its standard library and the
+community growing around it. A frequency counter turned into a train moving
+across a terminal. That's the kind of detour worth taking.
+
+**At the start of a day**, sketch the puzzle solution first. Look through
+[ideas for later days](#ideas-for-later-days) for a question the puzzle
+could help answer. Some days the solver itself will be enough.
+
+**At the end**, add a short entry with a link to the code, a surprising
+result and a question worth keeping. Move ideas into the log as we try
+them. Keep setup and commands in the [README](README.md).
+
+## Field notes
+
+### Day 0 · The sock drawer
+
+The [warmup](day00/main.blood) gave us a way to read a Blood signature.
+What does the function return? Which services does it need? How can it fail?
+`pairs` can fail while parsing. Only `main` needs the filesystem and terminal.
+That separation makes the [tests](day00/main_tests.blood) tiny.
+
+We also tried moving, borrowing and cloning values. A useful question for
+any view is **who owns the storage, and what could invalidate it?** That
+explains both why a push can invalidate a reference into a vector and why
+a function can't lend us a view into a local string after it returns.
+
+### Day 1 · Dusty Shed
+
+*Blood 0.0.22 through 0.0.25*
+
+| What we built | What we learned |
+| --- | --- |
+| [Frequency counter](day01/solver.blood) | Line views borrow the input. Both parts borrow the same map. A comparator closure changes the ranking, and strict comparisons preserve first-seen order on ties. |
+| [Checked ID product](day01/solver.blood) | We rank by count and multiply IDs. Ordinary overflow traps. `checked_mul` lets callers handle `std.Overflow` alongside our own `TooFewIds`. |
+| [Bounded collection](bounded.blood) | The owner needs a literal array length in 0.0.25. The insertion algorithm takes a mutable slice, so [the same code works with three or five slots](bounded_tests.blood). |
+| [Solver tests](day01/solver_tests.blood) | `MemFs` lets us exercise the missing-input path. Two properties check conservation and the effect of appending one ID. `verify.compare` checks the rankings against stable sorts. |
+| [Part 1 benchmark](day01/bench.blood) | Keep fixture construction outside the timer. Measure allocations separately from elapsed time. Timings varied too much to attribute a speedup to the compiler upgrade. |
+| [North Pole Express](day01/monitor.blood) | The runtime can draw twice at one timestamp. Advancing by elapsed time keeps playback correct. Linear resources and `defer` make cleanup visible in `main`. |
+| [Monitor tests](day01/monitor_tests.blood) | A virtual clock makes playback and resizing reproducible. An unchanged warm example frame allocated nothing and emitted zero bytes. |
+
+**The experiment worth remembering.** We deliberately changed the counter
+to add two on a repeat. After switching the generator to `t.vec`, the
+shrinker could delete whole rows. A 67-element counterexample became
+`[5, 5]`. The generator teaches the shrinker what a meaningful unit is.
+Changing `>` to `>=` exposed a different bug. The totals stayed correct,
+but the stable-sort comparison caught the change in tie order.
+
+**What we discussed and still want to exercise.** Effect's success, error
+and requirements channels helped us read return types, `fails` and `needs`.
+We used `provide` in tests and traced terminal rendering through cell grids,
+double buffering and ANSI output. We still want to build our own stateful
+layers, choose a backend at runtime and see what happens when both an
+operation and its cleanup fail. How much of Effect's composition and
+`Cause` model would we miss in a real Blood application?
+
+## Ideas for later days
+
+These are invitations to experiment. Check what the pinned compiler and
+libraries support when we get there.
+
+| When a puzzle gives us… | Try… |
+| --- | --- |
+| A parser for nested expressions | Recursive types, `Box`, borrowed tokens and arenas. Where does inferred view origin tracking start to constrain the design? |
+| A machine with legal transitions | Model states with enums or typestate. Explore refined types and revisit Design by Contract (`requires` and `ensures`) when we're ready. |
+| A finite state space | Generate operations with `std.Draw`, shrink failing traces and save regressions. Can exhaustive exploration show a bad state is unreachable? What would prove progress? |
+| Repeated subproblems | Compare recursion, stateful loops and dynamic programming. Try compile-time tables or code generation for a fixed rule set. |
+| A large grid | Compare layouts, bitsets, buffers and SIMD. Inspect IR or assembly to see whether bounds checks or callback calls survive optimization. |
+| Independent searches | Try structured concurrency, worker pools, channels and cancellation. Test schedules deterministically and check whether shared operations are linearizable. |
+| Several interchangeable strategies | Try custom traits, derives and service layers. Compare static wiring with runtime selection. Where do second-class closures get in the way? |
+| A solver worth sharing | Build an HTTP endpoint with JSON, streaming progress and integration tests. Try SQLite persistence and run the same solver in a browser via WebAssembly. |
+| Paths or a changing world | Make an editable visualizer with native UI, SVG or 2D drawing. Add pause, rewind and single-step controls. |
+| A simulation with many interacting objects | Explore FFI, physics, particles, GPU shaders or a cellular automaton. Could the rules become a playable game? |
+| A pattern we can hear or animate | Turn a trace into sound or a short film. Experiment with synthesis, springs, easing and timelines. |
+
+## Code worth reading
+
+Start with a concrete question in the [standard library](https://github.com/anomalyco/blood/tree/v0.0.25/std)
+or [compiler](https://github.com/anomalyco/blood/tree/v0.0.25/compiler).
+For example, how does the map preserve the order our tie-breaking rule relies on?
+
+- **Testing** · Compare [Lancet](https://github.com/JRH89/lancet) and
+  [Pathogen](https://github.com/drj613/pathogen) against our hand-written mutations.
+- **Creative coding** · Explore [Bloodshot](https://github.com/anomalyco/bloodshot)
+  for filmmaking, [Fulcrum](https://github.com/OneNoted/blood-fulcrum) for
+  physics and [Pulse](https://github.com/michidk/pulse) for games.
+- **Discovery** · Revisit [Awesome Blood](https://github.com/neiii/awesome-blood)
+  before building a library from scratch. If the same gap keeps coming up,
+  consider extracting a package from our experiments.
