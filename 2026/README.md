@@ -251,3 +251,28 @@ draws the current state with Blood's UI controls, [track and robot
 shapes](day02/farm/track.blood) and [canvas scenery](day02/farm/scenery.blood).
 Run `blood test day02/farm` to exercise the clock, routes and controls without
 opening a window.
+
+## Day 3 · Foggy Forest
+
+`blood run advent.day03.main` counts squares using the [scalar solver](day03/solver.blood).
+It uses the example until `inputs/day3.txt` exists. Run `blood test day03` to check
+both solvers against all 65,536 possible 4×4 forests and larger cases that
+cross word boundaries.
+
+### How does tree density change the cost of counting squares?
+
+```sh
+blood bench --json --samples 11 --warmup-ms 100 day03/bench.blood
+blood bench --hw --samples 7 --warmup-ms 100 day03/bench.blood
+```
+
+The [benchmarks](day03/bench.blood) use the same seeded shuffle for each
+512×512 forest. The sparse, mixed and dense cases have 2,621, 131,072 and
+262,144 trees respectively. Each solver starts with an existing `BitMatrix`.
+Fixture generation and the reference count happen before the timer starts.
+
+The [packed solver](day03/bit_parallel.blood) copies tree positions into
+accessible words on every solve. The `pack_only` cases time that step in
+isolation. Its cost is already included in `packed`. Compare the scalar
+instruction and cycle counts at 50% and 100% density. Which input executes
+more instructions, and which takes longer?

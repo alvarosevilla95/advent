@@ -1,0 +1,74 @@
+namespace advent.day03
+
+// The same shuffle at each density makes the sparser forests subsets of the denser ones.
+priv fn benchmark_forest(percent: u64) -> std.BitMatrix {
+    let size = 512u64
+    let cells = Vec.filled<bool>(size * size, false)
+    for i in 0..(cells.len() * percent / 100) { cells[i] = true }
+    let rng = std.rand.seeded(42)
+    rng.shuffle(mut cells)
+
+    let forest = std.BitMatrix.new(size, size)
+    for i in 0..cells.len() {
+        if cells[i] { let _ = forest.set(i / size, i % size) }
+    }
+    forest
+}
+
+priv fn measure(mut b: std.perf.Bencher, percent: u64, solve: std.BitMatrix -> u64) -> u64 {
+    let forest = benchmark_forest(percent)
+    let expected = count_squares(forest)
+    let checksum: u64 = 0
+    while b.step() {
+        let answer = solve(forest).black_box()
+        assert answer == expected
+        checksum = checksum.wrapping_add(answer)
+    }
+    checksum
+}
+
+priv fn measure_pack(mut b: std.perf.Bencher, percent: u64) -> u64 {
+    let forest = benchmark_forest(percent)
+    let checksum: u64 = 0
+    while b.step() {
+        let words = pack_rows(forest)
+        checksum = checksum.wrapping_add(words[words.len() - 1].black_box())
+    }
+    checksum
+}
+
+pub fn bench_sparse_scalar(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, 1, count_squares)
+}
+
+pub fn bench_sparse_packed(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, 1, count_squares_packed)
+}
+
+pub fn bench_sparse_pack_only(mut b: std.perf.Bencher) -> u64 {
+    measure_pack(mut b, 1)
+}
+
+pub fn bench_mixed_scalar(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, 50, count_squares)
+}
+
+pub fn bench_mixed_packed(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, 50, count_squares_packed)
+}
+
+pub fn bench_mixed_pack_only(mut b: std.perf.Bencher) -> u64 {
+    measure_pack(mut b, 50)
+}
+
+pub fn bench_dense_scalar(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, 100, count_squares)
+}
+
+pub fn bench_dense_packed(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, 100, count_squares_packed)
+}
+
+pub fn bench_dense_pack_only(mut b: std.perf.Bencher) -> u64 {
+    measure_pack(mut b, 100)
+}
