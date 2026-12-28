@@ -152,3 +152,17 @@ instruction selects the next waypoint of that color, so repeating a color
 costs a full lap. The `Steps` type constrains a move to 1–6 steps. The
 [tests](day02/solver_tests.blood) walk the cycle to check the direction and
 distance of all 36 transitions. Run `blood test day02/solver_tests.blood`.
+
+### Reading the optimized loop
+
+From this directory, ask Blood for assembly interleaved with source lines.
+
+```sh
+blood profile advent.day02.main --release --fn advent.day02.main --asm
+```
+
+Search for `target.index()`. Blood 0.0.25 inlined `distance` into `main` on
+Apple Silicon, so filtering for `distance` alone found no function.
+The value before `% 6` is between 0 and 10. A single comparison and a
+conditional select (`csel`) suffice to keep it or subtract six. Look a few
+instructions further for the separate overflow check on the running total.

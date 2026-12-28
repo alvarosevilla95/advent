@@ -55,6 +55,21 @@ layers, choose a backend at runtime and see what happens when both an
 operation and its cleanup fail. How much of Effect's composition and
 `Cause` model would we miss in a real Blood application?
 
+### Day 2 · Fulminating Farmland, Part 1
+
+The [robot](day02/solver.blood) borrows a byte slice and turns each ASCII
+instruction into a color. The caller adds the byte offset when parsing
+fails. The refined types express two different ranges, 0–5 for a color
+index and 1–6 for a movement. Reversing the direction still satisfied
+both types, but the [walking test](day02/solver_tests.blood) caught it.
+
+**What did the types cost?** On Apple Silicon with Blood 0.0.25, replacing
+both refined return types with `u64` produced identical machine code for
+the 40 instructions of the [release loop](README.md#reading-the-optimized-loop).
+The byte parser still rejects unknown colors and the sum still checks for
+overflow. Would the optimizer see the same bounds if the indices came
+directly from a file?
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
