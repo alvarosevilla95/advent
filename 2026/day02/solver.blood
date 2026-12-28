@@ -1,0 +1,23 @@
+namespace advent.day02
+
+@derive(Copy, Eq, Show)
+priv enum Color { Red, Orange, Yellow, Green, Blue, Violet }
+
+priv type ColorIndex = u64 where self < 6
+priv type Steps = u64 where self >= 1 && self <= 6
+
+priv fn Color.index(color: Color) -> ColorIndex {
+    match color {
+        .Red => 0
+        .Orange => 1
+        .Yellow => 2
+        .Green => 3
+        .Blue => 4
+        .Violet => 5
+    }
+}
+
+priv fn distance(current: Color, target: Color) -> Steps {
+    // Take one mandatory step, then count the remaining steps around the cycle.
+    (target.index() + 5 - current.index()) % 6 + 1
+}

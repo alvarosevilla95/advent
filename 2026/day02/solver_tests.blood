@@ -1,0 +1,14 @@
+namespace advent.day02
+
+test "distance agrees with walking to the next waypoint for all 36 color pairs" {
+    let cycle: [Color; 6] = [.Red, .Orange, .Yellow, .Green, .Blue, .Violet]
+    for start in 0..cycle.len() {
+        let position = start
+        for walked in 1..=cycle.len() {
+            position += 1
+            if position == cycle.len() { position = 0 }
+            let steps: u64 = distance(cycle[start], cycle[position])
+            assert steps == walked
+        }
+    }
+}
