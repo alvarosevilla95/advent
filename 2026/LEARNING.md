@@ -8,6 +8,13 @@ across a terminal. That's the kind of detour worth taking.
 [ideas for later days](#ideas-for-later-days) for a question the puzzle
 could help answer. Some days the solver itself will be enough.
 
+**As we solve**, keep practicing verification alongside the day's Blood
+topic. Before writing a property, name a plausible bug. Which inputs
+would expose it? Which wrong answers could still satisfy the property?
+Predict which tests will catch a small mutation, then try it. If it
+survives, check whether it changes the answer at all before changing the
+generator or property. Keep a useful shrunk example as a regression test.
+
 **At the end**, add a short entry with a link to the code, a surprising
 result and a question worth keeping. Move ideas into the log as we try
 them. Keep setup and commands in the [README](README.md).
