@@ -256,7 +256,7 @@ opening a window.
 
 `blood run advent.day03.main` counts squares using the [scalar solver](day03/solver.blood).
 It uses the example until `inputs/day3.txt` exists. Run `blood test day03` to check
-both solvers against all 65,536 possible 4×4 forests and larger cases that
+all three solvers against all 65,536 possible 4×4 forests and larger cases that
 cross word boundaries.
 
 ### How does tree density change the cost of counting squares?
@@ -283,3 +283,11 @@ corner check alternates between missing and hitting a tree as the side
 length increases. Every hit also passes the remaining two checks. Compare
 the `packed` versions as a control. A timing difference alone cannot tell
 us how many branches the CPU mispredicted.
+
+Compare the `scalar` and `eager` benchmarks on the same forest. Both start
+at each tree and try the same side lengths. The original stops at the first
+missing corner. The eager version reads all three corners, converts each
+boolean to a `u64` bit and adds their bitwise AND to the count. Blood 0.0.25
+rejects `&` on booleans. In the ARM64 release build we inspected, the
+corner values no longer controlled any branches in the inner loop.
+Bounds checks, overflow checks and loop branches remained.

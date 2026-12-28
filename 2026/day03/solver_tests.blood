@@ -63,6 +63,8 @@ test "a quarter turn preserves the number of squares" (seed: u64, mut t: std.Tap
     let rotated = rotate_clockwise(forest)
     let expected = count_squares(forest)
     assert count_squares(rotated) == expected
+    assert count_squares_eager(forest) == expected
+    assert count_squares_eager(rotated) == expected
     assert count_squares_packed(forest) == expected
     assert count_squares_packed(rotated) == expected
 }
@@ -86,6 +88,7 @@ priv fn check_full_forest(width: u64, height: u64) {
         expected += (width - side) * (height - side)
     }
     assert count_squares(forest) == expected
+    assert count_squares_eager(forest) == expected
     assert count_squares_packed(forest) == expected
 }
 
@@ -99,6 +102,7 @@ test "the benchmark checkerboard splits into two full 256x256 forests" {
     // Only even side lengths work. Corners are all even-even or all odd-odd.
     let expected = 2u64 * 255 * 256 * 511 / 6
     assert count_squares(forest) == expected
+    assert count_squares_eager(forest) == expected
     assert count_squares_packed(forest) == expected
 }
 
@@ -114,6 +118,7 @@ test "a square can cross a word boundary or span whole words" {
             let _ = forest.set(y, right)
         }
         assert count_squares(forest) == 1
+        assert count_squares_eager(forest) == 1
         assert count_squares_packed(forest) == 1
     }
 }
@@ -144,15 +149,16 @@ test "every 4x4 forest agrees with the fourteen square masks" {
             if (trees & square) == square { expected += 1 }
         }
         let actual = count_squares(forest)
+        let eager = count_squares_eager(forest)
         let packed = count_squares_packed(forest)
         total += actual
-        if actual != expected || packed != expected {
+        if actual != expected || eager != expected || packed != expected {
             let map = ""
             for y in 0..4u64 {
                 for x in 0..4u64 { map.push(if forest.get(y, x) { "#" } else { "." }) }
                 map.push("\n")
             }
-            std.test.fail_msg("Forest $trees gave $actual scalar and $packed packed, expected $expected\n$map")
+            std.test.fail_msg("Forest $trees gave $actual scalar, $eager eager and $packed packed, expected $expected\n$map")
         }
     }
     // Each square fixes four bits and leaves the other twelve free.

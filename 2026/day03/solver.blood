@@ -45,3 +45,24 @@ priv fn count_squares(forest: std.BitMatrix) -> u64 {
     }
     total
 }
+
+priv fn as_bit(tree: bool) -> u64 {
+    if tree { 1 } else { 0 }
+}
+
+// Same candidates as count_squares, but read all three corners on every iteration.
+priv fn count_squares_eager(forest: std.BitMatrix) -> u64 {
+    let total: u64 = 0
+    for y in 0..forest.rows() {
+        forest.row_for_each_set(y) { x =>
+            let limit = std.num.min(forest.rows() - y, forest.cols() - x)
+            for side in 1..limit {
+                let right = as_bit(forest.get(y, x + side))
+                let below = as_bit(forest.get(y + side, x))
+                let diagonal = as_bit(forest.get(y + side, x + side))
+                total += right & below & diagonal
+            }
+        }
+    }
+    total
+}
