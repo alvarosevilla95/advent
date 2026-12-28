@@ -10,10 +10,10 @@ What does it return? Which services does it need? How can it fail?
 From this directory, run `direnv allow` once, or enter `nix develop`.
 The [Nix shell](flake.nix) uses [blood-nix](https://github.com/grisetio/blood-nix)
 to bring in the compiler and standard library. [flake.lock](flake.lock) pins
-[Blood 0.0.22](https://github.com/anomalyco/blood/tree/v0.0.22) while the
+[Blood 0.0.25](https://github.com/anomalyco/blood/tree/v0.0.25) while the
 language is changing. On Apple Silicon, install the Xcode Command Line Tools
-if you don't already have them. Run `blood pkg fetch` once to download the
-locked dependencies.
+if you don't already have them. Run `blood pkg fetch` on a fresh checkout and
+whenever `package.lock` changes.
 
 ## Day 0 · The sock drawer
 
@@ -38,8 +38,8 @@ Start with [pairs](day00/main.blood). The loop is much like Python's
    those services. The tests can call `pairs` with a string and skip both.
 
 **Your turn.** Change the rule so any two socks can form a pair. Start by
-changing the [first test](day00/main_tests.blood) to expect 6 and run it before editing the function.
-Where does the division belong now?
+changing the [first test](day00/main_tests.blood) to expect 6 and run it
+before editing the function. Where does the division belong now?
 
 For offline help, try `blood guide language`, `blood guide effects` and
 `blood guide std`.
@@ -71,7 +71,7 @@ The `beats` callback in `top_3` compares counts. Strict `>` and
 `<` keep tied entries in first-seen order.
 
 The [leaderboard storage](bounded.blood) separates two kinds of reuse.
-Blood 0.0.22 requires literal array lengths, so `BoundedVec3<T>` owns three
+Blood 0.0.25 requires literal array lengths, so `BoundedVec3<T>` owns three
 inline slots for any `Copy` element type. Its `view_of()` lends only the
 occupied prefix. The insertion function takes a mutable slice and the
 current length. The [collection tests](bounded_tests.blood) use that same
@@ -93,7 +93,7 @@ change speed, **f** to finish, **r** to restart, and **q** to quit.
 At 68 columns and 21 rows or larger you can see the train. The two panels
 share a scale, so equal bar lengths represent equal counts.
 
-Follow one frame through `frame`, `tick` and `draw`. Blood's [tui](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/tui)
+Follow one frame through `frame`, `tick` and `draw`. Blood's [tui](https://github.com/anomalyco/blood/tree/v0.0.25/pkg/tui)
 can lay out a frame more than once. Advancing by elapsed time keeps those
 extra passes from counting the same container twice. The [monitor tests](day01/monitor_tests.blood)
 use `tui.TestApp` to advance a virtual clock, inspect the screen and resize
@@ -108,13 +108,17 @@ Blood can reduce the failing case to two identical IDs. Run the printed
 
 ```sh
 blood test -k "every container" --seed 0
-blood test -k "every container" -k "appending an ID" --seeds 1000
+blood test --tag vm --seeds 1000
 blood test -k "every container" --fuzz 500
 blood test day01/solver_tests.blood
 ```
 
+Blood runs tests that draw from `std.Tape` in its virtual machine. We tag
+these tests `vm` so `blood test --release --skip-tag vm` can run the native
+tests with optimizations. Plain `blood test` runs both kinds.
+
 The [differential test](day01/solver_tests.blood) checks both rankings against
-full stable sorts, including ties. It uses the test-only [verify package](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/verify).
+full stable sorts, including ties. It uses the test-only [verify package](https://github.com/anomalyco/blood/tree/v0.0.25/pkg/verify).
 
 ### Measuring Part 1
 

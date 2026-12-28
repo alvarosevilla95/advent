@@ -23,6 +23,7 @@ priv fn format_ids(ids: [u64]) -> str {
     input
 }
 
+@tag("vm")
 test "every container counts once" (seed: u64, mut t: std.Tape) {
     // Each element gets its own span on the tape, so shrinking can delete rows.
     let ids = t.vec(100) { mut draw => draw.pick(10) }
@@ -33,6 +34,7 @@ test "every container counts once" (seed: u64, mut t: std.Tape) {
     assert total == ids.len()
 }
 
+@tag("vm")
 test "appending an ID changes only its count" (seed: u64, mut t: std.Tape) {
     let ids = t.vec(100) { mut draw => draw.pick(10) }
     let input = format_ids(ids.view_of())
