@@ -1,0 +1,47 @@
+namespace advent.day03
+
+// BitMatrix keeps its words private. Pack once so each row pair can use whole words.
+priv fn pack_rows(forest: std.BitMatrix) -> Vec<u64> {
+    let stride = forest.word_stride()
+    let words = Vec.filled<u64>(forest.rows() * stride, 0)
+    for y in 0..forest.rows() {
+        let base = y * stride
+        forest.row_for_each_set(y) { x =>
+            let i = base + (x >> 6)
+            words[i] = words[i] | (1u64 << (x & 63))
+        }
+    }
+    words
+}
+
+priv fn count_squares_packed(forest: std.BitMatrix) -> u64 {
+    let words = pack_rows(forest)
+    let stride = forest.word_stride()
+    // The extra word stays zero so a window can extend past the right edge.
+    let edges = Vec.filled<u64>(stride + 1, 0)
+    let total: u64 = 0
+    for side in 1..std.num.min(forest.rows(), forest.cols()) {
+        let offset = side >> 6
+        let shift = side & 63
+        for y in 0..(forest.rows() - side) {
+            let top = y * stride
+            let bottom = (y + side) * stride
+            for i in 0..stride {
+                edges[i] = words[top + i] & words[bottom + i]
+            }
+
+            // Align each possible right edge with its matching left edge.
+            for i in 0..(stride - offset) {
+                let a = edges[i + offset]
+                let shifted = if shift == 0 {
+                    a
+                } else {
+                    let b = edges[i + offset + 1]
+                    (a >> shift) | (b << (64 - shift))
+                }
+                total += (edges[i] & shifted).popcount()
+            }
+        }
+    }
+    total
+}
