@@ -130,13 +130,42 @@ libraries support when we get there.
 | A machine with legal transitions | Model states with enums or typestate. Explore refined types and revisit Design by Contract (`requires` and `ensures`) when we're ready. |
 | A finite state space | Generate operations with `std.Draw`, shrink failing traces and save regressions. Can exhaustive exploration show a bad state is unreachable? What would prove progress? |
 | Repeated subproblems | Compare recursion, stateful loops and dynamic programming. Try compile-time tables or code generation for a fixed rule set. |
-| A large grid | Compare layouts, bitsets, buffers and SIMD. Inspect IR or assembly to see whether bounds checks or callback calls survive optimization. |
+| A large grid | Try the [CPU experiments](#cpu-experiments), including bitsets, cache locality and SIMD. |
 | Independent searches | Try structured concurrency, worker pools, channels and cancellation. Test schedules deterministically and check whether shared operations are linearizable. |
 | Several interchangeable strategies | Try custom traits, derives and service layers. Compare static wiring with runtime selection. Where do second-class closures get in the way? |
 | A solver worth sharing | Build an HTTP endpoint with JSON, streaming progress and integration tests. Try SQLite persistence and run the same solver in a browser via WebAssembly. |
 | Paths or a changing world | Make an editable visualizer with native UI, SVG or 2D drawing. Add pause, rewind and single-step controls. |
 | A simulation with many interacting objects | Explore FFI, physics, particles, GPU shaders or a cellular automaton. Could the rules become a playable game? |
 | A pattern we can hear or animate | Turn a trace into sound or a short film. Experiment with synthesis, springs, easing and timelines. |
+
+### CPU experiments
+
+Start with a simple grid operation and a reference answer. Predict what
+will change, vary one thing at a time and check that every version computes
+the same result. Keep input generation outside the timed loop.
+
+- **Traversal.** Walk the same grid by row and by column. Predict how
+  many useful values each cache line supplies. Compare sequential,
+  strided and shuffled access to explore locality and prefetching.
+- **Layout.** Compare nested vectors with a flat buffer, then an array
+  of structs with separate arrays for each field. Try packing flags into
+  a bitset. Which layout wins when we only read one field?
+- **Cache boundaries.** Sweep working-set sizes using a randomized chain
+  of dependent loads. Plot latency per access and estimate cache capacities
+  from the changes *before* looking up the hardware specifications.
+- **Hardware counters.** Try `blood bench --hw`. Measure instructions per
+  cycle, branch misses and cache misses where available. On Day 2 the M5 Max
+  reported instructions and cycles only. Try Instruments or Linux `perf`
+  for more events. A missing counter tells us nothing about the hit rate.
+- **Instruction-level parallelism.** Compare one dependent accumulator
+  with several independent ones. Read the release assembly, check which
+  bounds checks and calls remain, and compare `llvm-mca` throughput
+  predictions with measurements.
+- **SIMD.** Inspect a scalar loop for automatic vectorization, then try
+  explicit `std.simd` operations. Test widths that leave a partial vector.
+- **Multiple cores.** Split independent rows across workers. Vary worker
+  count and chunk size, check for false sharing and measure where adding
+  cores stops improving throughput.
 
 ## Code worth reading
 
