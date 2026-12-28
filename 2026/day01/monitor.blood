@@ -169,11 +169,11 @@ priv fn draw(s: Inventory, mut v: tui.View<Msg>) {
         v.text("Enlarge terminal · q quit")
         return
     }
-    let most = advent.day01.top_3(s.counts) { a, b => a > b }
-    let least = advent.day01.top_3(s.counts) { a, b => a < b }
-    let most_common = most.view_of()
-    let least_common = least.view_of()
-    let peak = if most_common.is_empty() { 1u64 } else { most_common[0].1 }
+    let most = advent.day01.most_common(s.counts)
+    let least = advent.day01.least_common(s.counts)
+    let most_rows = most.view_of()
+    let least_rows = least.view_of()
+    let peak = if most_rows.is_empty() { 1u64 } else { most_rows[0].1 }
     v.col(width: .Fill, height: .Fill, align: .Center, justify: .Center) { mut v =>
         v.col(width: .Fill, max_width: 100, padding: .x(2), gap: if wide || rows >= 23 { 1 } else { 0 }) { mut v =>
             v.row(width: .Fill, justify: .SpaceBetween) { mut v =>
@@ -198,12 +198,12 @@ priv fn draw(s: Inventory, mut v: tui.View<Msg>) {
             }
             if wide {
                 v.row(width: .Fill, gap: 2) { mut v =>
-                    leaderboard(mut v, most_common, peak, s.id_width, "MOST COMMON", "Part 1", accent, done, roomy)
-                    leaderboard(mut v, least_common, peak, s.id_width, "LEAST COMMON", "Part 2", gold, done, roomy)
+                    leaderboard(mut v, most_rows, peak, s.id_width, "MOST COMMON", "Part 1", accent, done, roomy)
+                    leaderboard(mut v, least_rows, peak, s.id_width, "LEAST COMMON", "Part 2", gold, done, roomy)
                 }
             } else {
-                leaderboard(mut v, most_common, peak, s.id_width, "MOST COMMON", "Part 1", accent, done, roomy)
-                leaderboard(mut v, least_common, peak, s.id_width, "LEAST COMMON", "Part 2", gold, done, roomy)
+                leaderboard(mut v, most_rows, peak, s.id_width, "MOST COMMON", "Part 1", accent, done, roomy)
+                leaderboard(mut v, least_rows, peak, s.id_width, "LEAST COMMON", "Part 2", gold, done, roomy)
             }
             v.col(width: .Fill) { mut v => controls(mut v, s.paused, done, wide) }
         }

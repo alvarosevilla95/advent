@@ -15,11 +15,3 @@ pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.M
     let answer = pairs(input)?
     std.sys.Stdio.write_out("$answer pairs\n")?
 }
-
-test "leftovers of different colors cannot pair up" {
-    assert pairs("3\n5\n4\n")? == 5
-}
-
-test "an empty drawer has no pairs" {
-    assert pairs("")? == 0
-}

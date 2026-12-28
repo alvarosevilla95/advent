@@ -12,7 +12,8 @@ The [Nix shell](flake.nix) uses [blood-nix](https://github.com/grisetio/blood-ni
 to bring in the compiler and standard library. [flake.lock](flake.lock) pins
 [Blood 0.0.22](https://github.com/anomalyco/blood/tree/v0.0.22) while the
 language is changing. On Apple Silicon, install the Xcode Command Line Tools
-if you don't already have them.
+if you don't already have them. Run `blood pkg fetch` once to download the
+locked dependencies.
 
 ## Day 0 · The sock drawer
 
@@ -21,10 +22,10 @@ There are 3 red, 5 green and 4 blue. How many matching pairs can you make?
 
 ```sh
 blood run
-blood test day00.blood
+blood test day00/main_tests.blood
 ```
 
-Start with [pairs](day00.blood). The loop is much like Python's
+Start with [pairs](day00/main.blood). The loop is much like Python's
 `for line in input.splitlines()`. Three details are worth trying out.
 
 1. `let total: u64 = 0` gives us a mutable, unsigned 64-bit integer.
@@ -37,7 +38,7 @@ Start with [pairs](day00.blood). The loop is much like Python's
    those services. The tests can call `pairs` with a string and skip both.
 
 **Your turn.** Change the rule so any two socks can form a pair. Start by
-changing the first test to expect 6 and run it before editing the function.
+changing the [first test](day00/main_tests.blood) to expect 6 and run it before editing the function.
 Where does the division belong now?
 
 For offline help, try `blood guide language`, `blood guide effects` and
@@ -46,22 +47,27 @@ For offline help, try `blood guide language`, `blood guide effects` and
 ## Starting a day
 
 [package.blood](package.blood) makes Day 0 the default for `blood run`.
-Each day gets its own namespace so every file can have a `main` and tests.
+Each day has a directory and a namespace. Files in the same namespace can
+share `priv` functions, including tests. Blood skips `*_tests.blood` files in
+normal builds. The reusable bounded collection lives at the package root.
+
+For example, to start Day 2 from the warmup, copy `day00/` to `day02/`.
+Change the namespace in both files to `advent.day02`, update the input path
+to `inputs/day2.txt` and replace the sock example and tests.
 
 1. Set `AOC_SESSION` in your shell to the value of your Advent of Code
-   session cookie. Keep it out of Git. Run `./get_input 1` to save
-   `inputs/day1.txt`. Only the invented Day 0 input is tracked.
-2. Copy `day00.blood` to `day01.blood`. Change the namespace to
-   `advent.day01` and the input path to `inputs/day1.txt`. Replace the
-   sock example and tests with your own.
-3. Run `blood test day01.blood` and `blood run advent.day01.main`.
+   session cookie. Keep it out of Git. Run `./get_input 2` to save
+   `inputs/day2.txt`. Only the invented Day 0 input is tracked.
+2. Run `blood test day02/main_tests.blood` and `blood run advent.day02.main`.
    Use `blood test` to run the whole year.
 
 ## Day 1 · Dusty Shed
 
 `blood run advent.day01.main` prints the product for the three most common
-IDs, then the three least common. Both parts borrow the same frequency map.
-The `beats` callback in [top_3](day01.blood) compares counts. Strict `>` and
+IDs, then the three least common. The [entry point](day01/main.blood) uses
+the example until you run `./get_input 1`. Both parts and the monitor share
+the ranking rules in [the solver](day01/solver.blood).
+The `beats` callback in `top_3` compares counts. Strict `>` and
 `<` keep tied entries in first-seen order.
 
 The [leaderboard storage](bounded.blood) separates two kinds of reuse.
@@ -73,7 +79,7 @@ function with five slots. Run them with `blood test bounded_tests.blood`.
 
 ### North Pole Express
 
-Run the [inventory monitor](day01_monitor.blood) in an interactive terminal.
+Run the [inventory monitor](day01/monitor.blood) in an interactive terminal.
 Start with the 21-container example to watch individual IDs change rank.
 
 ```sh
@@ -89,13 +95,13 @@ share a scale, so equal bar lengths represent equal counts.
 
 Follow one frame through `frame`, `tick` and `draw`. Blood's [tui](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/tui)
 can lay out a frame more than once. Advancing by elapsed time keeps those
-extra passes from counting the same container twice. The [monitor tests](day01_monitor_tests.blood)
+extra passes from counting the same container twice. The [monitor tests](day01/monitor_tests.blood)
 use `tui.TestApp` to advance a virtual clock, inspect the screen and resize
-the terminal. Run them with `blood test day01_monitor_tests.blood`.
+the terminal. Run them with `blood test day01/monitor_tests.blood`.
 
 ### How small is the bug?
 
-The [frequency properties](day01.blood) use `t.vec` so the shrinker can
+The [frequency properties](day01/solver_tests.blood) use `t.vec` so the shrinker can
 remove whole IDs. Try the same seed on a scratch copy with `count += 2`.
 Blood can reduce the failing case to two identical IDs. Run the printed
 `--replay` command while the bug is still present.
@@ -104,21 +110,20 @@ Blood can reduce the failing case to two identical IDs. Run the printed
 blood test -k "every container" --seed 0
 blood test -k "every container" -k "appending an ID" --seeds 1000
 blood test -k "every container" --fuzz 500
-blood test day01_tests.blood
+blood test day01/solver_tests.blood
 ```
 
-The [differential test](day01_tests.blood) checks both rankings against
+The [differential test](day01/solver_tests.blood) checks both rankings against
 full stable sorts, including ties. It uses the test-only [verify package](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/verify).
-Run `blood pkg fetch` once on a fresh checkout to fetch the locked dependency.
 
 ### Measuring Part 1
 
 ```sh
-blood test day01_bench.blood
-blood bench --json --samples 31 --warmup-ms 100 day01_bench.blood
+blood test -k "benchmark input"
+blood bench --json --samples 31 --warmup-ms 100 day01/bench.blood
 ```
 
-The [benchmark](day01_bench.blood) builds synthetic input before the first
+The [benchmark](day01/bench.blood) builds synthetic input before the first
 `b.step()`. Each iteration includes parsing, counting, ranking and multiplying.
 It checks the answer and feeds it through `black_box()` into a checksum.
 File I/O and fixture construction stay outside the timer.

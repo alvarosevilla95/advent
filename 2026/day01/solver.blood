@@ -1,0 +1,54 @@
+namespace advent.day01
+
+pub fn record(mut counts: Map<u64, u64>, id: u64) {
+    let _ = counts.update_or_insert(id, { => 1 }, { mut count => count += 1 })
+}
+
+pub fn frequencies(input: str) -> Map<u64, u64>
+    fails { std.Malformed, std.Overflow }
+{
+    let counts: Map<u64, u64> = Map.new()
+    for line in std.text.lines_views(input) {
+        record(mut counts, std.num.parse_u64(line)?)
+    }
+    counts
+}
+
+// Strict comparisons keep equally frequent IDs in first-seen order.
+priv fn top_3(counts: Map<u64, u64>, beats: (u64, u64) -> bool) -> advent.BoundedVec3<(u64, u64)> {
+    let best = advent.BoundedVec3.new((0u64, 0u64))
+    counts.for_each { id, count =>
+        best.insert_top_k((id, count)) { a, b => beats(a.1, b.1) }
+    }
+    best
+}
+
+pub fn most_common(counts: Map<u64, u64>) -> advent.BoundedVec3<(u64, u64)> {
+    top_3(counts) { a, b => a > b }
+}
+
+pub fn least_common(counts: Map<u64, u64>) -> advent.BoundedVec3<(u64, u64)> {
+    top_3(counts) { a, b => a < b }
+}
+
+@derive(Copy, Show)
+pub struct TooFewIds {
+    found: u64
+}
+
+pub fn id_product(top: [(u64, u64)]) -> u64 fails { std.Overflow, TooFewIds } {
+    if top.len() < 3 { fail TooFewIds { found: top.len() } }
+    top[0].0
+        .checked_mul(top[1].0)?
+        .checked_mul(top[2].0)?
+}
+
+priv fn part_one(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds } {
+    let most = most_common(counts)
+    id_product(most.view_of())?
+}
+
+priv fn part_two(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds } {
+    let least = least_common(counts)
+    id_product(least.view_of())?
+}

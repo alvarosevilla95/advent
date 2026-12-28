@@ -1,68 +1,5 @@
 namespace advent.day01
 
-pub fn example() -> str {
-    "57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76\n"
-}
-
-pub fn read_input() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let path = "inputs/day1.txt"
-    if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
-}
-
-pub fn record(mut counts: Map<u64, u64>, id: u64) {
-    let _ = counts.update_or_insert(id, { => 1 }, { mut count => count += 1 })
-}
-
-pub fn frequencies(input: str) -> Map<u64, u64>
-    fails { std.Malformed, std.Overflow }
-{
-    let counts: Map<u64, u64> = Map.new()
-    for line in std.text.lines_views(input) {
-        record(mut counts, std.num.parse_u64(line)?)
-    }
-    counts
-}
-
-pub fn top_3(counts: Map<u64, u64>, beats: (u64, u64) -> bool) -> advent.BoundedVec3<(u64, u64)> {
-    let best = advent.BoundedVec3.new((0u64, 0u64))
-    counts.for_each { id, count =>
-        best.insert_top_k((id, count)) { a, b => beats(a.1, b.1) }
-    }
-    best
-}
-
-@derive(Copy, Show)
-pub struct TooFewIds {
-    found: u64
-}
-
-pub fn id_product(top: [(u64, u64)]) -> u64 fails { std.Overflow, TooFewIds } {
-    if top.len() < 3 { fail TooFewIds { found: top.len() } }
-    top[0].0
-        .checked_mul(top[1].0)?
-        .checked_mul(top[2].0)?
-}
-
-priv fn part_one(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds } {
-    let most = top_3(counts) { a, b => a > b }
-    id_product(most.view_of())?
-}
-
-priv fn part_two(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds } {
-    let least = top_3(counts) { a, b => a < b }
-    id_product(least.view_of())?
-}
-
-pub fn main()
-    needs { std.sys.Fs, std.sys.Stdio }
-    fails { std.sys.IoError, std.Malformed, std.Overflow, TooFewIds }
-{
-    let counts = frequencies(read_input()?)?
-    let one = part_one(counts)?
-    let two = part_two(counts)?
-    std.sys.Stdio.write_out("$one\n$two\n")?
-}
-
 test "use the example until the puzzle input is available" {
     provide { std.sys.MemFs } {
         assert read_input()? == example()
@@ -139,4 +76,34 @@ test "both parts use the same inventory" {
     let counts = frequencies(example())?
     assert part_one(counts)? == 186276
     assert part_two(counts)? == 193050
+}
+
+test "both rankings agree with full stable sorts" {
+    verify.compare(
+        .{ name: "top_3", seed: 1, trials: 100 },
+        { mut t =>
+            let counts: Map<u64, u64> = Map.new()
+            let n = t.pick(32)
+            // A small range of counts exercises ties, including at the cutoff.
+            for id in 0..n { counts.insert(id, t.uint_span(1, 8)) }
+            counts
+        },
+        { counts =>
+            let most = most_common(counts)
+            let least = least_common(counts)
+            (most.view_of().to_vec(), least.view_of().to_vec())
+        },
+        { counts =>
+            let most = counts.entries()
+            let least = counts.entries()
+            most.sort_by { a, b => b.1.cmp(a.1) }
+            least.sort_by { a, b => a.1.cmp(b.1) }
+            let n = std.num.min(3, counts.len())
+            (most.slice(0, n), least.slice(0, n))
+        },
+    )
+}
+
+test "benchmark input has a known answer" {
+    assert solve_part_one(benchmark_input())? == 101 * 233 * 499
 }

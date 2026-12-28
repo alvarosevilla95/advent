@@ -1,0 +1,9 @@
+namespace advent.day00
+
+test "leftovers of different colors cannot pair up" {
+    assert pairs("3\n5\n4\n")? == 5
+}
+
+test "an empty drawer has no pairs" {
+    assert pairs("")? == 0
+}
