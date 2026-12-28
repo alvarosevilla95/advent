@@ -64,6 +64,28 @@ IDs, then the three least common. Both parts borrow the same frequency map.
 The `beats` callback in [top_3](day01.blood) compares counts. Strict `>` and
 `<` keep tied entries in first-seen order.
 
+### North Pole Express
+
+Run the [inventory monitor](day01_monitor.blood) in an interactive terminal.
+Start with the 21-container example to watch individual IDs change rank.
+
+```sh
+blood run advent.day01.monitor.main -- --example
+blood run advent.day01.monitor.main
+```
+
+The second command uses the same input as the solver. Press **Space** to
+pause or resume, **n** to scan one container and pause, **+** or **-** to
+change speed, **f** to finish, **r** to restart, and **q** to quit.
+At 68 columns and 21 rows or larger you can see the train. The two panels
+share a scale, so equal bar lengths represent equal counts.
+
+Follow one frame through `frame`, `tick` and `draw`. Blood's [tui](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/tui)
+can lay out a frame more than once. Advancing by elapsed time keeps those
+extra passes from counting the same container twice. The [monitor tests](day01_monitor_tests.blood)
+use `tui.TestApp` to advance a virtual clock, inspect the screen and resize
+the terminal. Run them with `blood test day01_monitor_tests.blood`.
+
 ### How small is the bug?
 
 The [frequency properties](day01.blood) use `t.vec` so the shrinker can

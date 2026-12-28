@@ -1,0 +1,239 @@
+namespace advent.day01.monitor
+
+@derive(Copy)
+priv enum Msg { Toggle, Step, Faster, Slower, Restart, Finish, Quit }
+
+priv struct Inventory {
+    ids: Vec<u64>
+    counts: Map<u64, u64>
+    id_width: u16
+    scanned: u64 = 0
+    speed: u64 = 1
+    paused: bool = false
+    last_ns: Option<u64> = .None
+}
+
+priv fn inventory(input: str) -> Inventory fails { std.Malformed, std.Overflow } {
+    let ids: Vec<u64> = []
+    let largest: u64 = 0
+    for line in std.text.lines_views(input) {
+        let id = std.num.parse_u64(line)?
+        largest = std.num.max(largest, id)
+        ids.push(id)
+    }
+    let id_width = std.num.max(6, "#$largest".len()).to_u16()
+    Inventory { ids: move ids, counts: Map.new(), id_width }
+}
+
+priv fn advance(mut s: Inventory, amount: u64) {
+    let end = s.scanned + std.num.min(amount, s.ids.len() - s.scanned)
+    while s.scanned < end {
+        advent.day01.record(mut s.counts, s.ids[s.scanned])
+        s.scanned += 1
+    }
+}
+
+// The runtime can draw more than once at the same timestamp to settle layout.
+priv fn tick(mut s: Inventory, now: u64) {
+    if s.paused || s.scanned == s.ids.len() { return }
+    let last = s.last_ns ?? now
+    // Aim for 24 seconds at 1x, with a legible pace for small examples.
+    let ms = std.num.clamp(24000u64 / s.ids.len(), 12, 350)
+    let interval = ms * 1000000 / s.speed
+    let steps = (now - last) / interval
+    s.last_ns = .Some(last + steps * interval)
+    advance(mut s, steps)
+}
+
+priv fn update(mut s: Inventory, msg: Msg) -> tui.Action {
+    match msg {
+        .Quit => return .Quit
+        .Toggle => { s.paused = !s.paused }
+        .Step => { s.paused = true; advance(mut s, 1) }
+        .Faster => { s.speed = std.num.min(8, s.speed * 2) }
+        .Slower => { s.speed = std.num.max(1, s.speed / 2) }
+        .Restart => { s.counts.clear(); s.scanned = 0; s.paused = false }
+        .Finish => advance(mut s, s.ids.len())
+    }
+    s.last_ns = .None
+    .Redraw
+}
+
+priv fn on_key(mut s: Inventory, ev: terminal.Event) -> tui.Action {
+    if tui.matches_chord(tui.chord('q', 0), ev) { return update(mut s, .Quit) }
+    if tui.matches_chord(tui.chord(' ', 0), ev) { return update(mut s, .Toggle) }
+    if tui.matches_chord(tui.chord('n', 0), ev) { return update(mut s, .Step) }
+    if tui.matches_chord(tui.chord('r', 0), ev) { return update(mut s, .Restart) }
+    if tui.matches_chord(tui.chord('f', 0), ev) { return update(mut s, .Finish) }
+    if tui.matches_chord(tui.chord('+', 0), ev)
+        || tui.matches_chord(tui.chord('+', terminal.MOD_SHIFT), ev)
+        || tui.matches_chord(tui.chord('=', 0), ev) {
+        return update(mut s, .Faster)
+    }
+    if tui.matches_chord(tui.chord('-', 0), ev) || tui.matches_chord(tui.chord('-', terminal.MOD_SHIFT), ev) {
+        return update(mut s, .Slower)
+    }
+    .None
+}
+
+priv fn answer(ranking: Vec<(u64, u64)>) -> str {
+    let product = advent.day01.id_product(ranking) catch {
+        advent.day01.TooFewIds { .. } => return "Need 3 IDs"
+        std.Overflow {} => return "Overflow"
+    }
+    "$product"
+}
+
+priv fn leaderboard(
+    mut v: tui.View<Msg>, ranking: Vec<(u64, u64)>, peak: u64, id_width: u16,
+    title: str, part: str, color: tui.Color, done: bool, roomy: bool,
+) {
+    v.col(width: .Fill, border: .Rounded, border_color: color, padding: .x(1)) { mut v =>
+        v.text(title, foreground: color, bold: true)
+        if roomy { v.spacer(.Fill, .fixed(1)) }
+        for i in 0..3u64 {
+            if i < ranking.len() {
+                let (id, count) = ranking[i]
+                v.row(width: .Fill, gap: 1) { mut v =>
+                    v.text("#$id", width: .fixed(id_width), bold: true)
+                    v.progress(permille: (count * 1000 / peak).to_u16(), foreground: color,
+                        track_color: .hex(0x374358))
+                    v.text("$count", width: .fixed(std.num.max(4, "$peak".len()).to_u16()), align: .End)
+                }
+            } else {
+                v.text("···", dim: true)
+            }
+        }
+        if roomy { v.spacer(.Fill, .fixed(1)) }
+        v.row(width: .Fill, justify: .SpaceBetween) { mut v =>
+            v.text(part, dim: true)
+            if done {
+                v.text(answer(ranking), foreground: color, bold: true)
+            } else {
+                v.text("pending", dim: true)
+            }
+        }
+    }
+}
+
+priv fn railway(mut v: tui.View<Msg>, width: u64, progress: u64, accent: tui.Color) {
+    let offset = ((width - 18) * progress / 1000).to_u16()
+    v.row(width: .Fill) { mut v =>
+        v.spacer(.fixed(offset), .fixed(1))
+        v.col { mut v =>
+            v.text("            ▄▄▄  ▄", foreground: accent)
+            v.text("▐███▌─▐███▌─█▄█▟█▙", foreground: accent, bold: true)
+            v.text(" ● ●   ● ●  ● ● ●", dim: true)
+        }
+    }
+}
+
+priv fn controls(mut v: tui.View<Msg>, paused: bool, done: bool, wide: bool) {
+    let toggle = if paused { "resume" } else { "pause" }
+    v.rich { mut v =>
+        if !done {
+            v.span("space ", bold: true)
+            v.span("$toggle  ", dim: true)
+            v.span("n ", bold: true)
+            v.span("step   ", dim: true)
+            v.span("+/- ", bold: true)
+            v.span("speed   ", dim: true)
+        }
+        if wide || done {
+            if !done {
+                v.span("f ", bold: true)
+                v.span("finish   ", dim: true)
+            }
+            v.span("r ", bold: true)
+            v.span("restart   ", dim: true)
+            v.span("q ", bold: true)
+            v.span("quit", dim: true)
+        }
+    }
+    if !wide {
+        if done { v.spacer(.Fill, .fixed(1)) } else { v.text("f finish   r restart   q quit") }
+    }
+}
+
+priv fn draw(s: Inventory, mut v: tui.View<Msg>) {
+    let cols = v.width().to_u64()
+    let rows = v.height()
+    let wide = cols >= 68
+    let roomy = wide && rows >= 21
+    let done = s.scanned == s.ids.len()
+    let accent = tui.Color.hex(0x76debe)
+    let gold = tui.Color.hex(0xffbe76)
+    let status = if done { "COMPLETE" } else if s.paused { "PAUSED" } else { "SCANNING" }
+    let progress = if done { 1000u64 } else { s.scanned * 1000 / s.ids.len() }
+    if cols < 38 || rows < (if wide { 14 } else { 19 }) {
+        v.text("Enlarge terminal · q quit")
+        return
+    }
+    let most = advent.day01.top_3(s.counts) { a, b => a > b }
+    let least = advent.day01.top_3(s.counts) { a, b => a < b }
+    let peak = if most.is_empty() { 1u64 } else { most[0].1 }
+    v.col(width: .Fill, height: .Fill, align: .Center, justify: .Center) { mut v =>
+        v.col(width: .Fill, max_width: 100, padding: .x(2), gap: if wide || rows >= 23 { 1 } else { 0 }) { mut v =>
+            v.row(width: .Fill, justify: .SpaceBetween) { mut v =>
+                v.rich { mut v =>
+                    v.span("NORTH POLE EXPRESS", foreground: accent, bold: true)
+                    if wide { v.span("   /   01   Dusty Shed", dim: true) }
+                }
+                v.text("$status   ${s.speed}x", bold: true, foreground: if s.paused { gold } else { accent })
+            }
+            v.col(width: .Fill) { mut v =>
+                if roomy { railway(mut v, std.num.min(cols, 100) - 4, progress, gold) }
+                v.progress(permille: progress.to_u16(), foreground: accent, track_color: .hex(0x374358))
+                v.row(width: .Fill, justify: .SpaceBetween) { mut v =>
+                    v.text("${s.scanned}/${s.ids.len()} scanned")
+                    v.text(if s.counts.len() == 1 { "1 ID" } else { "${s.counts.len()} IDs" }, bold: true)
+                    if wide {
+                        let last = if s.scanned > 0 { "#${s.ids[s.scanned - 1]}" } else { "---" }
+                        v.text("Last $last")
+                        v.text("${progress / 10}%", foreground: accent, bold: true)
+                    }
+                }
+            }
+            if wide {
+                v.row(width: .Fill, gap: 2) { mut v =>
+                    leaderboard(mut v, most, peak, s.id_width, "MOST COMMON", "Part 1", accent, done, roomy)
+                    leaderboard(mut v, least, peak, s.id_width, "LEAST COMMON", "Part 2", gold, done, roomy)
+                }
+            } else {
+                leaderboard(mut v, most, peak, s.id_width, "MOST COMMON", "Part 1", accent, done, roomy)
+                leaderboard(mut v, least, peak, s.id_width, "LEAST COMMON", "Part 2", gold, done, roomy)
+            }
+            v.col(width: .Fill) { mut v => controls(mut v, s.paused, done, wide) }
+        }
+    }
+}
+
+priv fn frame(mut s: Inventory, mut v: tui.View<Msg>) {
+    tick(mut s, v.now())
+    draw(s, mut v)
+}
+
+pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+        let input = if std.sys.Env.arg(0) == .Some("--example") {
+            advent.day01.example()
+        } else {
+            advent.day01.read_input()?
+        }
+        let state = inventory(input)?
+        let config = tui.RunConfig { title: "North Pole Express", tick_ms: 50, mouse: false }
+        let rt = tui.Runtime.new<Msg>(80, 24, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
+        let wake = terminal.WakeChannel.open()
+        defer terminal.WakeChannel.close(move wake)
+        let inbox = std.sync.Channel.new<Msg>(16)
+        defer std.sync.Channel.release(inbox)
+
+        let status = tui.run(
+            mut rt, mut state, config, wake, inbox,
+            { mut s, mut v => frame(mut s, mut v) },
+            { mut s, move msg => update(mut s, msg) },
+            { mut s, ev, _ => on_key(mut s, ev) },
+        )
+        if status == 0 { 0 } else { 1 }
+    }
+}

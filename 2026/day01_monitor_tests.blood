@@ -1,0 +1,83 @@
+namespace advent.day01.monitor
+
+priv fn press(mut s: Inventory, code: u32) -> tui.Action {
+    on_key(mut s, terminal.Event.Key { code, mods: 0, kind: terminal.KEY_PRESS })
+}
+
+test "playback follows elapsed time, not the number of draws" {
+    let s = inventory(advent.day01.example())?
+    let app = tui.TestApp.new<Msg>(80, 24)
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert app.contains("0/21 scanned")
+    assert app.contains("pending")
+    app.tick(700000000)
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert s.scanned == 2
+    assert s.counts.lookup(57) == .Some(2)
+
+    assert press(mut s, ' ') == .Redraw
+    app.tick(5000000000)
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert app.contains("PAUSED")
+    assert s.scanned == 2
+    let _ = press(mut s, 'n')
+    assert s.scanned == 3
+    assert s.paused
+    let _ = press(mut s, '+')
+    let _ = press(mut s, ' ')
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    app.tick(350000000)
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert s.scanned == 5
+    let _ = press(mut s, '-')
+    assert s.speed == 1
+    assert press(mut s, 'q') == .Quit
+}
+
+test "example finishes with both products, resizes and restarts" {
+    let s = inventory(advent.day01.example())?
+    let app = tui.TestApp.new<Msg>(80, 24)
+    let _ = press(mut s, 'f')
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert s.counts == advent.day01.frequencies(advent.day01.example())?
+    assert app.contains("COMPLETE")
+    assert app.contains("186276")
+    assert app.contains("193050")
+    assert app.contains("6 IDs")
+    app.resize(38, 19)
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert app.contains("186276")
+    assert app.contains("193050")
+    assert app.contains("q quit")
+    let _ = press(mut s, 'r')
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert s.counts.is_empty()
+    assert app.contains("0/21 scanned")
+    assert !app.contains("193050")
+}
+
+test "an empty inventory needs no timer or ranking" {
+    let s = inventory("")?
+    let app = tui.TestApp.new<Msg>(68, 14)
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert app.contains("Need 3 IDs")
+}
+
+test "shifted plus from a Kitty keyboard speeds up playback" {
+    let s = inventory(advent.day01.example())?
+    let app = tui.TestApp.new<Msg>(80, 24)
+    for ev in app.feed_bytes(b"\x1b[61:43;2;43u") {
+        let _ = on_key(mut s, ev)
+    }
+    assert s.speed == 2
+}
+
+test "similar IDs stay distinguishable" {
+    let s = inventory("123456\n123457\n123458\n")?
+    let app = tui.TestApp.new<Msg>(80, 24)
+    let _ = press(mut s, 'f')
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert app.contains("#123456")
+    assert app.contains("#123457")
+}
