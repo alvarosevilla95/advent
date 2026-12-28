@@ -54,15 +54,17 @@ Each day has a directory and a namespace. Files in the same namespace can
 share `priv` functions, including tests. Blood skips `*_tests.blood` files in
 normal builds. The reusable bounded collection lives at the package root.
 
-For example, to start Day 2 from the warmup, copy `day00/` to `day02/`.
-Change the namespace in both files to `advent.day02`, update the input path
-to `inputs/day2.txt` and replace the sock example and tests.
+Use the next unused day number. Directories and namespaces use two digits.
+Input filenames use the unpadded number. Day 3 is our example here.
 
-1. Set `AOC_SESSION` in your shell to the value of your Advent of Code
-   session cookie. Keep it out of Git. Run `./get_input 2` to save
-   `inputs/day2.txt`. Only the invented Day 0 input is tracked.
-2. Run `blood test day02/main_tests.blood` and `blood run advent.day02.main`.
-   Use `blood test` to run the whole year.
+1. Copy `day00/` into a new `day03/` directory. Change the namespace in
+   both files to `advent.day03`, update the input path to `inputs/day3.txt`
+   and replace the sock example and tests.
+2. Run `blood test day03` to check the whole day, including any new test
+   files. Use `blood test` to run the whole year.
+3. Set `AOC_SESSION` in your shell to the value of your Advent of Code
+   session cookie. Keep it out of Git. Run `./get_input 3` to save the
+   input, then `blood run advent.day03.main`. Only Day 0's sample is tracked.
 
 ## Day 1 · Dusty Shed
 
@@ -143,6 +145,9 @@ For a first experiment, change only `std.text.lines_views(input)` to
 
 ## Day 2 · Fulminating Farmland
 
+The [Day 2 retrospective](LEARNING.md#day-2) follows the puzzle from
+refined types through SIMD to a [native farm replay](#farm-replay).
+
 Run `blood run advent.day02.main` for both parts. The [entry point](day02/main.blood)
 uses the example `obbvb` (16 and 25 steps) until you download
 `inputs/day2.txt` with `./get_input 2`.
@@ -217,6 +222,7 @@ individual lanes. Use `--hw` on the benchmark for a separate counter run.
 ```sh
 blood test day02
 blood test -k "stack order" --seeds 1000
+blood test -k "stack order" --fuzz 500
 blood bench --json -k bench_two --samples 31 --warmup-ms 100 day02/bench.blood
 ```
 

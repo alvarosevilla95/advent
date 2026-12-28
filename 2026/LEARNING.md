@@ -55,18 +55,44 @@ layers, choose a backend at runtime and see what happens when both an
 operation and its cleanup fail. How much of Effect's composition and
 `Cause` model would we miss in a real Blood application?
 
-### Day 2 · Fulminating Farmland, Part 1
+### Day 2
 
-The [robot](day02/solver.blood) borrows a byte slice and turns each ASCII
-instruction into a color. The caller adds the byte offset when parsing
-fails. The refined types express two different ranges, 0–5 for a color
-index and 1–6 for a movement. Reversing the direction still satisfied
-both types, but the [walking test](day02/solver_tests.blood) caught it.
+**[Fulminating Farmland](https://adventofcode.com/2026/day/2) · Blood 0.0.25**
 
-**What did the types cost?** With the original `match` decoder on
-Apple Silicon and Blood 0.0.25, replacing
-both refined return types with `u64` produced identical machine code for
-the 40 instructions of the [release loop](README.md#reading-the-optimized-loop).
+The most useful question was **what can we afford to forget?** The robot
+in Part 1 only needs its current color and the running total. In Part 2
+we can forget the instruction order and even the counts of individual
+colors. The [farm replay](README.md#farm-replay) keeps every stop so we
+can drag the timeline in either direction.
+
+#### Which mistakes can the compiler catch?
+
+The [solver](day02/solver.blood) borrows a byte slice. `Color.from_byte`
+returns an `Option<Color>`. The caller knows the offset, so it can turn
+an unknown byte into a useful `InvalidInstruction` failure. After parsing,
+`ColorIndex` restricts positions to 0–5 and `Steps` restricts moves to 1–6.
+A repeated color costs a full lap. Taking one step first gives us
+`(target + 5 - current) % 6 + 1` without unsigned underflow.
+
+In a scratch experiment we tried three ways to express the same rule.
+
+| Experiment | What happened |
+| --- | --- |
+| Call a function with a false `requires` using literal arguments | An ordinary call compiled and trapped at runtime. Blood blamed the caller. A broken `ensures` blamed the callee. |
+| Make the same invalid call in a `const` initializer | The compiler evaluated the call and rejected the constant. |
+| Assign `6` to a `ColorIndex` | The checker rejected it. For an unknown `u64`, a guard such as `n < 6` established the range. `ColorIndex.check(n)` gave us an `Option`. |
+
+Reversing the direction still satisfied both refined types. The
+[walking test](day02/solver_tests.blood) caught it by checking all 36
+transitions. The types prove the range. Walking the cycle checks the rule.
+
+<details>
+<summary>Part 1 experiments · Assembly, compile-time tables and cache lines</summary>
+
+**What did the types cost?** We replaced both refined return types with
+`u64` in the original `match` version. On Apple Silicon, Blood 0.0.25
+emitted identical machine code for all 40 instructions in the
+[release loop](README.md#reading-the-optimized-loop).
 The byte parser still rejects unknown colors and the sum still checks for
 overflow. Would the optimizer see the same bounds if the indices came
 directly from a file?
@@ -119,20 +145,36 @@ line instead of three. Both loops used one load per movement. ARM64's
 instruction. Four alternating runs per version showed no consistent speed
 advantage across the three programs.
 
-### Day 2 · Fulminating Farmland, Part 2
+</details>
 
-**A change of algorithm exposed parallel work.** In Part 1 each distance
-depends on two consecutive colors. In Part 2 the penalties telescope.
-Only the largest penalty matters, so each instruction can be scored
-independently. Read the [five approaches](README.md#skipping-colors-in-part-2)
-alongside the [literal greedy simulation](day02/part_two_tests.blood).
+#### The insight that made SIMD possible
 
-The [SIMD loop](day02/simd.blood) keeps 16 maxima and reduces them once at
-the end. Padding the tail with red contributes zero. Invalid bytes score
-six, higher than any color, and trigger a scalar pass to find the first
-bad offset. In Blood 0.0.25 the final ordinary loop over the lanes compiled
-to the single ARM64 instruction `umaxv.16b`. Which other reductions will
-the compiler recognize on its own?
+Number the colors in greedy order, `r v b g y o`, from 0 to 5. Every
+move could earn six steps. The penalty for changing colors is the
+difference between their numbers. Going from red through violet to blue
+loses `1 + 1` steps. Skipping violet loses `2`. The intermediate terms
+cancel, so the whole program earns **six times its length minus the
+largest penalty present**, with zero penalty for an empty program.
+
+That turns a sequence of decisions into independent lookups and a maximum.
+We kept [five implementations](README.md#skipping-colors-in-part-2).
+The CLI uses two SIMD register lookups per 16 bytes. Red pads the last
+block with zero penalties. Invalid bytes score six, so even one bad byte
+survives the maximum and triggers a scalar pass to locate it.
+
+**Test the information a reduction throws away.** A correct maximum can
+hide a wrong value in another lane. We [checked every byte before
+reduction](day02/part_two_tests.blood), then compared complete programs
+against a robot that literally tries all six distances on every move.
+Varying the generator's alphabet proved important. Almost every long
+program drawn from all six colors contained orange and yielded the same penalty.
+
+<details>
+<summary>Part 2 experiments · Swizzle, software gather and ARM64 instructions</summary>
+
+The [SIMD loop](day02/simd.blood) keeps 16 maxima and reduces them once
+at the end. The compiler turned the final ordinary loop over the lanes
+into a single ARM64 instruction, `umaxv.16b`.
 
 **Can six colors fit into a 16-byte register?** The low four bits collide
 for red and blue. Shifting right once before masking gives each valid
@@ -154,25 +196,50 @@ rerun on the 932-instruction fixture, the full Part 2 solve took 147.8 ns
 with software gather and 32.8 ns with swizzle. This measures the NEON
 implementation. A CPU with native gather would need its own experiment.
 
-For generated tests, vary the alphabet as well as the length. Long random
-programs drawn from all six colors almost always contain orange and leave
-the other possible maxima poorly tested.
+</details>
 
-### Day 2 · Our first native window
+#### Our first native window
 
-The [farm replay](README.md#farm-replay) needs every stop, while the SIMD
-solver can discard the order. We store two vectors of cumulative distances,
-starting at zero. That costs linear space and lets us jump straight to
-any instruction. The fractional part of the playhead interpolates between
-neighboring stops. Seeking backward uses the same calculation as playing
-forward.
+The [entry point](day02/farm/main.blood) moves the model into `ui.app.run`.
+The callbacks follow a pattern familiar from Elm, with a twist.
+[Drawing](day02/farm/view.blood) borrows the model for reading. The message
+handler borrows it exclusively and queues commands. The compiler rules out
+advancing the playhead through that read borrow, though a draw function
+can still read the clock. Calling `cmds.after` queues a `ui.Effect.After`
+value for the runtime to interpret. That gave us a small example of
+deferred work in an eager language.
 
-The [app](day02/farm/main.blood) gives `ui.app.run` a state, a draw function
-and a message handler. `Cmds.after` requests a wakeup. The elapsed time
-comes from a monotonic clock, so a late timer doesn't slow the simulation.
-[Tests](day02/farm/playback_tests.blood) supply timestamps directly and
-route pointer and keyboard events through a headless `ui.Scene`.
-How would the two robots synchronize if each waypoint took one second?
+**Where does a drag callback live?** The [slider](https://github.com/anomalyco/blood/blob/v0.0.25/pkg/ui/kit/slider.blood#L179-L212)
+can construct keyboard messages during layout. For a drag, Blood runs a
+[probe draw](https://github.com/anomalyco/blood/blob/v0.0.25/pkg/ui/view.blood#L1651-L1666)
+to invoke the handler with the new pointer coordinates. A capturing closure
+only needs to live for that call. Our [headless test](day02/farm/playback_tests.blood)
+reproduced a subtler problem. After a drag, Right moved from 3 to 3.06 because
+the slider had focus. Clearing focus after seeking restored whole moves.
+
+**One clock, two routes.** [Playback](day02/farm/playback.blood) queues a
+wakeup with `Cmds.after`, then advances by measured elapsed time. The
+handler passes the timestamp into `update`, so tests control time without
+sleeping. Two vectors of cumulative distances cost linear space and give
+us constant-time seeking.
+
+At playhead `1.25`, one move is complete and a quarter of the next move's
+time has elapsed. We derived smoothstep, `3t² − 2t³`, by fixing the
+endpoints at 0 and 1 and requiring zero velocity at both. It maps
+`0.25` to `0.15625`, putting the first robot at
+`6 + (8 − 6) × 0.15625 = 6.3125`. We also derived smootherstep,
+`6t⁵ − 15t⁴ + 10t³`, for zero endpoint acceleration. The app uses the cubic.
+
+#### What to carry forward
+
+- Keep a literal implementation when optimizing. It gives generated tests
+  an independent way to catch mistakes in a clever derivation.
+- Check assumptions against the emitted code. Shrinking a table saved
+  space, but the timing didn't show a consistent speedup. We still need
+  hardware counters to test our cache-hit predictions.
+- Pick the representation for the question. The solver needs one answer.
+  The replay needs random access to two histories. What should we store
+  if a future simulation is too large to keep every frame?
 
 ## Ideas for later days
 
@@ -182,16 +249,16 @@ libraries support when we get there.
 | When a puzzle gives us… | Try… |
 | --- | --- |
 | A parser for nested expressions | Recursive types, `Box`, borrowed tokens and arenas. Where does inferred view origin tracking start to constrain the design? |
-| A machine with legal transitions | Model states with enums or typestate. Explore refined types and revisit Design by Contract (`requires` and `ensures`) when we're ready. |
+| A machine with legal transitions | Use typestate to restrict legal operations. Try contracts that relate several arguments, such as ordered bounds, and test the failure paths. |
 | A finite state space | Generate operations with `std.Draw`, shrink failing traces and save regressions. Can exhaustive exploration show a bad state is unreachable? What would prove progress? |
-| Repeated subproblems | Compare recursion, stateful loops and dynamic programming. Try compile-time tables or code generation for a fixed rule set. |
+| Repeated subproblems | Compare recursion, stateful loops and dynamic programming. When would code generation beat a compile-time table? |
 | A large grid | Try the [CPU experiments](#cpu-experiments), including bitsets, cache locality and SIMD. |
 | Independent searches | Try structured concurrency, worker pools, channels and cancellation. Test schedules deterministically and check whether shared operations are linearizable. |
 | Several interchangeable strategies | Try custom traits, derives and service layers. Compare static wiring with runtime selection. Where do second-class closures get in the way? |
 | A solver worth sharing | Build an HTTP endpoint with JSON, streaming progress and integration tests. Try SQLite persistence and run the same solver in a browser via WebAssembly. |
-| Paths or a changing world | Make an editable visualizer with native UI, SVG or 2D drawing. Add pause, rewind and single-step controls. |
-| A simulation with many interacting objects | Explore FFI, physics, particles, GPU shaders or a cellular automaton. Could the rules become a playable game? |
-| A pattern we can hear or animate | Turn a trace into sound or a short film. Experiment with synthesis, springs, easing and timelines. |
+| Paths or a changing world | Build on the farm replay with an editable map. Compare storing every state with checkpoints and deterministic replay. |
+| A simulation with many interacting objects | Try a fixed simulation timestep with an accumulator. Explore FFI, physics or GPU shaders. Could the rules become a playable game? |
+| A pattern we can hear or animate | Turn a trace into sound or a short film. Try synthesis, springs and synchronizing several tracks. |
 
 ### CPU experiments
 
@@ -216,8 +283,9 @@ the same result. Keep input generation outside the timed loop.
   with several independent ones. Read the release assembly, check which
   bounds checks and calls remain, and compare `llvm-mca` throughput
   predictions with measurements.
-- **SIMD.** Inspect a scalar loop for automatic vectorization, then try
-  explicit `std.simd` operations. Test widths that leave a partial vector.
+- **SIMD.** Day 2 covered explicit vectors, partial blocks and a horizontal
+  maximum that the compiler recognized. Try a grid next. Can the compiler
+  vectorize adjacent cells automatically? How do we handle row boundaries?
 - **Multiple cores.** Split independent rows across workers. Vary worker
   count and chunk size, check for false sharing and measure where adding
   cores stops improving throughput.
