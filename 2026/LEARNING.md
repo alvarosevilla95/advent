@@ -79,6 +79,38 @@ compiler representation detail, so the solver still matches on `.Some`.
 The [decoder benchmarks](README.md#comparing-the-two-decoders) let us
 test how the pattern of colors affects the benefit of the lookup.
 
+**Would a second lookup slow us down?** We kept the byte decoder fixed
+and tried precomputing all 36 movements. To repeat the experiment in a
+scratch copy of [the solver](day02/solver.blood), rename the original
+`distance` to `calculate` and add the following.
+
+```blood
+priv const WAYPOINTS: [Color; 6] = [.Red, .Orange, .Yellow, .Green, .Blue, .Violet]
+priv const MOVES: [Steps; 36] = build_moves()
+
+priv fn build_moves() -> [Steps; 36] {
+    let moves: [Steps; 36] = [1; 36]
+    for current in WAYPOINTS {
+        for target in WAYPOINTS {
+            moves[current.index() * 6 + target.index()] = calculate(current, target)
+        }
+    }
+    moves
+}
+
+priv fn distance(current: Color, target: Color) -> Steps {
+    MOVES[current.index() * 6 + target.index()]
+}
+```
+
+The extra load depends on the decoded color. But the table occupies just
+288 bytes, and the next instruction can be decoded before the previous
+distance is ready. On Apple Silicon with Blood 0.0.25 the table cut solve
+time by 33–38% across the three synthetic programs (median of four run
+medians per version, 31 samples each, alternating run order). The mixed
+932-instruction case saved about 0.24 µs. We kept the short formula in
+the solver. The timing alone can't tell us how often the loads hit L1.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
