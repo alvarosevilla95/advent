@@ -1,0 +1,167 @@
+namespace advent.day03.grove
+
+priv fn test_on(mut s: Editor, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    update(mut s, msg, 0, mut cmds)
+    move cmds
+}
+
+test "both example layouts contain six squares and their filters partition the results" {
+    let s = initial()
+    let cmds = ui.Cmds.new<Msg>()
+    assert s.trees == 24 && s.aligned == 4 && s.tilted == 5
+    for preset_id in [1u64, 2] {
+        update(mut s, .Load(preset_id), 0, mut cmds)
+        assert s.trees == 9 && s.matches.len() == 6
+        let count = if preset_id == 1 { 5u64 } else { 0u64 }
+        assert s.aligned == count
+        update(mut s, .Show(.Aligned), 0, mut cmds)
+        assert s.matches.len() == count
+        for square in s.matches { assert aligned(square) }
+        update(mut s, .Show(.Tilted), 0, mut cmds)
+        assert s.matches.len() == 6 - count
+        for square in s.matches { assert !aligned(square) }
+    }
+}
+
+test "a planted corner selects the new square and a stale timer cannot restart it" {
+    let s = initial()
+    let cmds = ui.Cmds.new<Msg>()
+    update(mut s, .Load(3), 0, mut cmds)
+    update(mut s, .Play, 0, mut cmds)
+    assert s.last_ns.is_none()
+    for i in [0u64, 2, 18, 20, 1, 11, 19, 9] {
+        update(mut s, .Down(i), 0, mut cmds)
+        update(mut s, .Up(i), 0, mut cmds)
+    }
+    assert s.aligned == 1 && s.tilted == 1
+    assert touches(s.matches[s.index], 9)
+    update(mut s, .Play, 0, mut cmds)
+    assert cmds.pop() is .Some(.After { msg: .Tick, .. })
+    update(mut s, .Tick, 800000000, mut cmds)
+    assert s.phase == 0.5
+    let _ = cmds.pop()
+    update(mut s, .Down(9), 800000000, mut cmds)
+    update(mut s, .Tick, 900000000, mut cmds)
+    assert s.last_ns.is_none() && s.phase == 1.0 && cmds.is_empty()
+    assert s.tilted == 0 && s.aligned == 1
+    update(mut s, .Undo, 900000000, mut cmds)
+    assert s.matches.len() == 2
+}
+
+test "board hit testing, dragging, undo and navigation use real scene events" {
+    let s = initial()
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(128, 1040.0, 740.0)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert sh.core.gpu.error is .None
+    let root = ui.key("grove")
+    let workspace = root.child("workspace")
+    let .Some(map) = scene.rect_of(workspace.child("map")) else { assert false; return }
+    let u = map.w / 10.0
+    let x = map.x + u
+    let y = map.y + u
+    scene.input_with(mut s, .Move { x, y }, draw, test_on)
+    assert s.hover == 0
+    scene.input_with(mut s, .Down { x, y }, draw, test_on)
+    assert occupied(s.plot, 0) && s.trees == 25
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Move { x: x + u, y }, draw, test_on)
+    scene.input_with(mut s, .Up { x: x + u, y }, draw, test_on)
+    assert s.trees == 26 && s.brush.is_none()
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Activate { id: root.child("header").child("undo") }, draw, test_on)
+    assert s.trees == 24
+    scene.input_with(mut s, .Key { key: .Right }, draw, test_on)
+    assert s.index == 1
+    scene.input_with(mut s, .Key { key: .Space }, draw, test_on)
+    assert s.last_ns.is_some() && scene.later.len() == 1
+    scene.input_with(mut s, .Resize { width: 790.0, height: 570.0 }, draw, test_on)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let .Some(small) = scene.rect_of(workspace.child("map")) else { assert false; return }
+    assert small.w < map.w
+    scene.input_with(mut s, .Down { x: small.x + small.w * 0.9, y: small.y + small.h * 0.9 }, draw, test_on)
+    assert occupied(s.plot, 80) && s.last_ns.is_none()
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert sh.core.gpu.error is .None
+}
+
+test "one drag fills a row even with missed events and undo restores it" {
+    let s = initial()
+    let cmds = ui.Cmds.new<Msg>()
+    update(mut s, .Load(3), 0, mut cmds)
+    for y in 0..SIZE {
+        update(mut s, .Down(y * SIZE + SIZE - 1), 0, mut cmds)
+        update(mut s, .Hover(y * SIZE), 0, mut cmds)
+        update(mut s, .Up(y * SIZE), 0, mut cmds)
+    }
+    assert s.trees == 81 && s.aligned == 204 && s.matches.len() == 540
+    update(mut s, .Down(0), 0, mut cmds)
+    update(mut s, .Hover(8), 0, mut cmds)
+    update(mut s, .Hover(0), 0, mut cmds)
+    update(mut s, .Up(0), 0, mut cmds)
+    assert s.trees == 72
+    update(mut s, .Undo, 0, mut cmds)
+    assert s.trees == 81 && s.matches.len() == 540
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(128, 754.0, 550.0)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert sh.core.gpu.error is .None
+}
+
+test "playback handles pause, resume, elapsed time and the last square" {
+    let s = initial()
+    let cmds = ui.Cmds.new<Msg>()
+    update(mut s, .Play, 0, mut cmds)
+    update(mut s, .Play, 400000000, mut cmds)
+    assert s.phase == 0.25 && s.last_ns.is_none()
+    update(mut s, .Play, 2000000000, mut cmds)
+    assert cmds.len() == 1
+    let _ = cmds.pop()
+    update(mut s, .Tick, 3600000000, mut cmds)
+    assert s.index == 1 && s.phase == 0.25
+    update(mut s, .Speed, 3600000000, mut cmds)
+    let _ = cmds.pop()
+    update(mut s, .Tick, 12000000000, mut cmds)
+    assert s.index == 8 && s.phase == 1.0 && s.last_ns.is_none()
+    assert cmds.is_empty()
+    update(mut s, .Play, 13000000000, mut cmds)
+    assert s.index == 0 && s.phase == 0.0
+}
+
+test "the timeline seeks within a filter and keyboard steps resume after a drag" {
+    let s = initial()
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(128, 1040.0, 740.0)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let panel = ui.key("grove").child("workspace").child("sidebar")
+    scene.input_with(mut s, .Activate { id: panel.child("filters").child("tilted") }, draw, test_on)
+    assert s.matches.len() == 5
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let .Some(bar) = scene.rect_of(panel.child("timeline").child("action")) else { assert false; return }
+    let x = bar.x + bar.w * 0.5
+    let y = bar.y + bar.h * 0.5
+    scene.input_with(mut s, .Down { x, y }, draw, test_on)
+    scene.input_with(mut s, .Up { x, y }, draw, test_on)
+    assert s.index == 2
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut s, .Key { key: .Left }, draw, test_on)
+    assert s.index == 1
+}
+
+test "unrelated erases keep the selection and redundant clears do not consume undo" {
+    let s = initial()
+    let cmds = ui.Cmds.new<Msg>()
+    update(mut s, .Next, 0, mut cmds)
+    let square = s.matches[s.index]
+    update(mut s, .Down(7), 0, mut cmds)
+    update(mut s, .Up(7), 0, mut cmds)
+    assert s.matches[s.index] == square
+    update(mut s, .Load(3), 0, mut cmds)
+    update(mut s, .Load(3), 0, mut cmds)
+    update(mut s, .Undo, 0, mut cmds)
+    assert s.trees == 23
+    update(mut s, .Load(3), 0, mut cmds)
+    update(mut s, .Down(0), 0, mut cmds)
+    update(mut s, .Up(4), 0, mut cmds)
+    assert s.trees == 5
+}

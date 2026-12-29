@@ -1,0 +1,11 @@
+namespace advent.day03.grove
+
+priv fn on(mut s: Editor, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    update(mut s, msg, std.perf.now_ns(), mut cmds)
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        ui.app.run("Foggy Forest", 1040.0, 740.0, initial(), draw, on)
+    }
+}

@@ -1,0 +1,51 @@
+namespace advent.day03.grove
+
+// Two shaded slopes, with the brighter face toward the moon.
+priv fn mountain(mut v: ui.View<Msg>, x: f32, y: f32, base: f32, half: f32, dark: u32, light: u32) {
+    tri(mut v, x - half, base, x, y, x + half * 0.18, base, dark)
+    tri(mut v, x, y, x + half * 0.18, base, x + half, base, light)
+}
+
+priv fn skyline(mut v: ui.View<Msg>, w: f32, h: f32) {
+    let style = v.style(ui.Style { bg: .Some(rgb(0x223956)), radius: 15.0, clip_children: true })
+    v.stack("sky", ui.Box { w: .Fixed(w), h: .Fixed(h), style }) { mut v =>
+        let sky = [0x274361u32, 0x2c506b, 0x335e76, 0x416f80, 0x55848c]
+        for i in 0..sky.len() {
+            let at = (0.16 + i.to_f32() * 0.09) * h
+            rect(mut v, 0.0, at, w, h - at, 0.0, sky[i])
+        }
+        for i in 0..36u64 {
+            let x = ((i * 61 + 3) % 97).to_f32() / 97.0 * w
+            let y = ((i * i * 17 + 11) % 43).to_f32() / 100.0 * h
+            let r = if i % 6 == 0 { 1.4f32 } else { 0.75f32 }
+            dot(mut v, x, y, r, 0xd7ebde)
+        }
+        let moon = w * 0.70
+        dot(mut v, moon, 0.32 * h, h * 0.217, 0x547087)
+        dot(mut v, moon, 0.32 * h, h * 0.182, 0x819294)
+        dot(mut v, moon, 0.32 * h, h * 0.15, 0xffe0a0)
+        for i in 0..3u64 {
+            rect(mut v, moon - h * 0.33 + i.to_f32() * 14.0, (0.37 + 0.055 * i.to_f32()) * h, h * 0.3, 2.2, 1.1, 0xa9b8ac)
+        }
+        mountain(mut v, w * 0.13, h * 0.32, h, w * 0.44, 0x294965, 0x467d90)
+        mountain(mut v, w * 0.76, h * 0.50, h, w * 0.53, 0x315975, 0x396781)
+        mountain(mut v, w * 0.38, h * 0.19, h, w * 0.45, 0x214561, 0x397089)
+        tri(mut v, w * 0.29, h * 0.35, w * 0.38, h * 0.19, w * 0.45, h * 0.32, 0xc8ddd8)
+        tri(mut v, w * 0.38, h * 0.19, w * 0.46, h * 0.33, w * 0.40, h * 0.39, 0x97babe)
+        mountain(mut v, w * 0.90, h * 0.31, h, w * 0.38, 0x215065, 0x346378)
+        mountain(mut v, w * 0.25, h * 0.47, h, w * 0.46, 0x193c51, 0x24536a)
+        // Two ridgelines of miniature firs.
+        for layer in 0..2u64 {
+            let ink = if layer == 0 { 0x163e50u32 } else { 0x0c2633u32 }
+            for i in 0..49u64 {
+                let t = i.to_f32() / 48.0
+                let x = t * w
+                let y = (0.51 + layer.to_f32() * 0.16 + 0.15 * std.f32.sin(t * 3.6 + layer.to_f32() * 0.6)) * h
+                let r = h * (0.07 + ((i * 37 + 3) % 11).to_f32() * 0.009)
+                let half = w * 0.028
+                tri(mut v, x - half, h, x, y - r, x + half, h, ink)
+                tri(mut v, x - half * 0.64, y, x, y - r * 1.5, x + half * 0.64, y, ink)
+            }
+        }
+    }
+}

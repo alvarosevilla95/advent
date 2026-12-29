@@ -1,0 +1,218 @@
+namespace advent.day03.grove
+
+priv const SIZE: u64 = 9
+priv const OUTSIDE: u64 = SIZE * SIZE
+
+@derive(Copy, Eq)
+priv enum Filter { All, Aligned, Tilted }
+
+@derive(Copy)
+priv enum Msg {
+    Down(u64), Hover(u64), Up(u64), Leave, Load(u64), Undo, Show(Filter),
+    Play, Tick, Previous, Next, Speed, Seek(f32), Quit
+}
+
+// A gesture owns one small snapshot, even when it paints many trees.
+@derive(Copy, Eq)
+priv struct Plot {
+    rows: [u16; 9] = [0; 9]
+}
+
+priv fn occupied(plot: Plot, i: u64) -> bool {
+    (plot.rows[i / SIZE] & (1u16 << (i % SIZE).to_u16())) != 0
+}
+
+priv fn toggle(mut plot: Plot, i: u64) {
+    let row = i / SIZE
+    plot.rows[row] = plot.rows[row] ^ (1u16 << (i % SIZE).to_u16())
+}
+
+priv struct Editor {
+    plot: Plot
+    undo: Vec<Plot> = []
+    hover: u64 = OUTSIDE
+    brush: Option<bool> = .None
+    filter: Filter = .All
+    trees: u64 = 0
+    aligned: u64 = 0
+    tilted: u64 = 0
+    matches: Vec<advent.day03.Square> = []
+    index: u64 = 0
+    phase: f32 = 1.0
+    speed: u64 = 1
+    last_ns: Option<u64> = .None
+    pending: bool = false
+}
+
+priv fn preset(id: u64) -> Plot {
+    let rows: [str; 9] = match id {
+        0 => ["...#...#.", ".#...#...", "..#.#.#.#", "...#....#", ".#..#.#..",
+              "#..#...#.", "..#.#.#.#", ".#...#...", "...#.#..."]
+        1 => [".........", ".#..#..#.", ".........", ".........", ".#..#..#.",
+              ".........", ".........", ".#..#..#.", "........."]
+        2 => [".........", "...#.....", ".....#...", "..#....#.", "....#....",
+              ".#....#..", "...#.....", ".....#...", "........."]
+        _ => { return Plot {} }
+    }
+    let plot = Plot {}
+    for i in 0..OUTSIDE {
+        if rows[i / SIZE].byte(i % SIZE) == '#' { toggle(mut plot, i) }
+    }
+    plot
+}
+
+priv fn initial() -> Editor {
+    let s = Editor { plot: preset(0) }
+    refresh(mut s, OUTSIDE)
+    s
+}
+
+priv fn aligned(square: advent.day03.Square) -> bool {
+    square.corners[0].y == square.corners[1].y
+}
+
+priv fn touches(square: advent.day03.Square, cell: u64) -> bool {
+    for p in square.corners {
+        if p.y.to_u64() * SIZE + p.x.to_u64() == cell { return true }
+    }
+    false
+}
+
+priv fn select_square(mut s: Editor, index: u64) {
+    s.index = if index < s.matches.len() { index } else { 0 }
+    s.phase = 1.0
+    s.last_ns = .None
+}
+
+// Recompute only on edits and filter changes. Painting reads cached geometry.
+priv fn refresh(mut s: Editor, planted: u64) {
+    let board = std.BitMatrix.new(SIZE, SIZE)
+    s.trees = 0
+    for i in 0..OUTSIDE {
+        if occupied(s.plot, i) {
+            let _ = board.set(i / SIZE, i % SIZE)
+            s.trees += 1
+        }
+    }
+    let found = advent.day03.squares(board)
+    let previous: Option<advent.day03.Square> = if s.matches.is_empty() {
+        .None
+    } else { .Some(s.matches[s.index]) }
+    s.matches.clear()
+    s.aligned = 0
+    let focus: Option<u64> = .None
+    let retained: u64 = 0
+    for square in found {
+        let flat = aligned(square)
+        if flat { s.aligned += 1 }
+        if (s.filter == .Aligned && !flat) || (s.filter == .Tilted && flat) { continue }
+        if previous == .Some(square) { retained = s.matches.len() }
+        if planted != OUTSIDE && focus.is_none() && touches(square, planted) {
+            focus = .Some(s.matches.len())
+        }
+        s.matches.push(square)
+    }
+    s.tilted = found.len() - s.aligned
+    select_square(mut s, focus ?? retained)
+}
+
+// Pointer moves can skip cells. Sample the segment at one step per row or
+// column on its longest axis and run the solver once for the whole segment.
+priv fn stroke(mut s: Editor, from: u64, to: u64, plant: bool) {
+    if to >= OUTSIDE { return }
+    let start = if from < OUTSIDE { from } else { to }
+    let x = (start % SIZE).to_f32()
+    let y = (start / SIZE).to_f32()
+    let dx = (to % SIZE).to_f32() - x
+    let dy = (to / SIZE).to_f32() - y
+    let steps = std.num.max(1u64, std.num.max(dx.abs(), dy.abs()).to_u64())
+    let changed = OUTSIDE
+    for step in 1..=steps {
+        let t = step.to_f32() / steps.to_f32()
+        let i = std.f32.round(y + dy * t).to_u64() * SIZE + std.f32.round(x + dx * t).to_u64()
+        if occupied(s.plot, i) != plant {
+            toggle(mut s.plot, i)
+            changed = i
+        }
+    }
+    if changed != OUTSIDE { refresh(mut s, if plant { changed } else { OUTSIDE }) }
+}
+
+priv fn advance(mut s: Editor, now: u64) {
+    let .Some(last) = s.last_ns else { return }
+    let t = s.index.to_f32() + s.phase + (now - last).to_f32() * s.speed.to_f32() / 1600000000.0
+    if t >= s.matches.len().to_f32() {
+        select_square(mut s, s.matches.len() - 1)
+    } else {
+        s.index = t.to_u64()
+        s.phase = t - s.index.to_f32()
+        s.last_ns = .Some(now)
+    }
+}
+
+priv fn update(mut s: Editor, msg: Msg, now: u64, mut cmds: ui.Cmds<Msg>) {
+    let n = s.matches.len()
+    let playing = s.last_ns.is_some()
+    advance(mut s, now)
+    match msg {
+        .Down(i) => {
+            s.brush = .None
+            if i < OUTSIDE {
+                s.undo.push(s.plot)
+                let plant = !occupied(s.plot, i)
+                s.brush = .Some(plant)
+                s.hover = i
+                stroke(mut s, i, i, plant)
+            }
+        }
+        .Hover(i) => {
+            if s.brush is .Some(tree) { stroke(mut s, s.hover, i, tree) }
+            s.hover = i
+        }
+        .Up(i) => {
+            if s.brush is .Some(tree) { stroke(mut s, s.hover, i, tree) }
+            s.hover = i
+            s.brush = .None
+        }
+        .Leave => { s.hover = OUTSIDE; s.brush = .None }
+        .Load(id) => {
+            let next = preset(id)
+            if next != s.plot { s.undo.push(s.plot) }
+            s.plot = next
+            s.matches.clear()
+            s.filter = .All
+            s.brush = .None
+            refresh(mut s, OUTSIDE)
+        }
+        .Undo => {
+            if !s.undo.is_empty() {
+                s.plot = s.undo.pop() ?? s.plot
+                s.brush = .None
+                refresh(mut s, OUTSIDE)
+            }
+        }
+        .Show(filter) => { s.filter = filter; refresh(mut s, OUTSIDE) }
+        .Previous => {
+            if n > 0 { select_square(mut s, if s.index == 0 { n - 1 } else { s.index - 1 }) }
+        }
+        .Next => { if n > 0 { select_square(mut s, (s.index + 1) % n) } }
+        .Seek(at) => select_square(mut s, std.f32.round(at).to_u64())
+        .Speed => { s.speed = if s.speed == 8 { 1 } else { s.speed * 2 } }
+        .Play => {
+            if playing { s.last_ns = .None }
+            else if n > 0 {
+                if s.phase == 1.0 {
+                    if s.index + 1 == n { s.index = 0 }
+                    s.phase = 0.0
+                }
+                s.last_ns = .Some(now)
+            }
+        }
+        .Tick => { s.pending = false }
+        .Quit => { cmds.quit(); return }
+    }
+    if s.last_ns.is_some() && !s.pending {
+        s.pending = true
+        cmds.after(std.time.millis(16), .Tick)
+    }
+}

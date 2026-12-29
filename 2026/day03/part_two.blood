@@ -1,7 +1,7 @@
 namespace advent.day03
 
-@derive(Copy)
-priv struct Point {
+@derive(Copy, Eq)
+pub struct Point {
     x: i64
     y: i64
 }
@@ -40,9 +40,15 @@ priv fn tree_positions(forest: std.BitMatrix) -> Vec<Point> {
     trees
 }
 
+@derive(Copy, Eq)
+pub struct Square {
+    corners: [Point; 4]
+}
+
 // Split only the starting points. Their partners can be anywhere later in the list.
-priv fn count_range(forest: std.BitMatrix, trees: [Point], start: u64, end: u64) -> u64 {
-    let total: u64 = 0
+priv fn visit_squares(
+    forest: std.BitMatrix, trees: [Point], start: u64, end: u64, found: Square -> (),
+) {
     for i in start..end {
         let a = trees[i]
         // Later trees guarantee dy >= 0. Exactly one clockwise side has
@@ -51,13 +57,26 @@ priv fn count_range(forest: std.BitMatrix, trees: [Point], start: u64, end: u64)
             let b = trees[j]
             if b.x <= a.x { continue }
             let perpendicular = a.offset_to(b).clockwise()
-            if has_tree(forest, a.shifted(perpendicular))
-                && has_tree(forest, b.shifted(perpendicular)) {
-                total += 1
-            }
+            let d = a.shifted(perpendicular)
+            if !has_tree(forest, d) { continue }
+            let c = b.shifted(perpendicular)
+            if has_tree(forest, c) { found(Square { corners: [a, b, c, d] }) }
         }
     }
+}
+
+priv fn count_range(forest: std.BitMatrix, trees: [Point], start: u64, end: u64) -> u64 {
+    let total = 0u64
+    visit_squares(forest, trees, start, end) { _ => total += 1 }
     total
+}
+
+// The editor keeps discoveries in scan order. Counting needs no result vector.
+pub fn squares(forest: std.BitMatrix) -> Vec<Square> {
+    let trees = tree_positions(forest)
+    let out: Vec<Square> = []
+    visit_squares(forest, trees, 0, trees.len()) { square => out.push(square) }
+    out
 }
 
 priv fn count_all_squares(forest: std.BitMatrix) -> u64 {

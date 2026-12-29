@@ -97,6 +97,22 @@ test "a quarter turn preserves the number of squares" (seed: u64, mut t: std.Tap
     let all = count_all_squares(forest)
     assert all >= expected
     assert count_all_squares(rotated) == all
+
+    // A correct count can still hide a crossed outline in the editor.
+    let outlines = squares(forest)
+    assert outlines.len() == all
+    for square in outlines {
+        let points = square.corners
+        assert points[1].x > points[0].x && points[1].y >= points[0].y
+        for i in 0..4u64 {
+            let a = points[i]
+            let b = points[(i + 1) % 4]
+            let c = points[(i + 2) % 4]
+            assert has_tree(forest, a)
+            assert b.x - a.x == c.y - b.y
+            assert b.y - a.y == b.x - c.x
+        }
+    }
 }
 
 @tag("vm")

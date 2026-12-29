@@ -1,0 +1,172 @@
+namespace advent.day03.grove
+
+priv fn button(mut v: ui.View<Msg>, key: str, title: str, width: f32, selected: bool, msg: Msg) {
+    let style = v.style(ui.Style {
+        radius: 9.0
+        font: ui.Font.aligned(14.0, ui.FACE_SEMIBOLD, .Center)
+        color: .Some(rgb(if selected { NIGHT } else { PAPER }))
+        bg: .Some(rgb(if selected { MINT } else { 0x203c46 }))
+        hover_bg: .Some(rgb(if selected { 0x99f6d8 } else { 0x31515a }))
+        pressed_bg: .Some(rgb(if selected { 0x4bc6a1 } else { 0x41616a }))
+    })
+    v.button_box(key, title, .Fixed(width), .Fixed(36.0), style, msg)
+}
+
+priv fn header(mut v: ui.View<Msg>, w: f32) {
+    v.row("header", ui.Box { h: .Fixed(50.0), gap: 7.0, align: .Center }) { mut v =>
+        pine(mut v, 18.0, 27.0, 19.0, 0xa3fadc, 0x39bb97)
+        label(mut v, "Foggy Forest", 48.0, 6.0, 180.0, 26.0, PAPER, ui.FACE_BOLD, .Left)
+        if w > 800.0 {
+            label(mut v, "DAY 03", 227.0, 17.0, 76.0, 12.0, MINT, ui.FACE_BOLD, .Left)
+        }
+        v.space()
+        if w > 900.0 {
+            v.text("preset", "PRESETS", v.style(ui.Style { color: .Some(rgb(SUBTLE)), font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD) }))
+        }
+        button(mut v, "grove", "Grove", 72.0, false, .Load(0))
+        button(mut v, "orchard", "Orchard", 84.0, false, .Load(1))
+        button(mut v, "tilt", "Tilted", 68.0, false, .Load(2))
+        v.spacer("gap", .Fixed(9.0), .Fixed(1.0))
+        button(mut v, "undo", "Undo", 67.0, false, .Undo)
+        button(mut v, "clear", "Clear", 67.0, false, .Load(3))
+    }
+}
+
+priv fn stats(s: Editor, mut v: ui.View<Msg>, w: f32) {
+    let values = [s.trees, s.aligned, s.tilted]
+    let names = ["Trees", "Aligned", "Tilted"]
+    let colors = [PAPER, MINT, GOLD]
+    v.col("totals", ui.Box { h: .Fixed(68.0) }) { mut v =>
+        let part = w / 3.0
+        for i in 0..3u64 {
+            let x = part * i.to_f32()
+            let count = values[i]
+            if i > 0 { rect(mut v, x, 14.0, 1.0, 40.0, 0.0, 0x2f4d58) }
+            label(mut v, "$count", x, 0.0, part, 28.0, colors[i], ui.FACE_BOLD, .Center)
+            label(mut v, names[i], x, 40.0, part, 14.0, SUBTLE, ui.FACE_MEDIUM, .Center)
+        }
+    }
+}
+
+priv fn filters(s: Editor, mut v: ui.View<Msg>, w: f32) {
+    let third = (w - 12.0) / 3.0
+    v.row("filters", ui.Box { gap: 6.0, h: .Fixed(36.0) }) { mut v =>
+        button(mut v, "all", "All", third, s.filter == .All, .Show(.All))
+        button(mut v, "aligned", "Aligned", third, s.filter == .Aligned, .Show(.Aligned))
+        button(mut v, "tilted", "Tilted", third, s.filter == .Tilted, .Show(.Tilted))
+    }
+}
+
+// A normalized diagram of the selected square and its axis-aligned bounding box.
+priv fn diagram(mut c: ui.canvas.Ctx, x: f32, y: f32, r: f32, ratio: f32, color: u32) {
+    let corners = [
+        ui.canvas.Pt.new(x, y), ui.canvas.Pt.new(x + r, y),
+        ui.canvas.Pt.new(x + r, y + r), ui.canvas.Pt.new(x, y + r),
+    ]
+    let k = r * ratio
+    let points = [
+        ui.canvas.Pt.new(x + k, y), ui.canvas.Pt.new(x + r, y + k),
+        ui.canvas.Pt.new(x + r - k, y + r), ui.canvas.Pt.new(x, y + r - k),
+    ]
+    for i in 0..4u64 {
+        let j = (i + 1) % 4
+        c.line(corners[i], corners[j], ui.canvas.StrokeStyle { width: 1.25, ink: rgb(0x729196), dash_period: 6.0, dash_duty: 0.5 })
+        c.line(points[i], points[j], ui.canvas.StrokeStyle {
+            width: if i == 0 { 4.0 } else { 2.0 }, ink: rgb(color), caps: ui.CAP_ROUND
+        })
+        c.arc(points[i], 2.0, 0.0, 6.283185, ui.canvas.StrokeStyle { width: 3.5, ink: rgb(PAPER) })
+    }
+}
+
+priv fn inspector(s: Editor, mut v: ui.View<Msg>, w: f32, h: f32) {
+    let style = v.style(ui.Style { bg: .Some(rgb(PANEL)), radius: 14.0 })
+    v.col("inspector", ui.Box { h: .Fixed(h), style }) { mut v =>
+        let n = s.matches.len()
+        if n == 0 {
+            let filtered = s.aligned + s.tilted > 0
+            let title = if filtered { "No matches" } else { "No squares yet" }
+            let help = if filtered { "Try All or plant another tree." } else { "Plant trees at four corners." }
+            label(mut v, title, 0.0, h * 0.5 - 29.0, w, 19.0, PAPER, ui.FACE_BOLD, .Center)
+            label(mut v, help, 0.0, h * 0.5 + 4.0, w, 14.0, SUBTLE, ui.FACE_MEDIUM, .Center)
+            return
+        }
+        let sq = s.matches[s.index]
+        let flat = aligned(sq)
+        let color = if flat { MINT } else { GOLD }
+        let name = if flat { "Aligned square" } else { "Tilted square" }
+        let at = s.index + 1
+        let dx = sq.corners[1].x - sq.corners[0].x
+        let dy = sq.corners[1].y - sq.corners[0].y
+        let area = dx * dx + dy * dy
+        let span = dx + dy
+        label(mut v, name, 18.0, 12.0, w - 115.0, 19.0, color, ui.FACE_BOLD, .Left)
+        label(mut v, "$at / $n", w - 115.0, 16.0, 96.0, 14.0, PAPER, ui.FACE_SEMIBOLD, .Right)
+        let r = std.num.min(w * 0.26, h - 76.0)
+        let left = r + 48.0
+        let t = (h + 40.0) * 0.5
+        let keys = ["Vector", "Area", "Box span"]
+        let values = ["($dx, $dy)", "$area", "$span"]
+        for i in 0..3u64 {
+            let y = t - 37.0 + i.to_f32() * 27.0
+            label(mut v, keys[i], left, y, 80.0, 14.0, SUBTLE, ui.FACE_MEDIUM, .Left)
+            label(mut v, values[i], left, y, w - left - 20.0, 14.0, PAPER, ui.FACE_SEMIBOLD, .Right)
+        }
+        v.canvas_static("diagram", ui.Size { w, h }) { mut c =>
+            diagram(mut c, 24.0, t - r * 0.5, r, dy.to_f32() / span.to_f32(), color)
+        }
+    }
+}
+
+priv fn playback(s: Editor, mut v: ui.View<Msg>, w: f32) {
+    let n = s.matches.len()
+    let end = if n < 2 { 1.0f32 } else { (n - 1).to_f32() }
+    ui.kit.slider(mut v, "timeline", "Square", s.index.to_f32(), ui.kit.SliderSpec {
+        width: w, max: end, step: 1.0, disabled: n < 2
+    }, .Dark) { t => .Seek(t) }
+    v.row("controls", ui.Box { h: .Fixed(36.0), gap: 7.0 }) { mut v =>
+        let play = if s.last_ns.is_some() { "Pause" } else if s.phase < 1.0 { "Resume" } else { "Play" }
+        button(mut v, "prev", "‹", 43.0, false, .Previous)
+        button(mut v, "play", play, w - 165.0, n > 0, .Play)
+        button(mut v, "next", "›", 43.0, false, .Next)
+        button(mut v, "speed", "${s.speed}×", 58.0, false, .Speed)
+    }
+}
+
+priv fn sidebar(s: Editor, mut v: ui.View<Msg>, w: f32, h: f32) {
+    v.col("sidebar", ui.Box { w: .Fixed(w), h: .Fixed(h), gap: 12.0 }) { mut v =>
+        let extra = h - 490.0
+        if extra > 70.0 { skyline(mut v, w, std.num.min(extra, 170.0)) }
+        stats(s, mut v, w)
+        filters(s, mut v, w)
+        inspector(s, mut v, w, if h > 560.0 { 175.0 } else { 145.0 })
+        playback(s, mut v, w)
+        v.space()
+        v.col("hints", ui.Box { h: .Fixed(52.0) }) { mut v =>
+            label(mut v, "Click or drag to plant and erase", 0.0, 0.0, w, 14.0, PAPER, ui.FACE_SEMIBOLD, .Center)
+            label(mut v, "←  →   Step       Space   Play / pause", 0.0, 25.0, w, 13.0, SUBTLE, ui.FACE_MEDIUM, .Center)
+        }
+    }
+}
+
+priv fn draw(s: Editor, mut v: ui.View<Msg>) {
+    let w = v.width() - 48.0
+    let h = v.height() - 48.0
+    let root = v.style(ui.Style { bg: .Some(rgb(NIGHT)), pad: ui.Insets.all(24.0) })
+    v.col("grove", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Quit)
+        v.key(.Left, ui.Mods {}, .Previous)
+        v.key(.Right, ui.Mods {}, .Next)
+        v.key(.Space, ui.Mods {}, .Play)
+        if w < 705.0 || h < 502.0 {
+            v.text("small", "Enlarge the window to edit the forest", v.style(ui.Style { color: .Some(rgb(PAPER)) }))
+            return
+        }
+        header(mut v, w)
+        let side = std.num.min(h - 66.0, w - 305.0)
+        let panel = std.num.min(386.0f32, w - side - 20.0)
+        v.row("workspace", ui.Box { h: .Fill, gap: 20.0, align: .Center, justify: .Center }) { mut v =>
+            board(s, mut v, side)
+            sidebar(s, mut v, panel, h - 66.0)
+        }
+    }
+}

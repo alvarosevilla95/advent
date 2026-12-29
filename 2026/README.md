@@ -261,6 +261,35 @@ Run `blood test day03` to check both parts against all 65,536 possible 4×4
 forests. The [tests](day03/solver_tests.blood) use 14 aligned square masks
 and 6 tilted ones.
 
+### Foggy Forest editor
+
+Run `blood run advent.day03.grove.main --release` from `2026/`. The native
+playground starts with a 9×9 grove. It never reads or writes puzzle inputs.
+Edits live in memory until the window closes.
+
+- Click a grid point to plant or erase a tree. Drag from an empty point to
+  plant a line, or from a tree to erase. **Undo** reverses one gesture,
+  preset change or clear.
+- Try **Orchard** and **Tilted**. Both contain six squares. How many in
+  each forest have horizontal sides? **Grove** restores the starting map.
+- **All**, **Aligned** and **Tilted** filter the discoveries. Use the
+  slider or arrow keys to inspect a square. Mint marks aligned squares and
+  gold marks tilted ones. The diagram highlights the first side and shows
+  its vector, the square's area and its bounding box span.
+- **Space** plays or pauses the outlines in discovery order. The speed
+  button cycles from 1× through 8×. **Esc** closes the window.
+
+Start in [main.blood](day03/grove/main.blood). The [editor state](day03/grove/model.blood)
+stores nine bit masks per undo snapshot and caches the matching squares.
+The [board](day03/grove/board.blood) maps pointer positions back to grid
+cells using the same spacing it uses to draw them. Both the CLI and editor
+call the same [pair scan](day03/part_two.blood). The CLI increments a
+counter while the editor keeps the clockwise corners of each match.
+
+Run `blood test day03/grove` for the headless interaction tests. To
+inspect a rendered frame on macOS, run
+`blood run advent.day03.grove.main -- --headless-render /tmp/grove.png --frames 3`.
+
 ### Why does Part 2 count each square once?
 
 Walk around a square clockwise. Exactly one side points right and either

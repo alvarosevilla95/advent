@@ -1,0 +1,145 @@
+namespace advent.day03.grove
+
+priv const GOLD: u32 = 0xffcc71
+priv const MINT: u32 = 0x67ebc3
+priv const PAPER: u32 = 0xeff5ea
+priv const SUBTLE: u32 = 0x9db8b6
+priv const NIGHT: u32 = 0x0c1d26
+priv const PANEL: u32 = 0x152e36
+
+priv fn rgb(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
+
+priv fn rect(mut v: ui.View<Msg>, x: f32, y: f32, w: f32, h: f32, r: f32, hex: u32) {
+    let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(x, y, w, h), radius: r, fill: rgb(hex) })
+}
+
+priv fn dot(mut v: ui.View<Msg>, x: f32, y: f32, r: f32, hex: u32) {
+    rect(mut v, x - r, y - r, r * 2.0, r * 2.0, r, hex)
+}
+
+priv fn label(mut v: ui.View<Msg>, text: str, x: f32, y: f32, w: f32, size: f32, hex: u32, face: u8, align: ui.TextAlign) {
+    let _ = v.paint_text(text, ui.PaintText {
+        at: ui.Rect.new(x, y, w, size * 1.4), color: rgb(hex)
+        font: ui.Font.aligned(size, face, align)
+    })
+}
+
+// Draw into the group directly. A full grove exceeds the canvas limit of 128 triangles.
+priv fn tri(mut v: ui.View<Msg>, x: f32, y: f32, x2: f32, y2: f32, x3: f32, y3: f32, hex: u32) {
+    let ink = rgb(hex)
+    v.tri(ui.engine.tri_inst(x, y, x2, y2, x3, y3, ink, ink, ink, 1.0, ui.engine.NO_CLIP, 0))
+}
+
+priv fn pine(mut v: ui.View<Msg>, x: f32, y: f32, r: f32, light: u32, shade: u32) {
+    rect(mut v, x - r * 0.1, y + r * 0.35, r * 0.2, r * 0.58, r * 0.07, 0xc8925c)
+    for i in 0..3u64 {
+        let t = i.to_f32()
+        let base = y + r * (0.59 - t * 0.46)
+        let peak = base - r * (1.06 - t * 0.09)
+        let half = r * (0.82 - t * 0.17)
+        tri(mut v, x - half, base, x, peak, x + half, base, shade)
+        tri(mut v, x - half, base, x, peak, x - 0.03 * r, base, light)
+        tri(mut v, x - half, base, x, base - 0.23 * r, x + half, base, shade)
+    }
+}
+
+// The pitch includes a half-cell margin and space for the coordinate labels.
+priv fn pitch(side: f32) -> f32 { side / (SIZE.to_f32() + 1.0) }
+
+priv fn cell_at(x: f32, y: f32, side: f32) -> u64 {
+    let u = pitch(side)
+    let col = std.f32.floor(x / u - 0.5)
+    let row = std.f32.floor(y / u - 0.5)
+    if col < 0.0 || row < 0.0 || col >= SIZE.to_f32() || row >= SIZE.to_f32() { return OUTSIDE }
+    row.to_u64() * SIZE + col.to_u64()
+}
+
+priv fn center(p: advent.day03.Point, u: f32) -> ui.canvas.Pt {
+    ui.canvas.Pt.new((p.x.to_f32() + 1.0) * u, (p.y.to_f32() + 1.0) * u)
+}
+
+priv fn grid(s: Editor, mut v: ui.View<Msg>, side: f32) {
+    let u = pitch(side)
+    for i in 0..SIZE {
+        let pos = (i.to_f32() + 1.0) * u
+        rect(mut v, pos - 0.5, u, 1.0, side - u * 2.0, 0.0, 0x20414a)
+        rect(mut v, u, pos - 0.5, side - u * 2.0, 1.0, 0.0, 0x20414a)
+        label(mut v, "$i", pos - 12.0, u * 0.34 - 8.0, 24.0, 12.0, 0x83a4a6, ui.FACE_MEDIUM, .Center)
+        label(mut v, "$i", u * 0.34 - 12.0, pos - 8.0, 24.0, 12.0, 0x83a4a6, ui.FACE_MEDIUM, .Center)
+    }
+    for i in 0..OUTSIDE {
+        let x = ((i % SIZE).to_f32() + 1.0) * u
+        let y = ((i / SIZE).to_f32() + 1.0) * u
+        if s.hover == i {
+            let r = 0.44 * u
+            rect(mut v, x - r, y - r, r * 2.0, r * 2.0, 10.0, if occupied(s.plot, i) { 0x674443 } else { 0x235451 })
+        }
+        dot(mut v, x, y, 2.5, 0x55777b)
+    }
+}
+
+priv fn edge(mut c: ui.canvas.Ctx, start: ui.canvas.Pt, end: ui.canvas.Pt, color: u32, fraction: f32) {
+    let to = ui.canvas.Pt.new(start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction)
+    c.line(start, end, ui.canvas.StrokeStyle { width: 1.5, ink: ui.Color.from_rgb(color, 0.35), dash_period: 10.0, dash_duty: 0.6 })
+    if fraction > 0.0 {
+        c.line(start, to, ui.canvas.StrokeStyle { width: 10.0, ink: ui.Color.from_rgb(color, 0.12), caps: ui.CAP_ROUND })
+        c.line(start, to, ui.canvas.StrokeStyle { width: 3.0, ink: rgb(color), caps: ui.CAP_ROUND })
+    }
+}
+
+priv fn highlight(s: Editor, mut c: ui.canvas.Ctx, u: f32) {
+    if s.matches.is_empty() { return }
+    let square = s.matches[s.index]
+    let color = if aligned(square) { MINT } else { GOLD }
+    let a = center(square.corners[0], u)
+    let b = center(square.corners[1], u)
+    let d = center(square.corners[3], u)
+    let opposite = center(square.corners[2], u)
+    let fill = ui.Color.from_rgb(color, 0.11 * s.phase)
+    c.tri_solid(a, b, opposite, fill, 0)
+    c.tri_solid(a, opposite, d, fill, 0)
+    for i in 0..4u64 {
+        let t = std.num.clamp(s.phase * 5.0 - i.to_f32(), 0.0, 1.0)
+        let from = center(square.corners[i], u)
+        let to = center(square.corners[(i + 1) % 4], u)
+        edge(mut c, from, to, color, t * t * (3.0 - 2.0 * t))
+        c.arc(from, u * 0.413, 0.0, 6.283185, ui.canvas.StrokeStyle { width: 2.0, ink: rgb(color) })
+    }
+}
+
+priv fn canopy(s: Editor, mut v: ui.View<Msg>, u: f32) {
+    for i in 0..OUTSIDE {
+        if !occupied(s.plot, i) { continue }
+        let x = ((i % SIZE).to_f32() + 1.0) * u
+        let y = ((i / SIZE).to_f32() + 1.0) * u
+        let active = !s.matches.is_empty() && touches(s.matches[s.index], i)
+        if active {
+            let flat = aligned(s.matches[s.index])
+            dot(mut v, x, y, u * 0.386, if flat { 0x164944 } else { 0x493e30 })
+            pine(mut v, x, y + u * 0.035, u * 0.28, if flat { 0xafffe2 } else { 0xffdf8c }, if flat { 0x38bf96 } else { 0xe79445 })
+        } else {
+            let r = u * (0.232 + 0.012 * (i % 4).to_f32())
+            rect(mut v, x - r * 0.86, y + r * 0.6, r * 1.72, r * 0.48, r * 0.24, NIGHT)
+            pine(mut v, x, y, r, if i % 3 == 0 { 0x8bdab0 } else { 0x61c8a1 }, 0x29907d)
+        }
+    }
+}
+
+priv fn board(s: Editor, mut v: ui.View<Msg>, side: f32) {
+    let style = v.style(ui.Style { bg: .Some(rgb(0x142f38)), radius: 16.0, border_w: 1.0, border: .Some(rgb(0x34535c)) })
+    v.stack("map", ui.Box { w: .Fixed(side), h: .Fixed(side), style }) { mut v =>
+        grid(s, mut v, side)
+        v.canvas_static("outline", ui.Size { w: side, h: side }) { mut c => highlight(s, mut c, pitch(side)) }
+        v.col("trees", ui.Box { h: .Fill }) { mut v => canopy(s, mut v, pitch(side)) }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Down { button: .Left, .. } => .Send(.Down(cell_at(e.x, e.y, side)))
+            .Move => .Send(.Hover(cell_at(e.x, e.y, side)))
+            .Up { .. } => .Send(.Up(cell_at(e.x, e.y, side)))
+            .Leave => .Send(.Leave)
+            .Cancel => .Send(.Leave)
+            _ => .Pass
+        }
+    }
+}
