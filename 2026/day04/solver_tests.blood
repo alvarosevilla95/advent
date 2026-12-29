@@ -42,3 +42,20 @@ test "obscuring a known color cannot increase the minimum cost" (seed: u64, mut 
     barcode[i] = '?'
     assert minimum_cost(barcode) <= before
 }
+
+@tag("vm")
+test "a damaged printout costs at most the original program length" (seed: u64, mut t: std.Tape) {
+    let program = t.vec(11) { mut draw => "roygbv".byte(draw.pick(6)) }
+    // Keep one instruction even when the shrinker removes the entire prefix.
+    program.push("roygbv".byte(t.pick(6)))
+
+    let length = t.uint_span(program.len() + 1, program.len() * 4)
+    let barcode: Vec<u8> = []
+    while barcode.len() < length {
+        for color in program {
+            if barcode.len() == length { break }
+            barcode.push(if t.bool() { '?' } else { color })
+        }
+    }
+    assert minimum_cost(barcode) <= program.len()
+}
