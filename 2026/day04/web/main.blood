@@ -43,8 +43,13 @@ priv fn serve(move server: http.BoundServer, signals: std.sys.SignalWatcher, poo
 pub fn main() needs { std.sys.Fs }
     fails { std.sys.IoError, std.Malformed, http.RouteConflict, http.WorkerLimitExceeded }
 {
-    let page = std.sys.Fs.read_text("day04/web/index.html")?
-    provide { std.sys.Host, std.tasks.PoolTasks, Printer.Live(move page) } {
+    let desk = Desk {
+        page: std.sys.Fs.read_text("day04/web/index.html")?
+        style: std.sys.Fs.read_text("day04/web/desk.css")?
+        harbor: std.sys.Fs.read_text("day04/web/harbor.js")?
+        script: std.sys.Fs.read_text("day04/web/desk.js")?
+    }
+    provide { std.sys.Host, std.tasks.PoolTasks, Printer.Live(move desk) } {
         let signals = std.sys.Signals.open([.Int, .Term])?
         defer signals.close() ?? ()
         let pool = http.WorkerPool.new(http.WorkerConfig {

@@ -14,20 +14,41 @@ impl http.Status for advent.day04.InvalidBarcode {
     fn status(_error: Self) -> u16 { 422 }
 }
 
+// Only these files are served. No request path is used for filesystem access.
+pub struct Desk {
+    page: str
+    style: str = ""
+    harbor: str = ""
+    script: str = ""
+}
+
 @derive(http.Api)
 pub shareable service Printer {
     @http.get(path: "/")
     fn index() -> http.Response
+
+    @http.get(path: "/assets/{name}")
+    fn asset(name: str) -> http.Response
 
     @http.post(path: "/api/repair", body_plan: .Worker)
     @http.body(scan)
     fn repair(scan: Scan) -> Repair fails { advent.day04.InvalidBarcode, std.Malformed }
 }
 
-pub layer Printer.Live(move page: str): Printer {
+pub layer Printer.Live(move desk: Desk): Printer {
     fn index() -> http.Response {
-        let response = http.Response.ok(page.clone())
+        let response = http.Response.ok(desk.page.clone())
         http.Response.with_content_type(move response, "text/html; charset=utf-8")
+    }
+
+    fn asset(name: str) -> http.Response {
+        let (content, mime) = match name {
+            "desk.css" => (desk.style.clone(), "text/css")
+            "harbor.js" => (desk.harbor.clone(), "text/javascript")
+            "desk.js" => (desk.script.clone(), "text/javascript")
+            _ => return http.Response.status(404)
+        }
+        http.Response.with_content_type(http.Response.ok(move content), mime)
     }
 
     fn repair(scan: Scan) -> Repair fails { advent.day04.InvalidBarcode, std.Malformed } {

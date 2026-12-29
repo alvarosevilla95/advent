@@ -456,14 +456,27 @@ only covers the paths the test exercised.
 
 From `2026/`, run `blood run advent.day04.web.main --release` and open
 [the repair desk](http://127.0.0.1:8040/). The server binds to loopback and
-loads [the page](day04/web/index.html) once at startup. Restart it after
-editing the HTML. Use Ctrl-C to stop it.
+loads [the page](day04/web/index.html), [stylesheet](day04/web/desk.css)
+and scripts once at startup. Restart it after editing them. Use Ctrl-C to
+stop it. There's no frontend build step.
 
 Try `o??v???y` and set the period to 4. Stripes 4 and 8 would share an
 instruction, but one is violet and the other yellow. Jump back to the
 shortest period to see them in separate columns. The browser checks
 candidate periods locally. Blood finds the shortest program and fills
 slots that have no known colour with red.
+
+Use **Auto-scan** to replay the search from period one. Point at a stripe
+to trace all the positions that share its instruction. **Shuffle** generates
+a program with a unique final colour and damages only the repeated tail,
+just like our exact-cost generator. **Play strip** maps the six colours to
+notes and plays repaired stripes more softly. The marks below the strip
+show which positions were repaired.
+
+The [desk](day04/web/desk.js) sends the shortest program's colours to the
+[cargo ship](day04/web/harbor.js). Its deck shows up to twelve instructions.
+The harbour pauses when the tab is hidden and starts still if the system
+requests reduced motion.
 
 The editor accepts up to 256 stripes. The JSON endpoint accepts one
 nonempty barcode of `roygbv?` characters, with a 32 KiB request body limit.
@@ -487,7 +500,7 @@ by `http.ClientError.Response` on the client.
 
 #### Backpressure and shutdown
 
-`GET /` runs on the reactor. The derived route for `POST /api/repair` uses
+`GET /` and the three assets run on the reactor. The derived route for `POST /api/repair` uses
 `body_plan: .Worker`. Once the request body is buffered, the reactor tries
 to submit the request to the pool without waiting for a worker. The pool
 runs up to four workers and admits 16 repairs in total. Queued work, running

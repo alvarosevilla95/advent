@@ -348,6 +348,12 @@ For example, how does the map preserve the order our tie-breaking rule relies on
 
 - **Testing** · Compare [Lancet](https://github.com/JRH89/lancet) and
   [Pathogen](https://github.com/drj613/pathogen) against our hand-written mutations.
+- **Browser UI** · Try a [blood-web](https://github.com/anomalyco/blood-web)
+  island for the period inspector while keeping the Day 4 HTTP API. Compare
+  [the counter](https://github.com/anomalyco/blood-web/blob/dev/examples/counter/counter.blood)
+  with our native apps' message handlers. See how the
+  [Blood website](https://github.com/anomalyco/blood/tree/dev/site) shares
+  one WASM module across islands and lazy-loads WebGL and audio.
 - **Creative coding** · Explore [Bloodshot](https://github.com/anomalyco/bloodshot)
   for filmmaking, [Fulcrum](https://github.com/OneNoted/blood-fulcrum) for
   physics and [Pulse](https://github.com/michidk/pulse) for games.

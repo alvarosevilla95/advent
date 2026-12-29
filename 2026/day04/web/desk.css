@@ -1,0 +1,127 @@
+:root {
+  color-scheme:dark;
+  --night:#081626; --surface:#11283b; --edge:#2d475b; --light:#edf6f4;
+  --gold:#ffce68; --mint:#6de6c2; --quiet:#a1bacc; --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+}
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; font:15px/1.45 system-ui,sans-serif; background:var(--night); color:var(--light) }
+.wrap { width:min(94%,1040px); margin:auto }
+header { position:relative; height:clamp(270px,24vw,344px); isolation:isolate; background:#102445 }
+#sea { position:absolute; inset:0; width:100%; height:100%; z-index:-1; image-rendering:pixelated }
+.mast,.brand,.row,.controls,nav,button,.dial,footer { display:flex; align-items:center; gap:10px }
+.mast,.row,footer { justify-content:space-between }
+.mast { padding:20px 0 0 }
+.brand,.subtitle,footer { font:600 12px var(--mono); text-transform:uppercase; letter-spacing:.14em }
+.brand { text-shadow:0 2px 2px #08172f }
+.brand svg { color:var(--gold) }
+button { border:1px solid #3b566a; background:#1b354a; border-radius:7px; font:600 13px/1 var(--mono); color:inherit; padding:9px 11px; gap:7px; cursor:pointer; justify-content:center; min-height:34px }
+button:disabled { opacity:.47; cursor:default }
+button:not(:disabled):hover { filter:brightness(1.18); border-color:currentColor }
+button:not(:disabled):active { transform:translateY(2px) }
+:focus-visible { outline:3px solid var(--gold); outline-offset:3px }
+svg:not(#title) { width:16px; height:16px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; fill:none }
+.brand svg:not(#title) { width:25px; height:25px; stroke-width:2.4 }
+#motion { background:#08182b99; border-color:#a6c9e05c; height:34px; width:35px; padding:5px }
+#motion svg { stroke-width:3 }
+h1 { margin:clamp(30px,3.2vw,46px) 0 12px; width:min(53%,532px); line-height:1 }
+h1 span { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%) }
+#title { display:block; width:100%; overflow:visible; filter:drop-shadow(0 3px 0 #08172f) }
+.subtitle { margin:0; color:#cae6ef; text-shadow:0 1px 3px #08172f,0 1px 6px #08172f }
+.subtitle span { color:var(--gold); padding:0 3px }
+main { padding:0 0 20px; position:relative }
+.deck { display:grid; grid-template-columns:1fr 1fr; gap:18px }
+.panel,#ticket { padding:20px 23px; min-width:0; border-radius:14px }
+.panel { background:var(--surface); border:1px solid var(--edge); box-shadow:inset 0 2px #ffffff08,0 4px #05101d }
+h2 { margin:0; font-size:19px; letter-spacing:-.025em; line-height:1.15 }
+small { font:12px/1.5 var(--mono); color:var(--quiet) }
+.input { position:relative; margin:15px 0 11px }
+#scan { font:600 clamp(16px,1.7vw,21px) var(--mono); letter-spacing:.055em; color:var(--light); background:#081929; box-shadow:inset 0 2px 5px #060e19; width:100%; padding:12px 40px 12px 13px; height:50px; border:1px solid #3c576b; border-radius:7px }
+#scan[aria-invalid=true] { border-color:#ff8a82 }
+#clear { position:absolute; top:8px; right:5px; border:none; background:transparent; color:var(--quiet); font-size:20px }
+#palette { display:flex; gap:7px }
+[data-c=r] { --c:#ff6866 } [data-c=o] { --c:#ff984e } [data-c=y] { --c:#ffda5f }
+[data-c=g] { --c:#48dbab } [data-c=b] { --c:#58b0ff } [data-c=v] { --c:#b48afc }
+[data-c="?"] { --c:#243e54 }
+#palette button,.cell { background:var(--c); color:#0b1d30; font:800 17px var(--mono); text-transform:uppercase; border-radius:5px; border:0 }
+#palette button { flex:1; padding:6px 0; box-shadow:inset 0 -4px #06182e38, inset 0 2px #ffffff39,0 2px #091827; min-height:37px }
+#palette [data-c="?"],.cell[data-c="?"] { color:#c3d8e4; border:1px dashed #668092 }
+.hint { margin:10px 0 16px; gap:5px }
+#length { white-space:nowrap }
+nav { flex-wrap:wrap; gap:6px }
+nav button { font-size:12px; padding:6px 9px; min-height:28px; background:#132b40; color:#d0e6ef }
+nav small { margin-right:4px }
+#errorBox { margin-top:12px; color:#ffaba1 }
+#retry { display:inline-flex }
+#ticket {
+  color:#14273c; background:#fff2ce; border:1px solid #ffe9b0; box-shadow:0 4px #ae936a;
+  background-image:repeating-linear-gradient(0deg,transparent 0 3px,#864d0705 3px 4px);
+}
+#ticket small { color:#5e543f }
+#play { color:#182a39; background:#ffda7f; border:1px solid #d5ad55 }
+#play:hover { filter:none; background:#ffce65 }
+#play:focus-visible { outline-color:#165a8b }
+#strip { display:flex; margin:14px 0 6px; gap:2px; height:71px; overflow:auto }
+#strip i { position:relative; background:var(--c); flex:1; min-width:4px; margin-bottom:7px }
+#strip i.filled::after { content:""; position:absolute; bottom:-6px; left:0; width:100%; height:3px; background:#354059 }
+#strip i.traced { outline:2px solid #13273a; outline-offset:-2px }
+#strip i.sounding { filter:brightness(1.22); transform:translateY(-5px); box-shadow:0 4px #0e263a }
+code { font:700 17px var(--mono); letter-spacing:.05em; overflow-wrap:anywhere }
+#printed { font-size:15px; min-width:0 }
+#fills { white-space:nowrap }
+.stub { margin:15px -24px -4px; padding:13px 24px 0; border-top:2px dashed #c5b99b; position:relative }
+.stub::before,.stub::after { content:""; position:absolute; top:-10px; width:18px; height:18px; background:var(--night); border-radius:50% }
+.stub::before { left:-9px } .stub::after { right:-9px }
+.stub small { font-weight:bold; text-transform:uppercase; letter-spacing:.08em }
+.stub div { min-width:0 }
+#program { display:block; font-size:21px }
+#cost { flex:none; color:#116856; border:2px solid; padding:5px 8px; transform:rotate(-3deg); font:800 13px var(--mono); text-transform:uppercase; border-radius:4px }
+#ticket.waiting { opacity:.62 }
+#inspector { margin-top:20px }
+#sweep { background:var(--gold); color:#102236; border-color:#e1a03d }
+#sweep span:first-child { font-size:12px }
+.dial { margin:18px 0; gap:8px }
+.dial button { font-size:19px; width:34px; padding:5px }
+#value { width:3ch; font:700 19px var(--mono); text-align:center; color:var(--gold) }
+#period { min-width:0; flex:1; accent-color:var(--gold); margin:0 0 0 10px; cursor:pointer }
+.readout { display:grid; grid-template-columns:1.25fr 1fr; gap:24px; align-items:start }
+#grid { min-width:0; max-height:265px; overflow:auto; padding:3px; scrollbar-color:#49697f #081929 }
+.line { display:flex; width:max-content; gap:5px; margin-bottom:5px }
+.cell { display:grid; place-items:center; width:40px; height:34px; font-size:15px }
+.cell.traced { box-shadow:0 0 0 2px white }
+.cell.conflict { box-shadow:inset 0 0 0 3px #fc484a,0 0 0 1px #ffa9a4; text-decoration:underline }
+.message { border-left:2px solid #345164; padding:1px 0 1px 21px }
+#verdict { color:var(--mint); font:700 15px var(--mono) }
+#verdict.bad { color:#ff9088 }
+.message p { margin:7px 0; line-height:1.45 }
+footer { padding:20px 2px 0; color:#829fb2; letter-spacing:.05em; font-size:11px; text-transform:none }
+@media(max-width:900px) {
+  .wrap { width:95% } .deck { gap:12px } .panel,#ticket { padding:16px }
+  .stub { margin-inline:-17px; padding-inline:17px }
+  nav { gap:5px } nav small { display:none } nav button { padding:6px }
+  h2 { font-size:17px } #cost { font-size:12px }
+  .hint small { font-size:11px }
+}
+@media(max-width:720px) {
+  .wrap { width:92% } header { height:256px }
+  .mast { padding-top:12px } .brand,.subtitle { font-size:10px; letter-spacing:.09em }
+  h1 { margin:16px 0 8px; width:min(83%,364px) }
+  .deck,.readout { grid-template-columns:1fr; gap:16px }
+  .message { border:0; padding:0 } #inspector { margin-top:16px }
+  #strip { height:60px } .controls { gap:5px }
+  button { font-size:12px; padding:8px } #inspector>.row { flex-wrap:wrap }
+  nav small { display:block } .cell { width:34px; height:32px }
+  #scan { font-size:17px } .hint { margin-bottom:10px }
+  footer { flex-wrap:wrap; gap:4px }
+}
+@media(max-width:440px) {
+  nav small { display:none } nav button { flex:auto; padding:6px 4px }
+  .hint small { font-size:10px } .hint #length { display:none }
+  .panel,#ticket { padding:14px }
+  .stub { margin-inline:-15px; padding-inline:15px }
+  #inspector>.row { gap:12px } #cost { font-size:10px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  #strip.printing i { animation:print .2s ease-out backwards; animation-delay:var(--lag) }
+  @keyframes print { from { opacity:.25; transform:scaleY(.2) } }
+}
