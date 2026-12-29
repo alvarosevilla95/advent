@@ -1,0 +1,35 @@
+namespace advent.day05
+
+test "unlimited presses on the example microwave" {
+    assert part_two(parse_buttons(example())?)? == 35332647
+}
+
+test "the four-digit limit ignores a press instead of clipping or wrapping" {
+    assert press_limited(.Multiply(2), 4096)? == 8192
+    assert press_limited(.Multiply(2), 8192)? == 8192
+    assert press_limited(append_button(9), 999)? == 9999
+    assert press_limited(append_button(0), 1000)? == 1000
+    assert press_limited(.Multiply(std.u64.MAX), 2)? == 2
+    assert press_limited(.Replace(1, 99), 111)? == 111
+    assert press_limited(.Octal, 4096)? == 4096
+}
+
+test "a lone append saturates after four presses and a self-loop adds no states" {
+    let seen = reachable_displays(parse_buttons("[9]")?)?
+    assert seen.count_ones() == 5
+    for value in [0u64, 9, 99, 999, 9999] { assert seen.get(value) }
+    assert reachable_displays(parse_buttons("[*2]")?)?.count_ones() == 1
+}
+
+test "the example includes zero and is closed under every button" {
+    let buttons = parse_buttons(example())?
+    let seen = reachable_displays(buttons)?
+    assert seen.get(0)
+    for value in seen.to_vec() {
+        assert value < DISPLAY_COUNT
+        for button in buttons {
+            let next = press_limited(button, Display(value))?
+            assert seen.get(next)
+        }
+    }
+}

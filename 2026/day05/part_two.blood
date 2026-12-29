@@ -1,0 +1,40 @@
+namespace advent.day05
+
+priv const DISPLAY_COUNT: u64 = 10000
+priv type Display = u64 where self < DISPLAY_COUNT
+
+priv fn press_limited(button: Button, value: Display) -> Display fails { std.Malformed } {
+    let next = try {
+        press(button, value)?
+    } catch {
+        // Any result too large for u64 is also too large for the display.
+        std.Overflow {} => return value
+        _ => ?
+    }
+    if next < DISPLAY_COUNT { Display(next) } else { value }
+}
+
+priv fn reachable_displays(buttons: [Button]) -> std.BitSet fails { std.Malformed } {
+    let seen = std.BitSet.with_capacity(DISPLAY_COUNT)
+    let pending = std.VecDeque.new<Display>()
+    let _ = seen.set(0)
+    pending.push_back(Display(0))
+    loop {
+        let .Some(value) = pending.pop_front() else { break }
+        for button in buttons {
+            let next = press_limited(button, value)?
+            // BitSet.set reports a successful write, even for a previously set bit.
+            if seen.get(next) { continue }
+            let _ = seen.set(next)
+            pending.push_back(next)
+        }
+    }
+    seen
+}
+
+priv fn part_two(buttons: [Button]) -> u64 fails { std.Malformed } {
+    let seen = reachable_displays(buttons)?
+    let total = 0u64
+    seen.for_each_set { value => total += value }
+    total
+}

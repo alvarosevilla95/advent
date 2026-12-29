@@ -11,6 +11,7 @@ pub fn main()
     let path = "inputs/day5.txt"
     let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
     let buttons = parse_buttons(input)?
-    let answer = part_one(buttons)?
-    std.sys.Stdio.write_out("$answer\n")?
+    let one = part_one(buttons)?
+    let two = part_two(buttons)?
+    std.sys.Stdio.write_out("$one\n$two\n")?
 }
