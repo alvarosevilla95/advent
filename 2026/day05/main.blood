@@ -1,0 +1,16 @@
+namespace advent.day05
+
+priv fn example() -> str {
+    "[9] [*9] [/2] [1->9] [oct] [bksp]"
+}
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, ZeroDivisor }
+{
+    let path = "inputs/day5.txt"
+    let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
+    let buttons = parse_buttons(input)?
+    let answer = part_one(buttons)?
+    std.sys.Stdio.write_out("$answer\n")?
+}
