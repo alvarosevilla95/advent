@@ -254,17 +254,32 @@ opening a window.
 
 ## Day 3 · Foggy Forest
 
-`blood run advent.day03.main` counts squares using the [scalar solver](day03/solver.blood).
-It uses the example until `inputs/day3.txt` exists. Run `blood test day03` to check
-all three solvers against all 65,536 possible 4×4 forests and larger cases that
-cross word boundaries.
+`blood run advent.day03.main` prints the [grid-aligned count](day03/solver.blood)
+and the [count at all angles](day03/part_two.blood), including aligned squares.
+It uses the example until `inputs/day3.txt` exists. The example gives 5 and 6.
+Run `blood test day03` to check both parts against all 65,536 possible 4×4
+forests. The [tests](day03/solver_tests.blood) use 14 aligned square masks
+and 6 tilted ones.
+
+### Why does Part 2 count each square once?
+
+Walk around a square clockwise. Exactly one side points right and either
+down or horizontally (`dx > 0`, `dy >= 0`). The four directions are a
+quarter turn apart. Including horizontal edges and excluding vertical edges
+breaks the tie for an aligned square.
+
+The solver collects trees in row order, so the second tree in a pair is
+already on the same row or below. Keep pairs that go right, rotate their
+offset to `(-dy, dx)` and add it to each endpoint. Both new positions must
+contain trees. With T trees the pair scan takes O(T²) time and the point
+list takes O(T) space.
 
 ### Compare the solvers on your input
 
 With `inputs/day3.txt` present, run `blood run advent.day03.compare.main --release`.
 The [comparison command](day03/compare.blood) requires the local file and
 prints the forest dimensions, density and Part 1 answer. It reads and parses
-once, then uses `std.perf.Bencher` to time each solver over 31 samples.
+once, then uses `std.perf.Bencher` to time each Part 1 solver over 31 samples.
 Every timed result is checked against the scalar count. The packed time
 includes repacking. Only the synthetic fixtures below use `blood bench`,
 whose benchmark functions cannot request filesystem access.

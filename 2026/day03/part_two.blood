@@ -1,0 +1,57 @@
+namespace advent.day03
+
+@derive(Copy)
+priv struct Point {
+    x: i64
+    y: i64
+}
+
+@derive(Copy)
+priv struct Offset {
+    dx: i64
+    dy: i64
+}
+
+priv fn Point.offset_to(a: Point, b: Point) -> Offset {
+    Offset { dx: b.x - a.x, dy: b.y - a.y }
+}
+
+// Grid coordinates increase downward.
+priv fn Offset.clockwise(v: Offset) -> Offset {
+    Offset { dx: -v.dy, dy: v.dx }
+}
+
+priv fn Point.shifted(p: Point, v: Offset) -> Point {
+    Point { x: p.x + v.dx, y: p.y + v.dy }
+}
+
+priv fn has_tree(forest: std.BitMatrix, p: Point) -> bool {
+    // BitMatrix.get returns false beyond the right or bottom boundary.
+    p.x >= 0 && p.y >= 0 && forest.get(p.y.to_u64(), p.x.to_u64())
+}
+
+priv fn count_all_squares(forest: std.BitMatrix) -> u64 {
+    let trees: Vec<Point> = []
+    for y in 0..forest.rows() {
+        forest.row_for_each_set(y) { x =>
+            trees.push(Point { x: x.to_i64(), y: y.to_i64() })
+        }
+    }
+
+    let total: u64 = 0
+    for i in 0..trees.len() {
+        let a = trees[i]
+        // Later trees guarantee dy >= 0. Exactly one clockwise side has
+        // dx > 0 and dy >= 0, including the top edge of an aligned square.
+        for j in (i + 1)..trees.len() {
+            let b = trees[j]
+            if b.x <= a.x { continue }
+            let perpendicular = a.offset_to(b).clockwise()
+            if has_tree(forest, a.shifted(perpendicular))
+                && has_tree(forest, b.shifted(perpendicular)) {
+                total += 1
+            }
+        }
+    }
+    total
+}

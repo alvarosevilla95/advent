@@ -6,6 +6,32 @@ test "squares can share corners and contain other trees" {
     assert count_squares(parse("#..#\n.##.\n.##.\n#..#")?) == 2
 }
 
+test "all orientations count, including horizontal and oblique sides" {
+    assert count_all_squares(parse("##\n##")?) == 1
+    assert count_all_squares(parse(".#...\n....#\n.....\n#....\n...#.")?) == 1
+    assert count_all_squares(parse("..#..\n.....\n#...#\n.....\n..#..")?) == 1
+    assert count_all_squares(parse(example())?) == 6
+    assert count_all_squares(parse("""
+        ..#....
+        ....#..
+        .#....#
+        ...#...
+        #....#.
+        ..#....
+        ....#..
+        """)?) == 6
+    assert count_all_squares(parse("#.###\n.##.#\n##.##\n.#.#.\n.##.#")?) == 5
+    assert count_all_squares(parse("""
+        #######
+        #######
+        #######
+        #######
+        #######
+        #######
+        #######
+        """)?) == 196
+}
+
 test "rectangles and single rows do not count" {
     assert count_squares(parse("#.#\r\n#.#\r\n")?) == 0
     assert count_squares(parse("####")?) == 0
@@ -67,6 +93,10 @@ test "a quarter turn preserves the number of squares" (seed: u64, mut t: std.Tap
     assert count_squares_eager(rotated) == expected
     assert count_squares_packed(forest) == expected
     assert count_squares_packed(rotated) == expected
+
+    let all = count_all_squares(forest)
+    assert all >= expected
+    assert count_all_squares(rotated) == all
 }
 
 @tag("vm")
@@ -136,7 +166,15 @@ priv const SQUARES_4X4: [u64; 14] = [
     0b1001_0000_0000_1001,
 ]
 
-test "every 4x4 forest agrees with the fourteen square masks" {
+// Four diamonds and two other tilts. These were identified independently by
+// checking four equal sides and two equal diagonals among every four cells.
+priv const TILTED_4X4: [u64; 6] = [
+    0b0100_1010_0100_0000, 0b0010_0101_0010_0000,
+    0b0000_0100_1010_0100, 0b0000_0010_0101_0010,
+    0b0100_0001_1000_0010, 0b0010_1000_0001_0100,
+]
+
+test "every 4x4 forest agrees with the aligned and tilted square masks" {
     let total: u64 = 0
     for trees in 0..(1u64 << 16) {
         let forest = std.BitMatrix.new(4, 4)
@@ -151,14 +189,19 @@ test "every 4x4 forest agrees with the fourteen square masks" {
         let actual = count_squares(forest)
         let eager = count_squares_eager(forest)
         let packed = count_squares_packed(forest)
+        let expected_all = expected
+        for square in TILTED_4X4 {
+            if (trees & square) == square { expected_all += 1 }
+        }
+        let all = count_all_squares(forest)
         total += actual
-        if actual != expected || eager != expected || packed != expected {
+        if actual != expected || eager != expected || packed != expected || all != expected_all {
             let map = ""
             for y in 0..4u64 {
                 for x in 0..4u64 { map.push(if forest.get(y, x) { "#" } else { "." }) }
                 map.push("\n")
             }
-            std.test.fail_msg("Forest $trees gave $actual scalar, $eager eager and $packed packed, expected $expected\n$map")
+            std.test.fail_msg("Forest $trees gave $actual scalar, $eager eager and $packed packed, expected $expected\nAll angles gave $all, expected $expected_all\n$map")
         }
     }
     // Each square fixes four bits and leaves the other twelve free.
