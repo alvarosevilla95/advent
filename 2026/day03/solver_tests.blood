@@ -103,15 +103,28 @@ test "a quarter turn preserves the number of squares" (seed: u64, mut t: std.Tap
 test "a full forest contains every possible square" (seed: u64, mut t: std.Tape) {
     let width = t.uint_span(1, 12)
     let height = t.uint_span(1, 12)
-    check_full_forest(width, height)
+    let forest = full_forest(width, height)
+    check_full_aligned(forest)
+
+    // A box of span k admits k sides (dx, dy) with dx + dy = k and dx > 0.
+    let expected: u64 = 0
+    for k in 1..std.num.min(width, height) {
+        expected += k * (width - k) * (height - k)
+    }
+    assert count_all_squares(forest) == expected
 }
 
-priv fn check_full_forest(width: u64, height: u64) {
+priv fn full_forest(width: u64, height: u64) -> std.BitMatrix {
     let forest = std.BitMatrix.new(height, width)
     for y in 0..height {
         for x in 0..width { let _ = forest.set(y, x) }
     }
+    forest
+}
 
+priv fn check_full_aligned(forest: std.BitMatrix) {
+    let width = forest.cols()
+    let height = forest.rows()
     // For a fixed side, each legal column pairs with every legal row.
     let expected: u64 = 0
     for side in 1..std.num.min(width, height) {
@@ -123,8 +136,8 @@ priv fn check_full_forest(width: u64, height: u64) {
 }
 
 test "packed rows end at the forest boundary even when the final word is full" {
-    check_full_forest(128, 5)
-    check_full_forest(139, 138)
+    check_full_aligned(full_forest(128, 5))
+    check_full_aligned(full_forest(139, 138))
 }
 
 test "the benchmark checkerboard splits into two full 256x256 forests" {
