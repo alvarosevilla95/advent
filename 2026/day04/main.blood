@@ -1,0 +1,22 @@
+namespace advent.day04
+
+priv fn example() -> str {
+    """
+    rgbrgbrgbr
+    ?rv
+    o??v???y
+    ??bg?v??
+    ??b?????
+    ???
+    """
+}
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, InvalidBarcode, std.Overflow }
+{
+    let path = "inputs/day4.txt"
+    let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
+    let total = part_one(input)?
+    std.sys.Stdio.write_out("$total\n")?
+}

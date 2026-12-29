@@ -1,0 +1,44 @@
+namespace advent.day04
+
+test "the shortest programs for the six example barcodes cost 16 in total" {
+    assert minimum_cost("rgbrgbrgbr") == 3
+    assert minimum_cost("?rv") == 2
+    assert minimum_cost("o??v???y") == 5
+    assert minimum_cost("??bg?v??") == 4
+    assert minimum_cost("??b?????") == 1
+    assert minimum_cost("???") == 1
+    assert part_one(example())? == 16
+}
+
+test "a wildcard cannot erase an earlier constraint on the same slot" {
+    assert !fits("r???b", 2)
+    assert fits("r???r", 2)
+    assert minimum_cost("r???b") == 3
+}
+
+test "invalid rows report the first bad position" {
+    for (input, expected) in [("r\n\nb", 0u64), ("r\n?x", 1u64)] {
+        let rejected = try {
+            let _ = part_one(input)?
+            false
+        } catch {
+            InvalidBarcode { row, col } => row == 1 && col == expected
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+@tag("vm")
+test "obscuring a known color cannot increase the minimum cost" (seed: u64, mut t: std.Tape) {
+    let barcode = t.vec(32) { mut draw => "roygbv?".byte(draw.pick(7)) }
+    if barcode.len() == 0 {
+        t.reject()
+        return
+    }
+    let i = t.pick(barcode.len())
+    barcode[i] = "roygbv".byte(t.pick(6))
+    let before = minimum_cost(barcode)
+    barcode[i] = '?'
+    assert minimum_cost(barcode) <= before
+}

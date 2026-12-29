@@ -1,0 +1,44 @@
+namespace advent.day04
+
+@derive(Copy, Show)
+pub struct InvalidBarcode {
+    row: u64
+    col: u64
+}
+
+priv fn fits(barcode: [u8], period: u64) -> bool {
+    let slots = Vec.filled<u8>(period, '?')
+    for i in 0..barcode.len() {
+        let color = barcode[i]
+        if color == '?' { continue }
+        let slot = i % period
+        if slots[slot] != '?' && slots[slot] != color { return false }
+        slots[slot] = color
+    }
+    true
+}
+
+priv fn minimum_cost(barcode: [u8]) -> u64 {
+    for period in 1..barcode.len() {
+        if fits(barcode, period) { return period }
+    }
+    // At full length every position gets its own instruction.
+    barcode.len()
+}
+
+priv fn part_one(input: str) -> u64 fails { InvalidBarcode, std.Overflow } {
+    let rows = std.text.lines_views(input)
+    let total: u64 = 0
+    for row in 0..rows.len() {
+        let barcode: [u8] = rows[row]
+        if barcode.len() == 0 { fail InvalidBarcode { row, col: 0 } }
+        for col in 0..barcode.len() {
+            match barcode[col] {
+                'r' | 'o' | 'y' | 'g' | 'b' | 'v' | '?' => {}
+                _ => fail InvalidBarcode { row, col }
+            }
+        }
+        total = total.checked_add(minimum_cost(barcode))?
+    }
+    total
+}
