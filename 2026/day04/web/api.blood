@@ -15,11 +15,11 @@ impl http.Status for advent.day04.InvalidBarcode {
 }
 
 @derive(http.Api)
-pub service Printer {
+pub shareable service Printer {
     @http.get(path: "/")
     fn index() -> http.Response
 
-    @http.post(path: "/api/repair")
+    @http.post(path: "/api/repair", body_plan: .Worker)
     @http.body(scan)
     fn repair(scan: Scan) -> Repair fails { advent.day04.InvalidBarcode, std.Malformed }
 }

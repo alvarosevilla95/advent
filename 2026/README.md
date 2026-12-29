@@ -480,7 +480,30 @@ blood test day04/web
 Start with [the service](day04/web/api.blood). Find the generated
 `Printer.Http.App` and `Printer.Http.Client.repair` in the expanded source.
 The [server](day04/web/main.blood) wraps the generated app in `NoStore`.
-The [tests](day04/web/api_tests.blood) use the same stack and provide
-`http.Call.Loopback` to send client requests directly to it without a socket.
+The [API tests](day04/web/api_tests.blood) provide `http.Call.Loopback`
+to send client requests directly to that app without a socket or worker pool.
 Compare the `InvalidBarcode` failure in the service with the status carried
 by `http.ClientError.Response` on the client.
+
+#### Backpressure and shutdown
+
+`GET /` runs on the reactor. The derived route for `POST /api/repair` uses
+`body_plan: .Worker`. Once the request body is buffered, the reactor tries
+to submit the request to the pool without waiting for a worker. The pool
+runs up to four workers and admits 16 repairs in total. Queued work, running
+work and replies awaiting collection all count toward that limit. A full
+pool returns `503 Service Unavailable` with `Retry-After: 1`. The editor
+enables a manual retry after the wait.
+
+On SIGINT or SIGTERM, the server stops accepting connections and gives
+accepted work up to five seconds to drain. The pool stays open during the
+drain. After the reactor returns, `defer` closes the pool before joining its
+task. The drain deadline limits how long the server waits to deliver replies.
+An already running CPU loop can still delay the final join.
+
+The [worker test](day04/web/worker_tests.blood) binds an ephemeral loopback
+port and holds one worker with a `WaitFlag`. With a second repair queued,
+it checks that the page still loads and a third repair gets a 503. It asks
+the server to shut down before releasing the worker, then checks both
+accepted replies. To rerun with fresh native execution, use
+`BLOOD_NO_VERDICT_CACHE=1 blood test day04/web/worker_tests.blood --release`.

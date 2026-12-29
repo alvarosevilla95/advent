@@ -1,0 +1,94 @@
+namespace advent.day04.web
+
+// Hold the first repair until the client has observed overload and requested
+// shutdown. The timeouts guard against deadlocks, not slow machines.
+priv layer HeldPrinter(started: std.sync.WaitFlag, resume: std.sync.WaitFlag): Printer needs { Printer } {
+    fn index() -> http.Response { Printer.index() }
+
+    fn repair(scan: Scan) -> Repair fails { advent.day04.InvalidBarcode, std.Malformed } {
+        started.notify_all()
+        if !resume.wait_timeout(5_000_000_000) {
+            fail advent.day04.InvalidBarcode { row: 0, col: 0 }
+        }
+        Printer.repair(scan)?
+    }
+}
+
+priv fn response_text(fd: std.os.Fd) -> str needs { std.sys.Net } fails { std.sys.IoError, std.Malformed } {
+    let bytes = std.bytes.Bytes.new()
+    while std.sys.Net.recv_upto(fd, mut bytes, 4096)? != 0 {}
+    std.bytes.to_str(bytes.view_of())?
+}
+
+priv fn exercise_pool(handle: http.ServerHandle, pool: http.WorkerPool,
+    started: std.sync.WaitFlag, resume: std.sync.WaitFlag) -> bool
+    needs { std.sys.Net, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, std.tasks.Cancelled }
+{
+    defer resume.notify_all()
+    defer handle.shutdown()
+    let addr = std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_bits(http.LOOPBACK), handle.port())
+    let body = r#"{"barcode":"?rv"}"#
+    let post = "POST /api/repair HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: ${body.len()}\r\n\r\n$body"
+    let active = std.sys.Net.connect(addr, .None)?
+    defer std.sys.Net.close_quiet(move active)
+    std.sys.Net.send(active, post)?
+    if !started.wait_timeout(2_000_000_000) { return false }
+
+    let queued = std.sys.Net.connect(addr, .None)?
+    defer std.sys.Net.close_quiet(move queued)
+    std.sys.Net.send(queued, post)?
+    let deadline = std.perf.now_ns() + 2_000_000_000
+    while pool.in_flight() < 2 {
+        if std.perf.now_ns() >= deadline { return false }
+        std.tasks.sleep(std.time.millis(1))?
+    }
+
+    let page = std.sys.Net.connect(addr, .None)?
+    defer std.sys.Net.close_quiet(move page)
+    std.sys.Net.send(page, "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?
+    let fast = response_text(page)?
+    let excess = std.sys.Net.connect(addr, .None)?
+    defer std.sys.Net.close_quiet(move excess)
+    std.sys.Net.send(excess, post)?
+    let busy = response_text(excess)?
+
+    handle.shutdown()
+    resume.notify_all()
+    let first = response_text(active)?
+    let second = response_text(queued)?
+    fast.contains("200 OK") && fast.contains("pier page")
+        && busy.contains("503 Service Unavailable") && busy.contains("Retry-After: 1")
+        && first.contains("200 OK") && first.contains("vrv")
+        && second.contains("200 OK") && second.contains("vrv")
+}
+
+@timeout(ms: 12000)
+test "a full repair pool keeps the page responsive and drains accepted repairs" {
+    let started = std.sync.WaitFlag.new()
+    let resume = std.sync.WaitFlag.new()
+    provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Signals.Test, std.tasks.PoolTasks } {
+        run_pool_check(started, resume)?
+    }
+}
+
+priv fn run_pool_check(started: std.sync.WaitFlag, resume: std.sync.WaitFlag)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals, std.tasks.Tasks }
+    fails { std.sys.IoError, http.WorkerLimitExceeded }
+{
+    provide { Printer.Live("pier page"), HeldPrinter(started, resume) } {
+        let signals = std.sys.Signals.open([.Int, .Term])?
+        defer signals.close() ?? ()
+        let pool = http.WorkerPool.new(http.WorkerConfig {
+            workers: 1, offload: http.OffloadOptions { max_in_flight: 2, retry_after_secs: .Some(1) }
+        })?
+        defer pool.release()
+        let (server, handle) = bind(0)?
+        defer handle.release()
+        scope {
+            let client = fork { exercise_pool(handle, pool, started, resume) ?? false }
+            let served: Option<()> = try serve(move server, signals, pool)
+            assert std.tasks.Task.join_ok(move client)
+            assert served.is_some() && handle.is_done() && pool.in_flight() == 0
+        }
+    }
+}

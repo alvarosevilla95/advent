@@ -49,7 +49,7 @@ small { font-size:14px }
   </div>
   <p>Enter up to 256 colours using <code>roygbv</code>. Use <code>?</code> for an unreadable stripe.</p>
   <input type="text" id="scan" value="o??v???y" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <p id="error" role="status"></p>
+  <p><span id="error" role="status"></span> <button id="retry" hidden>Retry</button></p>
   <div id="results" hidden>
     <section id="ticket" aria-label="Shortest repair">
       <div class="row"><small>SHORTEST PROGRAM</small><b id="cost"></b></div>
@@ -69,8 +69,8 @@ small { font-size:14px }
 </main>
 <script>
 const byId = id => document.getElementById(id)
-const scan = byId('scan'), period = byId('period')
-let active, minimum
+const scan = byId('scan'), period = byId('period'), retry = byId('retry')
+let active, minimum, retryTimer
 
 function inspect() {
   const n = Number(period.value)
@@ -105,6 +105,8 @@ function inspect() {
 
 async function repair() {
   active?.abort()
+  clearTimeout(retryTimer)
+  retry.hidden = true
   const request = active = new AbortController()
   const barcode = scan.value
   byId('results').hidden = true
@@ -119,6 +121,15 @@ async function repair() {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({ barcode }), signal: request.signal
     })
+    if (request !== active) return
+    if (response.status === 503) {
+      const seconds = Number(response.headers.get('Retry-After')) || 1
+      status.textContent = 'All repair slots are busy.'
+      retry.disabled = true
+      retry.hidden = false
+      retryTimer = setTimeout(() => { retry.disabled = false }, seconds * 1000)
+      return
+    }
     if (!response.ok) throw new Error('HTTP ' + response.status)
     const result = await response.json()
     if (request !== active) return
@@ -142,6 +153,7 @@ async function repair() {
 }
 
 scan.oninput = repair
+retry.onclick = repair
 period.oninput = inspect
 byId('best').onclick = () => { period.value = minimum; inspect() }
 for (const button of document.querySelectorAll('nav button')) {
