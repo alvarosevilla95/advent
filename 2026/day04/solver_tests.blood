@@ -43,19 +43,59 @@ test "obscuring a known color cannot increase the minimum cost" (seed: u64, mut 
     assert minimum_cost(barcode) <= before
 }
 
+priv fn damaged_printout(mut t: std.Tape, program: [u8], keep_first: bool) -> Vec<u8> {
+    let barcode: Vec<u8> = []
+    for color in program {
+        barcode.push(if !keep_first && t.bool() { '?' } else { color })
+    }
+    // Let the shrinker delete tail positions independently of the program.
+    let damage = t.vec(24) { mut draw => draw.bool() }
+    let slot: u64 = 0
+    for hidden in damage {
+        barcode.push(if hidden { '?' } else { program[slot] })
+        slot += 1
+        if slot == program.len() { slot = 0 }
+    }
+    barcode
+}
+
 @tag("vm")
 test "a damaged printout costs at most the original program length" (seed: u64, mut t: std.Tape) {
     let program = t.vec(11) { mut draw => "roygbv".byte(draw.pick(6)) }
     // Keep one instruction even when the shrinker removes the entire prefix.
     program.push("roygbv".byte(t.pick(6)))
-
-    let length = t.uint_span(program.len() + 1, program.len() * 4)
-    let barcode: Vec<u8> = []
-    while barcode.len() < length {
-        for color in program {
-            if barcode.len() == length { break }
-            barcode.push(if t.bool() { '?' } else { color })
-        }
-    }
+    let barcode = damaged_printout(mut t, program, false)
     assert minimum_cost(barcode) <= program.len()
+}
+
+priv struct KnownCost {
+    barcode: Vec<u8>
+    cost: u64
+}
+
+priv fn unique_end_program(mut tape: std.Tape) -> Vec<u8> {
+    let last = tape.pick(6)
+    // Offsets 1 through 5 visit every other color in the cycle.
+    let program = tape.vec(11) { mut t =>
+        "roygbv".byte((last + t.uint_span(1, 5)) % 6)
+    }
+    program.push("roygbv".byte(last))
+    program
+}
+
+impl std.Draw for KnownCost {
+    fn draw(mut tape: std.Tape) -> Self {
+        let program = unique_end_program(mut tape)
+        // Every shorter period would repeat an earlier color at the last
+        // position of the intact first copy. Only the tail may be damaged.
+        let cost = program.len()
+        let barcode = damaged_printout(mut tape, program, true)
+        KnownCost { barcode: move barcode, cost }
+    }
+}
+
+@tag("vm")
+test "an intact program with a unique final color forces the exact cost" (seed: u64, mut t: std.Tape) {
+    let sample = t.draw<KnownCost>()
+    assert minimum_cost(sample.barcode) == sample.cost
 }
