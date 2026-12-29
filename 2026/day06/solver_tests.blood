@@ -1,0 +1,86 @@
+namespace advent.day06
+
+test "the middle of the example is light 6" {
+    assert part_one(parse(example())?)? == 6
+}
+
+test "the first four-way junction in a five by five grid is 7 but the centre is 13" {
+    let manual = """
+        1-2,6
+        2-3,7
+        3-4,8
+        4-5,9
+        5-10
+        6-7,11
+        7-8,12
+        8-9,13
+        9-10,14
+        10-15
+        11-12,16
+        12-13,17
+        13-14,18
+        14-15,19
+        15-20
+        16-17,21
+        17-18,22
+        18-19,23
+        19-20,24
+        20-25
+        21-22
+        22-23
+        23-24
+        24-25
+        """
+    assert part_one(parse(manual)?)? == 13
+}
+
+test "zero is a valid ID and a wire described from both ends counts once" {
+    let grid = parse("42-999,0\r\n999-17,812\r\n17-33\r\n0-812,71\r\n812-33,103,0\r\n33-88\r\n71-103\r\n103-88")?
+    assert part_one(grid)? == 812
+}
+
+test "a fifth distinct neighbour fails before writing outside the array" {
+    let rejected = try {
+        let _ = parse("1-2,3,4,5,6")?
+        false
+    } catch {
+        InvalidGrid {} => true
+        _ => ?
+    }
+    assert rejected
+}
+
+test "an even square has no unique centre" {
+    let rejected = try {
+        let _ = part_one(parse("1-2,3\n4-2,3")?)?
+        false
+    } catch {
+        InvalidGrid {} => true
+        _ => ?
+    }
+    assert rejected
+}
+
+@tag("vm")
+test "shuffled wires preserve the centre of a labelled square" (seed: u64, mut t: std.Tape) {
+    let side = 3 + 2 * t.pick(4)
+    let ids: Vec<u64> = []
+    for i in 0..side * side {
+        // Disjoint ranges keep labels unique even when every draw shrinks to zero.
+        ids.push(i * 1000000000 + t.pick(1000000000))
+        ids.swap(i, t.pick(i + 1))
+    }
+    let centre = ids[ids.len() / 2]
+
+    let wires: Vec<(u64, u64)> = []
+    for i in 0..ids.len() {
+        if i % side != side - 1 { wires.push((ids[i], ids[i + 1])) }
+        if i + side < ids.len() { wires.push((ids[i], ids[i + side])) }
+    }
+    for i in 0..wires.len() { wires.swap(i, t.pick(i + 1)) }
+    let manual = ""
+    for (a, b) in wires {
+        manual.push(if t.bool() { "$a-$b\n" } else { "$b-$a\n" })
+    }
+    assert part_one(parse(manual)?)? == centre
+}

@@ -1,0 +1,81 @@
+namespace advent.day06
+
+@derive(Copy, Show)
+pub struct InvalidGrid {}
+
+@derive(Copy)
+priv struct Light {
+    neighbours: [u32; 4]
+    degree: u8
+}
+
+priv fn Light.add(mut light: Light, neighbour: u64) {
+    light.neighbours[light.degree.to_u64()] = neighbour.to_u32()
+    light.degree += 1
+}
+
+// Entries stay in insertion order. Only the compact index goes into a wire.
+priv fn index_for(mut grid: Map<u64, Light>, id: u64) -> u64 fails { std.Overflow } {
+    let index = grid.ensure(id, Light { neighbours: [0, 0, 0, 0], degree: 0 })
+    if index >= std.BitSet.MAX_BITS { fail std.Overflow {} }
+    index
+}
+
+priv fn connect(mut grid: Map<u64, Light>, a: u64, b: u64) fails { InvalidGrid } {
+    if a == b { fail InvalidGrid {} }
+    let lights = grid.values_view()
+    for i in 0..lights[a].degree.to_u64() {
+        if lights[a].neighbours[i].to_u64() == b { return }
+    }
+    if lights[a].degree == 4 || lights[b].degree == 4 { fail InvalidGrid {} }
+    grid.with_value_mut(a) { mut light => light.add(b) }
+    grid.with_value_mut(b) { mut light => light.add(a) }
+}
+
+priv fn parse(input: [u8]) -> Map<u64, Light> fails { std.Malformed, std.Overflow, InvalidGrid } {
+    let grid = Map.new<u64, Light>()
+    let at = 0u64
+    while at < input.len() {
+        let a = index_for(mut grid, std.bytes.parse_u64(input, 10, mut at)?)?
+        if at == input.len() || input[at] != '-' { fail std.Malformed { at } }
+        loop {
+            at += 1
+            let b = index_for(mut grid, std.bytes.parse_u64(input, 10, mut at)?)?
+            connect(mut grid, a, b)?
+            if at == input.len() || input[at] != ',' { break }
+        }
+        if at == input.len() { break }
+        if input[at] == '\r' { at += 1 }
+        if at == input.len() || input[at] != '\n' { fail std.Malformed { at } }
+        at += 1
+    }
+    grid
+}
+
+priv fn part_one(grid: Map<u64, Light>) -> u64 fails { InvalidGrid } {
+    let lights = grid.values_view()
+    let seen = std.BitSet.with_capacity(lights.len())
+    let pending = std.VecDeque.new<u64>()
+    for i in 0..lights.len() {
+        if lights[i].degree == 2 {
+            let _ = seen.set(i)
+            pending.push_back(i)
+        }
+    }
+    if pending.len() != 4 || lights.len() % 2 == 0 { fail InvalidGrid {} }
+
+    // On an odd square only the centre is farthest from its nearest corner.
+    let last = 0u64
+    loop {
+        let .Some(i) = pending.pop_front() else { break }
+        last = i
+        for slot in 0..lights[i].degree.to_u64() {
+            let next = lights[i].neighbours[slot].to_u64()
+            if seen.get(next) { continue }
+            let _ = seen.set(next)
+            pending.push_back(next)
+        }
+    }
+    if seen.count_ones() != lights.len() { fail InvalidGrid {} }
+    grid.keys_view()[last]
+}
