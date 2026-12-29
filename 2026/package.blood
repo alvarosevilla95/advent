@@ -1,8 +1,13 @@
 Package {
     name: "advent"
     entry: "advent.day00.main"
-    ffi: Ffi {}
+    ffi: Ffi { symbols: ["bw_*"] }
     deps: [
+        Dep { name: "web", caps: [], source: .Git {
+            url: "https://github.com/anomalyco/blood-web.git"
+            rev: "3f1b2592314d5529a44578bd515bc5dcc8f164f1"
+            path: "pkg/web"
+        } }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
         Dep { name: "tui", source: .Blood, caps: [.Env], allow_ffi: true }
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }

@@ -14,22 +14,27 @@ priv fn press_limited(button: Button, value: Display) -> Display fails { std.Mal
     if next < DISPLAY_COUNT { Display(next) } else { value }
 }
 
-priv fn reachable_displays(buttons: [Button]) -> std.BitSet fails { std.Malformed } {
+priv fn search(buttons: [Button], discover: |Display, Display, u64| -> ()) -> std.BitSet fails { std.Malformed } {
     let seen = std.BitSet.with_capacity(DISPLAY_COUNT)
     let pending = std.VecDeque.new<Display>()
     let _ = seen.set(0)
     pending.push_back(Display(0))
     loop {
         let .Some(value) = pending.pop_front() else { break }
-        for button in buttons {
-            let next = press_limited(button, value)?
+        for index in 0..buttons.len() {
+            let next = press_limited(buttons[index], value)?
             // BitSet.set reports a successful write, even for a previously set bit.
             if seen.get(next) { continue }
             let _ = seen.set(next)
+            discover(value, next, index)
             pending.push_back(next)
         }
     }
     seen
+}
+
+priv fn reachable_displays(buttons: [Button]) -> std.BitSet fails { std.Malformed } {
+    search(buttons, { _, _, _ => () })?
 }
 
 priv fn part_two(buttons: [Button]) -> u64 fails { std.Malformed } {

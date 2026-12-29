@@ -1,0 +1,19 @@
+namespace advent.day05.lab
+
+priv fn markup(s: State) -> str {
+    let v = web.View.new<Msg>()
+    web_draw(s, mut v)
+    v.render_html(.Static)
+}
+
+test "web atlas exposes full display labels and the selected target" {
+    let s = initial()
+    let html = markup(s)
+    assert html.contains("Target 2026")
+    assert html.contains("aria-label=\"2026, reachable\"")
+    assert html.contains("aria-label=\"2091, unreachable\"")
+    let _ = update(mut s, .Target(2091))
+    let unreachable = markup(s)
+    assert unreachable.contains("Target 2091")
+    assert unreachable.contains("Unreachable from zero")
+}

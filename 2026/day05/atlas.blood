@@ -1,0 +1,42 @@
+namespace advent.day05
+
+// First discovery in BFS gives one shortest route, even when several tie.
+pub struct Atlas {
+    priv buttons: Vec<Button>
+    priv parents: Vec<u16>
+    priv via: Vec<u8>
+    priv seen: std.BitSet
+}
+
+pub fn example_atlas() -> Atlas {
+    let buttons = parse_buttons(example()) ?? []
+    let parents = Vec.filled<u16>(DISPLAY_COUNT, 0)
+    let via = Vec.filled<u8>(DISPLAY_COUNT, 0)
+    let seen = search(buttons, { from, to, index =>
+        let p: u64 = from
+        parents[to] = p.to_u16()
+        via[to] = index.to_u8()
+    }) ?? std.BitSet.new()
+    assert seen.get(0) && buttons.len() == 6
+    Atlas { buttons: move buttons, parents: move parents, via: move via, seen: move seen }
+}
+
+pub fn Atlas.contains(a: Atlas, target: u64) -> bool { a.seen.get(target) }
+pub fn Atlas.count(a: Atlas) -> u64 { a.seen.count_ones() }
+
+pub fn Atlas.press(a: Atlas, value: u64, index: u64) -> u64 {
+    let .Ok(next) = try { press_limited(a.buttons[index], Display(value))? } else { assert false; return value }
+    next
+}
+
+pub fn Atlas.route(a: Atlas, target: u64) -> Vec<u64> {
+    let path: Vec<u64> = []
+    if !a.contains(target) { return path }
+    let at = target
+    while at != 0 {
+        path.push(a.via[at].to_u64())
+        at = a.parents[at].to_u64()
+    }
+    path.reverse()
+    path
+}

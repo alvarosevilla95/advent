@@ -1,0 +1,35 @@
+namespace advent.day05.lab
+
+priv fn simulate(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    on(mut s, msg, mut cmds)
+    move cmds
+}
+
+test "native keys, atlas and route playback work through the headless scene" {
+    let s = initial()
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(256, 1040.0, 724.0)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert sh.core.gpu.error is .None
+    let root = ui.key("diner").child("worktop")
+    let oven = root.child("left").child("oven").child("keys")
+    let grid = root.child("atlas").child("cells")
+    let .Some(page) = scene.rect_of(root.child("atlas").child("pages").child("page")) else { assert false; return }
+    assert page.h >= 26.0
+    let .Some(last) = scene.rect_of(grid.child("row9").child("cell99")) else { assert false; return }
+    assert last.x + last.w <= 1040.0 && last.y + last.h <= 724.0
+    scene.input_with(mut s, .Activate { id: oven.child("pair0").child("key0") }, draw, simulate)
+    assert s.value == 9
+    scene.input_with(mut s, .Activate { id: oven.child("pair0").child("key1") }, draw, simulate)
+    assert s.value == 81
+    scene.input_with(mut s, .Key { key: .Left }, draw, simulate)
+    assert s.value == 0
+    scene.input_with(mut s, .Activate { id: grid.child("row9").child("cell91") }, draw, simulate)
+    assert s.target == 2091 && !s.atlas.contains(s.target)
+    scene.input_with(mut s, .Activate { id: grid.child("row2").child("cell26") }, draw, simulate)
+    assert s.target == 2026
+    for _ in 0..7 { scene.input_with(mut s, .Key { key: .Right }, draw, simulate) }
+    assert s.value == 2026
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert sh.core.gpu.error is .None
+}

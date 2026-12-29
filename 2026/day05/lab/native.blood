@@ -1,0 +1,195 @@
+namespace advent.day05.lab
+
+priv const NIGHT: u32 = 0x141327
+priv const PANEL: u32 = 0x25223b
+priv const CREAM: u32 = 0xfff2d5
+priv const PEACH: u32 = 0xff9074
+priv const MINT: u32 = 0x8fe9c9
+priv const PLUM: u32 = 0x423b60
+priv const LILAC: u32 = 0xbab1d0
+
+priv fn rgb(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
+
+priv fn box(mut v: ui.View<Msg>, x: f32, y: f32, w: f32, h: f32, r: f32, color: u32) {
+    let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(x, y, w, h), radius: r, fill: rgb(color) })
+}
+
+priv fn label(mut v: ui.View<Msg>, text: str, x: f32, y: f32, w: f32, size: f32,
+    color: u32, align: ui.TextAlign = .Left) {
+    let _ = v.paint_text(text, ui.PaintText {
+        at: ui.Rect.new(x, y, w, size * 1.4), color: rgb(color)
+        font: ui.Font.aligned(size, ui.FACE_SEMIBOLD, align)
+    })
+}
+
+priv fn key_button(mut v: ui.View<Msg>, id: str, text: str, msg: Msg, w: f32, h: f32,
+    bg: u32, fg: u32, size: f32 = 14.0) {
+    let style = v.style(ui.Style {
+        radius: if size < 13.0 { 5.0 } else { 9.0 }
+        font: ui.Font.aligned(size, ui.FACE_SEMIBOLD, .Center)
+        color: .Some(rgb(fg))
+        bg: .Some(rgb(bg))
+        hover_bg: .Some(rgb(bg).mix_srgb(rgb(fg), 0.18))
+        pressed_bg: .Some(rgb(bg).mix_srgb(rgb(fg), 0.32))
+    })
+    v.button_box(id, text, .Fixed(w), .Fixed(h), style, msg)
+}
+
+priv fn paint_supper(s: State, mut v: ui.View<Msg>, glass: f32) {
+    let k = std.num.min((glass - 20.0) / 64.0, 5.8f32)
+    supper(s.value + s.position) { x, y, width, height, color =>
+        box(mut v, (glass - 64.0 * k) * 0.5 + x.to_f32() * k,
+            116.0 + (y.to_f32() - 18.0) * k, width.to_f32() * k, height.to_f32() * k, 0.0, color)
+    }
+}
+
+priv fn oven(s: State, mut v: ui.View<Msg>, w: f32) {
+    let shell = v.style(ui.Style { bg: .Some(rgb(0xffdbb5)), radius: 23.0, pad: ui.Insets.all(20.0) })
+    let keys = w * 0.30
+    let glass = w - keys - 56.0
+    v.row("oven", ui.Box { w: .Fixed(w), h: .Fixed(307.0), gap: 16.0, style: shell }) { mut v =>
+        v.col("glass", ui.Box { w: .Fixed(glass), h: .Fixed(263.0) }) { mut v =>
+            box(mut v, 0.0, 0.0, glass, 233.0, 16.0, 0x41324c)
+            box(mut v, 8.0, 8.0, glass - 16.0, 217.0, 10.0, 0x251c36)
+            paint_supper(s, mut v, glass)
+            label(mut v, readout(s), 0.0, 245.0, glass, 14.0, PANEL, .Center)
+        }
+        v.col("keys", ui.Box { w: .Fixed(keys), gap: 9.0 }) { mut v =>
+            v.col("display", ui.Box { h: .Fixed(62.0) }) { mut v =>
+                box(mut v, 0.0, 0.0, keys, 62.0, 10.0, PANEL)
+                label(mut v, digits(s.value), 0.0, 3.0, keys, 39.0, 0xffb56e, .Center)
+            }
+            for row in 0..3u64 {
+                v.row("pair$row", ui.Box { h: .Fixed(43.0), gap: 8.0 }) { mut v =>
+                    for c in 0..2u64 {
+                        let i = row * 2 + c
+                        let ink = if s.last == .Some(i) { 0xffad6fu32 } else { CREAM }
+                        key_button(mut v, "key$i", keycap(i), .Press(i), (keys - 8.0) / 2.0, 43.0, ink, NIGHT, 17.0)
+                    }
+                }
+            }
+            key_button(mut v, "reset", "Reset", .Reset, keys, 39.0, PEACH, NIGHT)
+        }
+    }
+}
+
+priv fn recipe(s: State, mut v: ui.View<Msg>, w: f32) {
+    let panel = v.style(ui.Style { bg: .Some(rgb(PANEL)), radius: 18.0, pad: ui.Insets.all(16.0) })
+    let inside = w - 32.0
+    v.col("recipe", ui.Box { w: .Fixed(w), h: .Fixed(189.0), gap: 10.0, style: panel }) { mut v =>
+        v.col("path", ui.Box { h: .Fixed(103.0) }) { mut v =>
+            label(mut v, "Target ${digits(s.target)}", 0.0, 0.0, 142.0, 19.0, CREAM)
+            label(mut v, status(s), 140.0, 4.0, inside - 140.0, 13.0, MINT, .Right)
+            if s.path.is_empty() {
+                let note = if s.target == 0 { "The empty program starts here." } else { "No program reaches this display." }
+                label(mut v, note, 0.0, 55.0, inside, 15.0, LILAC)
+            }
+            for i in 0..s.path.len() {
+                let x = (i % 8).to_f32() * inside / 8.0
+                let y = 36.0 + (i / 8).to_f32() * 35.0
+                let width = inside / 8.0 - 4.0
+                let done = i < s.position
+                box(mut v, x, y, width, 30.0, 5.0, if done { MINT } else { PLUM })
+                label(mut v, keycap(s.path[i]), x, y + 5.0, width, 14.0, if done { NIGHT } else { CREAM }, .Center)
+            }
+        }
+        v.row("transport", ui.Box { h: .Fixed(43.0), gap: 8.0 }) { mut v =>
+            let third = (inside - 16.0) / 3.0
+            let play = if s.playing { "Pause" } else { "Play route" }
+            let active = !s.path.is_empty()
+            key_button(mut v, "play", play, .Play, third, 43.0, if active { MINT } else { PLUM }, if active { NIGHT } else { LILAC })
+            key_button(mut v, "step", "Step", .Step, third, 43.0, PLUM, if active { CREAM } else { LILAC })
+            key_button(mut v, "shuffle", "Surprise me", .Surprise, third, 43.0, PLUM, PEACH)
+        }
+    }
+}
+
+priv fn display_map(s: State, mut v: ui.View<Msg>, w: f32) {
+    let panel = v.style(ui.Style { bg: .Some(rgb(PANEL)), radius: 18.0, pad: ui.Insets.all(16.0) })
+    let start = s.target / 100 * 100
+    let inside = w - 32.0
+    v.col("atlas", ui.Box { w: .Fixed(w), h: .Fixed(515.0), gap: 9.0, style: panel }) { mut v =>
+        v.col("heading", ui.Box { h: .Fixed(31.0) }) { mut v =>
+            label(mut v, "Display atlas", 0.0, 0.0, 150.0, 19.0, CREAM)
+            label(mut v, "${s.atlas.count()} / 10000", 150.0, 3.0, inside - 150.0, 14.0, MINT, .Right)
+        }
+        v.row("pages", ui.Box { h: .Fixed(34.0), gap: 5.0 }) { mut v =>
+            let width = (inside - 116.0) / 4.0
+            key_button(mut v, "downK", "−1k", .Page(9000), width, 34.0, PLUM, CREAM, 13.0)
+            key_button(mut v, "down", "−100", .Page(9900), width, 34.0, PLUM, CREAM, 13.0)
+            v.col("page", ui.Box { w: .Fixed(96.0), h: .Fixed(34.0) }) { mut v =>
+                label(mut v, "${digits(start)}–${digits(start + 99)}", 0.0, 7.0, 96.0, 13.0, CREAM, .Center)
+            }
+            key_button(mut v, "up", "+100", .Page(100), width, 34.0, PLUM, CREAM, 13.0)
+            key_button(mut v, "upK", "+1k", .Page(1000), width, 34.0, PLUM, CREAM, 13.0)
+        }
+        v.col("cells", ui.Box { h: .Fixed(372.0), gap: 4.0 }) { mut v =>
+            for row in 0..10u64 {
+                v.row("row$row", ui.Box { h: .Fixed(33.5), gap: 4.0 }) { mut v =>
+                    for col in 0..10u64 {
+                        let i = row * 10 + col
+                        let n = start + i
+                        let hit = n == s.target
+                        let ok = s.atlas.contains(n)
+                        let bg = if hit { PEACH } else if ok { 0x245052u32 } else { 0x352f4bu32 }
+                        let fg = if hit { NIGHT } else if ok { MINT } else { LILAC }
+                        let suffix = if i < 10 { "0$i" } else { "$i" }
+                        key_button(mut v, "cell$i", suffix, .Target(n), (inside - 36.0) / 10.0, 33.5, bg, fg, 12.0)
+                    }
+                }
+            }
+        }
+        let names = ["Reachable", "Unreachable", "Target"]
+        let colors = [MINT, LILAC, PEACH]
+        v.row("legend", ui.Box { h: .Fixed(18.0) }) { mut v =>
+            for i in 0..3u64 {
+                label(mut v, names[i], inside * i.to_f32() / 3.0, 0.0, inside / 3.0, 12.0, colors[i], .Center)
+            }
+        }
+    }
+}
+
+priv fn draw(s: State, mut v: ui.View<Msg>) {
+    let w = std.num.min(1040.0f32, v.width() - 48.0)
+    let bg = v.style(ui.Style { bg: .Some(rgb(NIGHT)), pad: ui.Insets.all(24.0) })
+    v.col("diner", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 14.0, style: bg }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Quit)
+        v.key(.Space, ui.Mods {}, .Play)
+        v.key(.Right, ui.Mods {}, .Step)
+        v.key(.Left, ui.Mods {}, .Reset)
+        v.key(.Up, ui.Mods {}, .Page(100))
+        v.key(.Down, ui.Mods {}, .Page(9900))
+        if w < 780.0 || v.height() < 679.0 {
+            v.text("small", "Enlarge the window to see the diner", v.style(ui.Style { color: .Some(rgb(CREAM)) }))
+            return
+        }
+        let map_w = w * 0.405
+        let left = w - map_w - 20.0
+        v.col("header", ui.Box { w: .Fixed(w), h: .Fixed(68.0) }) { mut v =>
+            label(mut v, "R H Y T H M I C    F A C T O R Y    /    0 5", 0.0, 0.0, w, 11.0, PEACH)
+            label(mut v, "Midnight Diner", 0.0, 16.0, 342.0, 34.0, CREAM)
+            label(mut v, "Pick a target in the atlas or try the keys yourself.", 340.0, 31.0, w - 340.0, 15.0, LILAC, .Right)
+        }
+        v.row("worktop", ui.Box { w: .Fixed(w), h: .Fixed(515.0), gap: 20.0 }) { mut v =>
+            v.col("left", ui.Box { w: .Fixed(left), gap: 19.0 }) { mut v =>
+                oven(s, mut v, left)
+                recipe(s, mut v, left)
+            }
+            display_map(s, mut v, map_w)
+        }
+        v.col("shortcuts", ui.Box { w: .Fixed(w), h: .Fixed(20.0) }) { mut v =>
+            label(mut v, "Space    Play / pause       →    Step       ←    Reset       ↑ ↓    Change page       Esc    Quit", 0.0, 0.0, w, 13.0, LILAC)
+        }
+    }
+}
+
+priv fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    if msg == .Quit { cmds.quit(); return }
+    if update(mut s, msg) is .Some(token) { cmds.after(std.time.millis(PERIOD_MS.to_i64()), .Tick(token)) }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        ui.app.run("Midnight Diner", 1040.0, 724.0, initial(), draw, on)
+    }
+}

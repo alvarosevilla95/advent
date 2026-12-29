@@ -1,0 +1,137 @@
+namespace advent.day05.lab
+
+priv fn action(mut v: web.View<Msg>, label: str, class_name: str, msg: Msg, disabled: bool = false) {
+    v.button { v =>
+        v.type_attr("button")
+        v.class(class_name)
+        v.disabled(disabled)
+        v.on_click(msg)
+        v.text(label)
+    }
+}
+
+priv fn machine(s: State, mut v: web.View<Msg>) {
+    v.section { v =>
+        v.class("case")
+        v.div { v =>
+            v.class("glass")
+            v.svg("0 0 64 36") { v =>
+                v.aria_hidden()
+                v.attr("shape-rendering", "crispEdges")
+                supper(s.value + s.position) { x, y, w, h, color =>
+                    let hex = std.text.fmt_hex_u64(color.to_u64(), 6)
+                    v.svg_rect { v =>
+                        v.attr("x", "$x")
+                        v.attr("y", "$y")
+                        v.width_attr("$w")
+                        v.height_attr("$h")
+                        v.attr("fill", "#$hex")
+                    }
+                }
+            }
+        }
+        v.div { v =>
+            v.class("controls")
+            v.div { v =>
+                v.class("display")
+                v.aria("live", "polite")
+                v.aria_label("Microwave display")
+                v.text(digits(s.value))
+            }
+            for i in 0..6u64 {
+                let style = if s.last == .Some(i) { "pad lit" } else { "pad" }
+                action(mut v, keycap(i), style, .Press(i))
+            }
+            action(mut v, "Reset", "reset", .Reset)
+        }
+        v.div { v => v.class("readout"); v.text(readout(s)) }
+    }
+}
+
+priv fn program(s: State, mut v: web.View<Msg>) {
+    v.section { v =>
+        v.class("route")
+        v.div { v =>
+            v.class("line")
+            v.h2 { v => v.text("Target ${digits(s.target)}") }
+            v.span { v => v.aria("live", "polite"); v.text(status(s)) }
+        }
+        v.div { v =>
+            v.class("tape")
+            if s.path.is_empty() {
+                v.text(if s.target == 0 { "The empty program starts here." } else { "No program reaches this display." })
+            }
+            for i in 0..s.path.len() {
+                v.span { v =>
+                    v.class(if i < s.position { "step done" } else { "step" })
+                    v.text(keycap(s.path[i]))
+                }
+            }
+        }
+        v.div { v =>
+            v.class("transport")
+            action(mut v, if s.playing { "Pause" } else { "Play route" }, "play", .Play, s.path.is_empty())
+            action(mut v, "Step", "step-btn", .Step, s.path.is_empty())
+            action(mut v, "Surprise me", "random", .Surprise)
+        }
+    }
+}
+
+priv fn atlas(s: State, mut v: web.View<Msg>) {
+    let start = s.target / 100 * 100
+    v.section { v =>
+        v.class("atlas")
+        v.div { v =>
+            v.class("line")
+            v.h2 { v => v.text("Display atlas") }
+            v.span { v => v.text("${s.atlas.count()} / 10000") }
+        }
+        v.div { v =>
+            v.class("pages")
+            action(mut v, "−1k", "", .Page(9000))
+            action(mut v, "−100", "", .Page(9900))
+            v.span { v => v.text("${digits(start)}–${digits(start + 99)}") }
+            action(mut v, "+100", "", .Page(100))
+            action(mut v, "+1k", "", .Page(1000))
+        }
+        v.div { v =>
+            v.class("grid")
+            for i in 0..100u64 {
+                let n = start + i
+                let available = s.atlas.contains(n)
+                v.button { v =>
+                    let mark = if available { "reachable" } else { "unreachable" }
+                    v.class(mark)
+                    v.aria_label("${digits(n)}, $mark")
+                    v.title_attr("${digits(n)} · $mark")
+                    v.aria("pressed", if n == s.target { "true" } else { "false" })
+                    v.on_click(.Target(n))
+                    v.text(if i < 10 { "0$i" } else { "$i" })
+                }
+            }
+        }
+        v.div { v =>
+            v.class("legend")
+            v.span { v => v.text("Reachable") }
+            v.span { v => v.text("Unreachable") }
+            v.span { v => v.text("Target") }
+        }
+    }
+}
+
+priv fn web_draw(s: State, mut v: web.View<Msg>) {
+    v.div { v =>
+        v.class("worktop")
+        v.div { v =>
+            v.class("left")
+            machine(s, mut v)
+            program(s, mut v)
+        }
+        atlas(s, mut v)
+    }
+}
+
+priv fn web_on(mut s: State, move msg: Msg, _ev: web.Event, mut cmds: web.Cmds<Msg>) -> bool {
+    if update(mut s, msg) is .Some(token) { cmds.timeout(token, PERIOD_MS) }
+    true
+}

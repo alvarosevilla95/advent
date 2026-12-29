@@ -1,0 +1,36 @@
+namespace advent.day05.lab
+
+test "all shortest programs replay to their target and cover the example" {
+    let s = initial()
+    let sum = 0u64
+    assert s.atlas.count() == 8040
+    for n in 0..10000 {
+        let route = s.atlas.route(n)
+        if !s.atlas.contains(n) { assert route.is_empty(); continue }
+        let value = 0u64
+        for key in route { value = s.atlas.press(value, key) }
+        assert value == n
+        sum += n
+    }
+    assert sum == 35332647
+}
+
+test "manual entry, pause and stale timers cannot corrupt a replay" {
+    let s = initial()
+    assert s.path.len() == 7
+    let .Some(token) = update(mut s, .Play) else { assert false; return }
+    assert s.value == 9
+    let _ = update(mut s, .Play)
+    let .Some(resumed) = update(mut s, .Play) else { assert false; return }
+    assert update(mut s, .Tick(token)) is .None
+    assert s.value == 81
+    let _ = update(mut s, .Press(5))
+    assert update(mut s, .Tick(resumed)) is .None
+    assert s.value == 8
+    for _ in 0..7 { let _ = update(mut s, .Step) }
+    assert s.value == 2026 && !s.playing
+    let _ = update(mut s, .Target(7382))
+    assert !s.atlas.contains(s.target) && update(mut s, .Play) is .None
+    let _ = update(mut s, .Target(0))
+    assert s.atlas.contains(0) && s.path.is_empty()
+}
