@@ -248,6 +248,50 @@ endpoints at 0 and 1 and requiring zero velocity at both. It maps
   The replay needs random access to two histories. What should we store
   if a future simulation is too large to keep every frame?
 
+### Day 3 · Foggy Forest
+
+*[Puzzle](https://adventofcode.com/2026/day/3) · Blood 0.0.25*
+
+**Which work can we skip?** The [scalar solver](day03/solver.blood) skips
+empty starting cells and stops at the first missing corner. The [packed
+solver](day03/bit_parallel.blood) checks 64 possible starts at once. We also
+tried reading all three corners unconditionally. On a half-full shuffled
+grid this ran faster despite executing more instructions. The advantage
+disappeared on a checkerboard at the same density. The assembly and timing
+support a branch prediction explanation. We couldn't measure branch misses.
+
+**Which side owns a square?** Exactly one clockwise edge has `dx > 0`
+and `dy >= 0`. [Part 2](day03/part_two.blood) gets the second condition
+for free by visiting trees in row order. A bounding box of span k admits
+k such vectors. That gave our [tests](day03/solver_tests.blood) a counting
+formula for full rectangles, alongside rotation invariance and an exhaustive
+check of all 65,536 forests on a 4×4 grid. Allowing vertical edges survived
+rotation but double-counted the smallest aligned square.
+
+**Where does concurrency help?** [Scoped tasks](day03/parallel.blood)
+borrow the whole forest, split the starting indices and return local
+counts. Splitting the indices in half gave one worker about 75% of the
+pairs. Dynamic chunks let workers take more work as they finished.
+We [tested the split](day03/parallel_tests.blood) with seeded VM fibers
+and the real thread pool. We also traced atomics, acquire/release ordering
+and mutex parking through the standard library and ARM64 assembly.
+
+**From replay to editor.** The [grove](README.md#foggy-forest-editor) stores
+nine `u16` row masks per undo snapshot. A drag is one edit even when it
+crosses many cells. The [board](day03/grove/board.blood) maps pointer
+coordinates back to cells, and the [model](day03/grove/model.blood) fills
+gaps between pointer samples. Drawing uses cached corners. Swapping two
+corners preserved every count but drew a crossed outline, so we now check
+the order of the corners too.
+
+**What did the callback cost?** In the counting loop the optimizer discarded
+the unused square and inlined the increment. The editor build kept an
+indirect call and passed all four corners. Check each caller separately.
+
+**Question to keep.** If the map grew too large to rescan after a click,
+could we update just the squares touching the edited cell and check every
+edit against a full rescan?
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
@@ -260,10 +304,10 @@ libraries support when we get there.
 | A finite state space | Generate operations with `std.Draw`, shrink failing traces and save regressions. Can exhaustive exploration show a bad state is unreachable? What would prove progress? |
 | Repeated subproblems | Compare recursion, stateful loops and dynamic programming. When would code generation beat a compile-time table? |
 | A large grid | Try the [CPU experiments](#cpu-experiments), including bitsets, cache locality and SIMD. |
-| Independent searches | Try structured concurrency, worker pools, channels and cancellation. Test schedules deterministically and check whether shared operations are linearizable. |
+| Independent searches | Build on Day 3's scoped tasks with channels, cancellation and timeouts. Test whether shared operations are linearizable. |
 | Several interchangeable strategies | Try custom traits, derives and service layers. Compare static wiring with runtime selection. Where do second-class closures get in the way? |
 | A solver worth sharing | Build an HTTP endpoint with JSON, streaming progress and integration tests. Try SQLite persistence and run the same solver in a browser via WebAssembly. |
-| Paths or a changing world | Build on the farm replay with an editable map. Compare storing every state with checkpoints and deterministic replay. |
+| Paths or a changing world | Compare the grove's snapshots with an edit log and periodic checkpoints. Check incremental updates against a full recomputation. |
 | A simulation with many interacting objects | Try a fixed simulation timestep with an accumulator. Explore FFI, physics or GPU shaders. Could the rules become a playable game? |
 | A pattern we can hear or animate | Turn a trace into sound or a short film. Try synthesis, springs and synchronizing several tracks. |
 
@@ -293,9 +337,8 @@ the same result. Keep input generation outside the timed loop.
 - **SIMD.** Day 2 covered explicit vectors, partial blocks and a horizontal
   maximum that the compiler recognized. Try a grid next. Can the compiler
   vectorize adjacent cells automatically? How do we handle row boundaries?
-- **Multiple cores.** Split independent rows across workers. Vary worker
-  count and chunk size, check for false sharing and measure where adding
-  cores stops improving throughput.
+- **Multiple cores.** Day 3 varied worker count and chunk size. Compare
+  adjacent and padded worker counters to investigate false sharing.
 
 ## Code worth reading
 
