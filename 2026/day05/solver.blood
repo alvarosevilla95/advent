@@ -1,6 +1,6 @@
 namespace advent.day05
 
-@derive(Copy)
+@derive(Copy, Eq)
 priv enum Button {
     Append(u64, u64)
     AppendWide(u64)

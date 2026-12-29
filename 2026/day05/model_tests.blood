@@ -1,0 +1,82 @@
+namespace advent.day05
+
+// The explorer indexes states in a map. Use the underlying integer's equality and hash.
+impl std.Eq for Display {
+    fn eq(a: Self, b: Self) -> bool { std.Eq.eq<u64>(a, b) }
+}
+
+impl std.Hash for Display {
+    fn hash(value: Self) -> u64 { std.Hash.hash<u64>(value) }
+}
+
+priv struct Microwave {
+    buttons: Vec<Button>
+    forbidden: Display
+}
+
+impl verify.Model<Display, Button> for Microwave {
+    fn init(_m: Self, mut out: Vec<Display>) {
+        out.push(Display(0))
+    }
+
+    fn actions(m: Self, _value: Display, mut out: Vec<Button>) {
+        for button in m.buttons { out.push(button) }
+    }
+
+    fn step(m: Self, value: Display, button: Button) -> Option<Display> {
+        if !m.buttons.contains(button) { return .None }
+        // Silently dropping an edge could turn a reachable target into a false proof.
+        let .Ok(next) = try { press_limited(button, value)? } else {
+            assert false
+            return .None
+        }
+        .Some(next)
+    }
+
+    fn check(m: Self, value: Display, mut broken: Vec<verify.FailureId>) {
+        if value == m.forbidden {
+            broken.push(verify.FailureId.invariant("display", .Custom("target_reached")))
+        }
+    }
+}
+
+test "a legal press can leave the display unchanged" {
+    let m = Microwave { buttons: [.Multiply(2)], forbidden: 6 }
+    let value = Display(8192)
+    assert verify.Model.step(m, value, Button.Multiply(2)) == .Some(value)
+    assert verify.Model.step(m, value, Button.Backspace) is .None
+}
+
+test "the two-button microwave can never display 6" {
+    let buttons = parse_buttons("[2] [*2]")?
+    let forward = reachable_displays(buttons)?
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: 6 })
+    let found = spec.try_explore(.{})
+    assert found.verdict is .Proved { .. }
+    assert found.space.is_exhausted()
+    assert found.space.states_len() == forward.count_ones()
+    assert found.space.generated_edges() == found.space.states_len() * 2
+    for i in 0..found.space.states_len() {
+        let .Some(value) = found.space.get_cloned(i) else { assert false; return }
+        assert forward.get(value)
+    }
+}
+
+test "a counterexample to never displaying 8 is a shortest program for 8" {
+    let buttons = parse_buttons("[2] [*2]")?
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: 8 })
+    let short = spec.try_explore(.{ max_depth: .Some(2) })
+    assert short.verdict is .Bounded { reason: .MaxDepth, .. }
+
+    let found = spec.try_explore(.{})
+    let .Violated { id, witness, .. } = found.verdict else { assert false; return }
+    assert id.kind == verify.FailureKind.Custom("target_reached")
+    let .Trace { steps, .. } = witness else { assert false; return }
+    assert steps.len() == 3
+    let value = Display(0)
+    for button in steps {
+        assert spec.model.buttons.contains(button)
+        value = press_limited(button, value)?
+    }
+    assert value == 8
+}
