@@ -292,6 +292,48 @@ indirect call and passed all four corners. Check each caller separately.
 could we update just the squares touching the edited cell and check every
 edit against a full rescan?
 
+### Day 4 · Perilous Pier
+
+*[Puzzle](https://adventofcode.com/2026/day/4) · Blood 0.0.25*
+
+**Which two stripes disagree?** Two known colours at positions 10 and 40
+rule out every period that divides 30 if the colours differ. Our two
+[`PeriodCheck` implementations](day04/solver.blood) look for that conflict
+in different orders. Walking one slot at a time needs only the first known
+colour in that slot. On the real 20,000-byte barcode, rejecting all 1,519
+shorter periods took just 11,928 byte visits. Verifying the winner took
+20,000. We put `@budget` on private [test helpers](day04/solver_tests.blood)
+to catch allocation regressions while keeping the solver eligible for inlining.
+
+**Can the generator know the answer?** A solver that always returned one
+survived both of our inequality checks. Our `std.Draw` implementation keeps
+one complete copy of a program whose last colour appears nowhere else in
+that copy. Every shorter period conflicts at that final stripe. We can
+damage the repeated tail freely. Giving the tail its own `t.vec` let Blood
+shrink the failure to `or`.
+
+**Who preserves the invariant?** Blood accepted a slice refinement
+declaration but rejected both constructors. A [borrowed barcode](day04/barcode.blood)
+with a private field lets us validate once. Concatenation preserves validity,
+and there's no empty identity, so valid barcodes form a semigroup. The
+solver returns `std.NonZeroU64` and checks the upper bound with `ensures`.
+Thinking through that contract exposed an empty document that skipped
+validation entirely.
+
+**Who checks the contract across HTTP?** Renaming `program` in the
+[JSON response](day04/web/api.blood) broke the browser while the generated
+client and server still agreed. Our [HTTP test](day04/web/api_tests.blood)
+now checks the keys the browser actually reads. We also followed a request
+through middleware, the reactor, its timer wheel and a bounded worker pool.
+The [shutdown test](day04/web/worker_tests.blood) holds a worker busy, fills
+the queue and checks that accepted repairs finish after shutdown begins.
+Closing the pool before joining wakes idle workers. A trap skips that cleanup.
+
+**Question to keep.** The [repair desk](README.md#perilous-pier--barcode-repair)
+uses Blood for the API and JavaScript for the period inspector, pixel-art
+harbour and six-note sonification. How much of that interaction could we
+[share with a native app](#one-app-on-native-and-web)?
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
@@ -301,15 +343,29 @@ libraries support when we get there.
 | --- | --- |
 | A parser for nested expressions | Recursive types, `Box`, borrowed tokens and arenas. Where does inferred view origin tracking start to constrain the design? |
 | A machine with legal transitions | Use typestate to restrict legal operations. Try contracts that relate several arguments, such as ordered bounds, and test the failure paths. |
-| A finite state space | Generate operations with `std.Draw`, shrink failing traces and save regressions. Can exhaustive exploration show a bad state is unreachable? What would prove progress? |
+| A finite state space | Extend Day 4's `std.Draw` generators to sequences of operations. Shrink failing traces and save regressions. Can exhaustive exploration show a bad state is unreachable? What would prove progress? |
 | Repeated subproblems | Compare recursion, stateful loops and dynamic programming. When would code generation beat a compile-time table? |
 | A large grid | Try the [CPU experiments](#cpu-experiments), including bitsets, cache locality and SIMD. |
-| Independent searches | Build on Day 3's scoped tasks with channels, cancellation and timeouts. Test whether shared operations are linearizable. |
-| Several interchangeable strategies | Try custom traits, derives and service layers. Compare static wiring with runtime selection. Where do second-class closures get in the way? |
-| A solver worth sharing | Build an HTTP endpoint with JSON, streaming progress and integration tests. Try SQLite persistence and run the same solver in a browser via WebAssembly. |
+| Independent searches | Use channels directly, propagate cancellation into CPU loops and test whether shared operations are linearizable. |
+| Several interchangeable strategies | Compare Day 4's static trait dispatch with runtime selection. Where do second-class closures get in the way? |
+| A solver worth sharing | Extend the HTTP experiments with live progress over SSE or WebSockets, SQLite persistence and a WebAssembly client. |
+| A worker that can fail mid-job | Try process isolation and supervision. Which jobs are safe to retry after a crash? Explore idempotency and delivery guarantees. |
 | Paths or a changing world | Compare the grove's snapshots with an edit log and periodic checkpoints. Check incremental updates against a full recomputation. |
 | A simulation with many interacting objects | Try a fixed simulation timestep with an accumulator. Explore FFI, physics or GPU shaders. Could the rules become a playable game? |
-| A pattern we can hear or animate | Turn a trace into sound or a short film. Try synthesis, springs and synchronizing several tracks. |
+| A pattern we can hear or animate | Build on the barcode melody with synthesis in Blood, springs and synchronizing several tracks for a short film. |
+
+### One app on native and web
+
+Start with one interaction, such as stepping through candidate periods.
+Share the solver, state, messages and update logic. Compare a native
+`pkg/ui` view and a `blood-web` island with the option of targeting the web
+through `ui.web`. Check what the pinned versions support first.
+
+Replay the same actions on both targets and compare results. Try keyboard
+shortcuts and native window resizing alongside browser focus, accessibility
+and narrow screens. Then **change one feature on both platforms**. Record
+which files and tests had to change twice, how easy each build was to
+debug, and whether sharing more code compromised either experience.
 
 ### CPU experiments
 
