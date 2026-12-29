@@ -1,0 +1,56 @@
+namespace advent.day05
+
+@derive(Copy)
+priv enum Button {
+    Append(u64)
+    Multiply(u64)
+    Divide(std.NonZeroU64)
+    Replace(u64, u64)
+    Octal
+    Backspace
+}
+
+priv fn octal_digits(value: u64) -> u64 fails { std.Overflow } {
+    if value < 8 { return value }
+    let prefix = octal_digits(value / 8)?
+    prefix.checked_mul(10)?.checked_add(value % 8)?
+}
+
+priv fn press(button: Button, value: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    match button {
+        .Append(n) => std.num.parse_u64("$value$n")?
+        .Multiply(factor) => value.checked_mul(factor)?
+        .Divide(divisor) => value / divisor
+        .Replace(a, b) => std.num.parse_u64(std.text.replace("$value", "$a", "$b"))?
+        .Octal => octal_digits(value)?
+        .Backspace => value / 10
+    }
+}
+
+priv fn reachable(buttons: [Button], presses: u64) -> Set<u64> fails { std.Malformed, std.Overflow } {
+    let seen = Set.new<u64>()
+    let _ = seen.insert(0)
+    let start = 0u64
+    for _ in 0..presses {
+        // Insertion order doubles as a BFS queue. Freeze this layer before appending the next.
+        let end = seen.len()
+        if start == end { break }
+        for i in start..end {
+            let value = seen.items_view()[i]
+            for button in buttons {
+                let _ = seen.insert(press(button, value)?)
+            }
+        }
+        start = end
+    }
+    seen
+}
+
+priv fn part_one(buttons: [Button]) -> u64 fails { std.Malformed, std.Overflow } {
+    let values = reachable(buttons, 3)?
+    let total = 0u64
+    for value in values.items_view() {
+        total = total.checked_add(value)?
+    }
+    total
+}

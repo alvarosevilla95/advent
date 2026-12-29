@@ -1,0 +1,62 @@
+namespace advent.day05
+
+priv fn example() -> [Button; 6] {
+    [.Append(9), .Multiply(9), .Divide(2), .Replace(1, 9), .Octal, .Backspace]
+}
+
+test "the example reaches 22 distinct displays" {
+    let buttons = example()
+    assert reachable(buttons, 3)?.len() == 22
+    assert part_one(buttons)? == 4268
+}
+
+test "a lone append cannot pad shorter paths to three presses" {
+    let buttons: [Button; 1] = [.Append(9)]
+    let values = reachable(buttons, 3)?
+    assert values.len() == 4
+    assert values.contains(0) && values.contains(9) && values.contains(99) && values.contains(999)
+    assert part_one(buttons)? == 1107
+}
+
+test "the buttons operate on the current decimal display" {
+    assert press(.Append(12), 3)? == 312
+    assert press(.Multiply(11), 123)? == 1353
+    assert press(.Divide(7), 118)? == 16
+    assert press(.Replace(1, 8), 101)? == 808
+    assert press(.Replace(0, 8), 0)? == 8
+    assert press(.Octal, 123)? == 173
+    assert press(.Octal, 173)? == 255
+    assert press(.Backspace, 0)? == 0
+}
+
+// A reference traversal keeps every path, including revisits to the same display.
+priv fn exactly(buttons: [Button], value: u64, remaining: u64, mut leaves: Set<u64>)
+    fails { std.Malformed, std.Overflow }
+{
+    if remaining == 0 {
+        let _ = leaves.insert(value)
+        return
+    }
+    for button in buttons {
+        exactly(buttons, press(button, value)?, remaining - 1, mut leaves)?
+    }
+}
+
+@tag("vm")
+test "BFS agrees with the union of exact depths, and a no-op at zero allows padding" (seed: u64, mut t: std.Tape) {
+    let choices = example()
+    let buttons = t.vec(4) { mut draw => choices[draw.pick(choices.len())] }
+    let depth = t.pick(5)
+    let expected = Set.new<u64>()
+    for n in 0..=depth {
+        exactly(buttons, 0, n, mut expected)?
+    }
+    let actual = reachable(buttons, depth)?
+    assert expected.len() == actual.len() && expected.is_subset(actual)
+
+    buttons.push(.Multiply(9))
+    let padded = Set.new<u64>()
+    exactly(buttons, 0, depth, mut padded)?
+    let with_padding = reachable(buttons, depth)?
+    assert padded.len() == with_padding.len() && padded.is_subset(with_padding)
+}
