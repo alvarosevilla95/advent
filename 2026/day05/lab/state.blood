@@ -4,7 +4,7 @@ priv const PERIOD_MS: u32 = 640
 
 @derive(Copy, Eq)
 priv enum Msg {
-    Press(u64), Target(u64), Page(u64), Reset, Play, Step, Tick(u32), Surprise, Quit
+    Press(u64), Target(u64), Page(u64), Reset, Play, Back, Step, Tick(u32), Surprise, Quit
 }
 
 priv struct State {
@@ -109,6 +109,14 @@ priv fn update(mut s: State, msg: Msg) -> Option<u32> {
             let n = (s.target + 3571) % 10000
             while !s.atlas.contains(n) { n = (n + 1) % 10000 }
             select_target(mut s, n)
+        }
+        .Back => {
+            // Division and deletion lose information. Replay the shorter prefix.
+            if s.position > 0 {
+                let stop = s.position - 1
+                rewind(mut s)
+                for _ in 0..stop { advance(mut s) }
+            }
         }
         .Play | .Step => {
             if s.path.is_empty() { return .None }

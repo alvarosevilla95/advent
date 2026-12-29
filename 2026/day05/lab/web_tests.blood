@@ -17,3 +17,11 @@ test "web atlas exposes full display labels and the selected target" {
     assert unreachable.contains("Target 2091")
     assert unreachable.contains("Unreachable from zero")
 }
+
+test "the web Back control becomes available after the first step" {
+    let s = initial()
+    assert markup(s).contains("class=\"back\" disabled")
+    let _ = update(mut s, .Step)
+    let html = markup(s)
+    assert html.contains("class=\"back\"") && !html.contains("class=\"back\" disabled")
+}

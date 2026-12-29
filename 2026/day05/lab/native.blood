@@ -94,12 +94,13 @@ priv fn recipe(s: State, mut v: ui.View<Msg>, w: f32) {
             }
         }
         v.row("transport", ui.Box { h: .Fixed(43.0), gap: 8.0 }) { mut v =>
-            let third = (inside - 16.0) / 3.0
+            let unit = (inside - 24.0) / 10.0
             let play = if s.playing { "Pause" } else { "Play route" }
             let active = !s.path.is_empty()
-            key_button(mut v, "play", play, .Play, third, 43.0, if active { MINT } else { PLUM }, if active { NIGHT } else { LILAC })
-            key_button(mut v, "step", "Step", .Step, third, 43.0, PLUM, if active { CREAM } else { LILAC })
-            key_button(mut v, "shuffle", "Surprise me", .Surprise, third, 43.0, PLUM, PEACH)
+            key_button(mut v, "play", play, .Play, unit * 3.0, 43.0, if active { MINT } else { PLUM }, if active { NIGHT } else { LILAC })
+            key_button(mut v, "back", "Back", .Back, unit * 2.0, 43.0, PLUM, if s.position > 0 { CREAM } else { LILAC })
+            key_button(mut v, "step", "Step", .Step, unit * 2.0, 43.0, PLUM, if active { CREAM } else { LILAC })
+            key_button(mut v, "shuffle", "Surprise me", .Surprise, unit * 3.0, 43.0, PLUM, PEACH)
         }
     }
 }
@@ -156,7 +157,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
         v.key(.Escape, ui.Mods {}, .Quit)
         v.key(.Space, ui.Mods {}, .Play)
         v.key(.Right, ui.Mods {}, .Step)
-        v.key(.Left, ui.Mods {}, .Reset)
+        v.key(.Left, ui.Mods {}, .Back)
         v.key(.Up, ui.Mods {}, .Page(100))
         v.key(.Down, ui.Mods {}, .Page(9900))
         if w < 780.0 || v.height() < 679.0 {
@@ -178,7 +179,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             display_map(s, mut v, map_w)
         }
         v.col("shortcuts", ui.Box { w: .Fixed(w), h: .Fixed(20.0) }) { mut v =>
-            label(mut v, "Space    Play / pause       →    Step       ←    Reset       ↑ ↓    Change page       Esc    Quit", 0.0, 0.0, w, 13.0, LILAC)
+            label(mut v, "Space    Play / pause       ← →    Back / step       ↑ ↓    Change page       Esc    Quit", 0.0, 0.0, w, 13.0, LILAC)
         }
     }
 }

@@ -34,3 +34,15 @@ test "manual entry, pause and stale timers cannot corrupt a replay" {
     let _ = update(mut s, .Target(0))
     assert s.atlas.contains(0) && s.path.is_empty()
 }
+
+test "back restores the prefix before lossy division and cancels the scheduled tick" {
+    let s = initial()
+    for _ in 0..2 { let _ = update(mut s, .Step) }
+    let .Some(token) = update(mut s, .Play) else { assert false; return }
+    assert s.value == 40
+    let _ = update(mut s, .Back)
+    assert s.value == 81 && s.position == 2 && !s.playing
+    assert update(mut s, .Tick(token)) is .None && s.value == 81
+    let _ = update(mut s, .Step)
+    assert s.value == 40
+}

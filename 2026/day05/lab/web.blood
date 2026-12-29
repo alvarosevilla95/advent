@@ -71,6 +71,7 @@ priv fn program(s: State, mut v: web.View<Msg>) {
         v.div { v =>
             v.class("transport")
             action(mut v, if s.playing { "Pause" } else { "Play route" }, "play", .Play, s.path.is_empty())
+            action(mut v, "Back", "back", .Back, s.position == 0)
             action(mut v, "Step", "step-btn", .Step, s.path.is_empty())
             action(mut v, "Surprise me", "random", .Surprise)
         }

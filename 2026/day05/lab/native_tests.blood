@@ -22,7 +22,7 @@ test "native keys, atlas and route playback work through the headless scene" {
     assert s.value == 9
     scene.input_with(mut s, .Activate { id: oven.child("pair0").child("key1") }, draw, simulate)
     assert s.value == 81
-    scene.input_with(mut s, .Key { key: .Left }, draw, simulate)
+    scene.input_with(mut s, .Activate { id: oven.child("reset") }, draw, simulate)
     assert s.value == 0
     scene.input_with(mut s, .Activate { id: grid.child("row9").child("cell91") }, draw, simulate)
     assert s.target == 2091 && !s.atlas.contains(s.target)
@@ -30,6 +30,8 @@ test "native keys, atlas and route playback work through the headless scene" {
     assert s.target == 2026
     for _ in 0..7 { scene.input_with(mut s, .Key { key: .Right }, draw, simulate) }
     assert s.value == 2026
+    scene.input_with(mut s, .Key { key: .Left }, draw, simulate)
+    assert s.value == 1046 && s.position == 6
     let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
     assert sh.core.gpu.error is .None
 }
