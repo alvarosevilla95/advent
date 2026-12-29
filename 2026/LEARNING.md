@@ -334,6 +334,27 @@ uses Blood for the API and JavaScript for the period inspector, pixel-art
 harbour and six-note sonification. How much of that interaction could we
 [share with a native app](#one-app-on-native-and-web)?
 
+### Day 5 · Rhythmic Factory
+
+**What makes a proof trustworthy?** The [microwave model](day05/model_tests.blood)
+and the interpreter originally shared a transition function. We split out
+[a reference specification and a device adapter](day05/conformance_tests.blood)
+so a broken implementation could disagree with the model. For the public
+example, Blood checked 48,240 transitions from 8,040 reachable displays.
+The parser is shared, so malformed labels still need separate tests.
+
+**What gets lost when we drop self-loops?** The same displays remain
+reachable. But if a button that leaves zero unchanged disappears, we can
+incorrectly prove that every run eventually leaves zero. The
+[liveness tests](day05/liveness_tests.blood) replay the loop and check
+what changes under weak fairness. Even a fair sequence can miss eight
+forever by alternating both buttons at 8888.
+
+**Who owns a timer?** The native window and web island each schedule a
+delayed message. The [shared update function](day05/lab/state.blood)
+decides whether its token still matches the current playback. This lets us
+test pause and Back without sleeping in either runtime.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
@@ -343,7 +364,8 @@ libraries support when we get there.
 | --- | --- |
 | A parser for nested expressions | Recursive types, `Box`, borrowed tokens and arenas. Where does inferred view origin tracking start to constrain the design? |
 | A machine with legal transitions | Use typestate to restrict legal operations. Try contracts that relate several arguments, such as ordered bounds, and test the failure paths. |
-| A finite state space | Extend Day 4's `std.Draw` generators to sequences of operations. Shrink failing traces and save regressions. Can exhaustive exploration show a bad state is unreachable? What would prove progress? |
+| A stateful API | Extend Day 4's `std.Draw` generators to action sequences. Shrink failing traces and save regressions. |
+| A finite state space | Explore Tarjan's strongly connected components algorithm in Blood's liveness checker. Compare recursive and explicit stacks. Try `Spec.refine` when hidden state makes two identical displays behave differently. |
 | Repeated subproblems | Compare recursion, stateful loops and dynamic programming. When would code generation beat a compile-time table? |
 | A large grid | Try the [CPU experiments](#cpu-experiments), including bitsets, cache locality and SIMD. |
 | Independent searches | Use channels directly, propagate cancellation into CPU loops and test whether shared operations are linearizable. |
@@ -356,16 +378,21 @@ libraries support when we get there.
 
 ### One app on native and web
 
-Start with one interaction, such as stepping through candidate periods.
-Share the solver, state, messages and update logic. Compare a native
-`pkg/ui` view and a `blood-web` island with the option of targeting the web
-through `ui.web`. Check what the pinned versions support first.
+[Midnight Diner](README.md#midnight-diner) shares the [BFS parent table](day05/atlas.blood),
+messages, state updates and [pixel art](day05/lab/art.blood). A
+[native view](day05/lab/native.blood) paints rectangles and binds shortcuts.
+A [blood-web island](day05/lab/web.blood) emits SVG and semantic HTML buttons.
+The [Wasm adapter](day05/lab/wasm.blood) manages the host handle and events.
 
-Replay the same actions on both targets and compare results. Try keyboard
-shortcuts and native window resizing alongside browser focus, accessibility
-and narrow screens. Then **change one feature on both platforms**. Record
-which files and tests had to change twice, how easy each build was to
-debug, and whether sharing more code compromised either experience.
+We added Back after both builds worked. Halving 81 yields 40, so doubling
+cannot undo the operation. We replay the shorter prefix in one place.
+Both views needed a control and a view-specific test. Neither timer adapter
+changed. A missing native page label only showed up in the Metal render,
+while a real Wasm replay exercised the browser host beyond static markup.
+
+Next time, compare `ui.web` with these separate views. Can sharing more of
+the layout preserve native shortcuts, browser accessibility and narrow-screen
+support? Try another change involving text entry and focus.
 
 ### Who aligns the first byte?
 

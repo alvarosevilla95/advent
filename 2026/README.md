@@ -520,3 +520,70 @@ it checks that the page still loads and a third repair gets a 503. It asks
 the server to shut down before releasing the worker, then checks both
 accepted replies. To rerun with fresh native execution, use
 `BLOOD_NO_VERDICT_CACHE=1 blood test day04/web/worker_tests.blood --release`.
+
+## Day 5 · Rhythmic Factory
+
+```sh
+blood run advent.day05.main --release
+blood test day05 --release --skip-tag vm
+blood test day05 --tag vm --seeds 1000
+```
+
+The CLI reads `inputs/day5.txt` when present. The example gives `4268` and
+`35332647`. The [first search](day05/solver.blood) uses insertion order
+to visit three layers. The [second](day05/part_two.blood) explores the
+four-digit display until the queue is empty. The [reverse graph](day05/reverse.blood)
+answers which starting values could reach a particular display.
+
+### Testing a microwave
+
+Run `blood test day05/conformance_tests.blood --release` to compare the
+[model](day05/model_tests.blood) with the [interpreter](day05/solver.blood).
+Both consume the same parsed buttons. The [reference transition](day05/conformance_tests.blood)
+concatenates decimal strings for append and builds octal digits iteratively.
+The interpreter uses precomputed decimal scales and recursive octal conversion.
+
+`spec.explore` builds the reachable graph. For each legal edge, `try_conform`
+resets the device, replays a shortest prefix to the source, applies the button
+and checks the observed display against the model. The second test deliberately
+rejects 9999 and checks the four-press witness. See the
+[liveness tests](day05/liveness_tests.blood) for an infinite counterexample
+represented by a finite prefix and a repeating cycle.
+
+### Midnight Diner
+
+Both apps use the public example. Select the last two digits of a target in
+the atlas and change hundreds or thousands with the page controls. Try
+**2026** for a seven-press route and **2091** for an unreachable display.
+Play starts from zero or resumes a paused route. Manual entry interrupts
+playback. Back replays a shorter prefix of the selected route.
+
+From `2026/` in the Nix environment, launch the native app with
+
+```sh
+blood run advent.day05.lab.main --release
+```
+
+Use Space for play/pause, Left and Right for Back and Step, Up and Down to
+change pages, and Escape to quit. The layout needs at least 828 × 679 points.
+To render a frame on macOS without opening a window, run
+`blood run advent.day05.lab.main --release -- --headless-render /tmp/midnight.png --frames 3`.
+
+Build and open the standalone browser version on macOS with
+
+```sh
+python3 day05/lab/build_web.py
+open .blood/day05/midnight.html
+```
+
+The [builder](day05/lab/build_web.py) uses Python 3, Blood and the Nix shell's
+Wasm linker. On first build it downloads and checks the SHA-256 of the
+[blood-web](https://github.com/anomalyco/blood-web/tree/3f1b2592314d5529a44578bd515bc5dcc8f164f1)
+DOM runtime, then caches it in `.blood/day05/`. Keep the runtime revision and
+checksum in sync with the web dependency when upgrading. The resulting HTML
+includes the runtime, CSS, artwork and WebAssembly and works offline.
+
+Run `blood test day05/lab --release` for route replay, late timer handling,
+native scene input, and web markup checks. To exercise both hosts manually,
+play to 40, pause, go back to 81 and wait a second. The display should stay
+at 81. Resume and check that it reaches 2026.
