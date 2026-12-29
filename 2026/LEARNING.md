@@ -343,6 +343,15 @@ so a broken implementation could disagree with the model. For the public
 example, Blood checked 48,240 transitions from 8,040 reachable displays.
 The parser is shared, so malformed labels still need separate tests.
 
+**When does a display hide relevant history?** On a microwave with just
+`[9]`, the first self-loop at 9999 happens on press five. The
+[hidden-counter experiment](day05/refinement_tests.blood) shows how
+`try_refine` catches a reset on press six using snapshots. A reset on
+press 100 exceeds the 64 realizations allowed per display in Blood 0.0.25.
+We counted commands externally and included the count in the model,
+grouping counts of 100 or more together. Conformance then returned a
+100-press witness without needing access to the firmware counter.
+
 **What gets lost when we drop self-loops?** The same displays remain
 reachable. But if a button that leaves zero unchanged disappears, we can
 incorrectly prove that every run eventually leaves zero. The
@@ -365,7 +374,7 @@ libraries support when we get there.
 | A parser for nested expressions | Recursive types, `Box`, borrowed tokens and arenas. Where does inferred view origin tracking start to constrain the design? |
 | A machine with legal transitions | Use typestate to restrict legal operations. Try contracts that relate several arguments, such as ordered bounds, and test the failure paths. |
 | A stateful API | Extend Day 4's `std.Draw` generators to action sequences. Shrink failing traces and save regressions. |
-| A finite state space | Explore Tarjan's strongly connected components algorithm in Blood's liveness checker. Compare recursive and explicit stacks. Try `Spec.refine` when hidden state makes two identical displays behave differently. |
+| A finite state space | Explore Tarjan's strongly connected components algorithm in Blood's liveness checker. Compare recursive and explicit stacks. |
 | Repeated subproblems | Compare recursion, stateful loops and dynamic programming. When would code generation beat a compile-time table? |
 | A large grid | Try the [CPU experiments](#cpu-experiments), including bitsets, cache locality and SIMD. |
 | Independent searches | Use channels directly, propagate cancellation into CPU loops and test whether shared operations are linearizable. |

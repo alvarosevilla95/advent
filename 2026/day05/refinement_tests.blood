@@ -1,0 +1,110 @@
+namespace advent.day05
+
+// Count only as far as the one-off firmware fault. All later counts are equivalent.
+@derive(Copy, Eq, Hash)
+priv struct Reading {
+    display: Display = 0
+    presses: u64 = 0
+}
+
+@derive(Copy)
+priv struct Firmware {
+    state: Reading = Reading {}
+    reset_at: u64
+}
+
+impl verify.Sut<Display, Button> for Firmware {
+    fn reset(mut f: Self) { f.state = Reading {} }
+
+    fn apply(mut f: Self, button: Button) fails { verify.Refused } {
+        let device = Device { display: f.state.display }
+        verify.Sut.apply(mut device, button)?
+        let n = f.state.presses + 1
+        f.state.display = if n == f.reset_at { Display(0) } else { device.display }
+        f.state.presses = std.num.min(n, f.reset_at)
+    }
+
+    fn observe(f: Self) -> Display { f.state.display }
+}
+
+impl verify.Snapshot<Reading> for Firmware {
+    fn save(f: Self) -> Reading { f.state }
+    fn restore(mut f: Self, move snapshot: Reading) { f.state = snapshot }
+}
+
+test "a hidden counter can change the next press without changing the display" {
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: [append_button(9)] })
+    let graph = spec.explore(.{})
+    assert graph.states_len() == 5
+    let faulty = Firmware { reset_at: 6 }
+    // Conformance only replays through press five, the first self-loop at 9999.
+    assert spec.try_conform(graph, mut faulty, .{}) is .Proved { .. }
+    let proof = spec.try_refine(graph, mut faulty, .{}, |value: Display| -> Display { value })
+    let .Violated { id, witness, .. } = proof else { assert false; return }
+    assert id.kind == verify.FailureKind.ConformDrift
+    let .Edge { steps, .. } = witness else { assert false; return }
+    assert steps.len() == 6
+}
+
+test "the display-only refinement exhausts its budget before press 100" {
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: [append_button(9)] })
+    let graph = spec.explore(.{})
+    let faulty = Firmware { reset_at: 100 }
+    assert spec.try_conform(graph, mut faulty, .{}) is .Proved { .. }
+    let proof = spec.try_refine(graph, mut faulty, .{}, |value: Display| -> Display { value })
+    assert proof is .Unknown { reason: .BudgetExceeded, .. }
+}
+
+// Count the commands we send. The device itself still exposes only its display.
+@derive(Copy)
+priv struct CountedNines {}
+
+impl verify.Model<Reading, Button> for CountedNines {
+    fn init(_m: Self, mut out: Vec<Reading>) { out.push(Reading {}) }
+    fn actions(_m: Self, _s: Reading, mut out: Vec<Button>) { out.push(append_button(9)) }
+    fn step(_m: Self, s: Reading, button: Button) -> Option<Reading> {
+        if button != append_button(9) { return .None }
+        .Some(Reading {
+            display: reference_press(button, s.display)
+            presses: std.num.min(s.presses + 1, 100u64)
+        })
+    }
+}
+
+impl verify.Named<Button> for CountedNines {
+    fn action_name(_m: Self, _button: Button) -> str { "[9]" }
+}
+
+@derive(Copy)
+priv struct Instrumented {
+    firmware: Firmware
+    sent: u64 = 0
+}
+
+impl verify.Sut<Reading, Button> for Instrumented {
+    fn reset(mut probe: Self) {
+        verify.Sut.reset(mut probe.firmware)
+        probe.sent = 0
+    }
+    fn apply(mut probe: Self, button: Button) fails { verify.Refused } {
+        verify.Sut.apply(mut probe.firmware, button)?
+        if probe.sent < 100 { probe.sent += 1 }
+    }
+    fn observe(probe: Self) -> Reading {
+        Reading { display: verify.Sut.observe(probe.firmware), presses: probe.sent }
+    }
+}
+
+test "including the press count in the model exposes the hundredth-press reset" {
+    let spec = verify.spec<CountedNines, Reading, Button>(CountedNines {})
+    let graph = spec.explore(.{})
+    assert graph.states_len() == 101
+    let probe = Instrumented { firmware: Firmware { reset_at: 100 } }
+    let proof = spec.try_conform(graph, mut probe, .{})
+    let .Violated { id, witness, .. } = proof else { assert false; return }
+    assert id.kind == verify.FailureKind.ConformDrift
+    let .Edge { steps, .. } = witness else { assert false; return }
+    assert steps.len() == 100
+    let actual = verify.Sut.observe(probe)
+    assert actual.presses == 100 && actual.display == 0
+}
