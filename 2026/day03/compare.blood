@@ -1,0 +1,11 @@
+namespace advent.day03.compare
+
+// The blood bench runner accepts no service requirements. Load the personal
+// input here so it stays out of source code and outside the timed loops.
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, advent.day03.InvalidMap, std.Overflow }
+{
+    let input = std.sys.Fs.read_text("inputs/day3.txt")?
+    advent.day03.compare_input(input)?
+}

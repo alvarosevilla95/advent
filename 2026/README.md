@@ -259,6 +259,16 @@ It uses the example until `inputs/day3.txt` exists. Run `blood test day03` to ch
 all three solvers against all 65,536 possible 4×4 forests and larger cases that
 cross word boundaries.
 
+### Compare the solvers on your input
+
+With `inputs/day3.txt` present, run `blood run advent.day03.compare.main --release`.
+The [comparison command](day03/compare.blood) requires the local file and
+prints the forest dimensions, density and Part 1 answer. It reads and parses
+once, then uses `std.perf.Bencher` to time each solver over 31 samples.
+Every timed result is checked against the scalar count. The packed time
+includes repacking. Only the synthetic fixtures below use `blood bench`,
+whose benchmark functions cannot request filesystem access.
+
 ### How does tree density change the cost of counting squares?
 
 ```sh

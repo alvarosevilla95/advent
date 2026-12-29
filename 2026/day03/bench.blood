@@ -108,3 +108,33 @@ pub fn bench_dense_packed(mut b: std.perf.Bencher) -> u64 {
 pub fn bench_dense_pack_only(mut b: std.perf.Bencher) -> u64 {
     measure_pack(mut b, benchmark_forest(100))
 }
+
+pub fn compare_input(input: str)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, InvalidMap, std.Overflow }
+{
+    let forest = parse(input)?
+    let width = forest.cols()
+    let height = forest.rows()
+    let trees: u64 = 0
+    for y in 0..height { trees += forest.row_count_ones(y) }
+    let density = std.text.fmt_f64_fixed(100.0 * trees.to_f64() / (width * height).to_f64(), 2)
+    let answer = count_squares(forest)
+    std.sys.Stdio.write_out("$width × $height, $trees trees ($density%)\n")?
+    std.sys.Stdio.write_out("Part 1: $answer\n")?
+    report(forest, "scalar", count_squares)?
+    report(forest, "eager", count_squares_eager)?
+    report(forest, "packed", count_squares_packed)?
+}
+
+priv fn report(forest: std.BitMatrix, name: str, solve: std.BitMatrix -> u64)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let b = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    let _ = measure(mut b, forest, solve)
+    let stats = b.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
+    let allocations = stats.allocs_per_iter
+    std.sys.Stdio.write_out("$name  $median µs/solve (median)  $allocations allocations/solve\n")?
+}
