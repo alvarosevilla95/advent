@@ -1,7 +1,14 @@
 namespace advent.day04
 
+// Budget test helpers so the production solver remains eligible for inlining.
+@budget(max_heap_allocs: 0, max_buffer_copies: 0)
 priv fn cost_of(bytes: [u8]) -> u64 fails { InvalidBarcode } {
     minimum_cost(advent.day04.model.parse(bytes)?)
+}
+
+@budget(max_heap_allocs: 0)
+priv fn compact_and_solve(mut input: Vec<u8>) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
+    advent.day04.model.solve_in_place(mut input)?
 }
 
 test "the shortest programs for the six example barcodes cost 16 in total" {
@@ -66,11 +73,7 @@ test "in-place compaction handles overlapping rows without allocating" {
     let input = "r\r\noygbvroygbv\n??r???\r\nrb"
     let expected = solve(input)?
     let buffer = std.bytes.of_str(input)
-    let before = std.perf.heap_allocs()
-    let actual = advent.day04.model.solve_in_place(mut buffer)?
-    let allocations = std.perf.heap_allocs() - before
-    assert actual == expected
-    assert allocations == 0
+    assert compact_and_solve(mut buffer)? == expected
 }
 
 test "the first known color constrains a slot across wildcards" {
@@ -84,11 +87,7 @@ test "the first known color constrains a slot across wildcards" {
 test "checking every shorter period uses no heap allocations" {
     let barcode = Vec.filled<u8>(128, 'r')
     barcode[127] = 'b'
-    let before = std.perf.heap_allocs()
-    let cost = cost_of(barcode)?
-    let allocations = std.perf.heap_allocs() - before
-    assert cost == 128
-    assert allocations == 0
+    assert cost_of(barcode)? == 128
 }
 
 @tag("vm")
@@ -127,7 +126,7 @@ test "both parsers reject empty documents and report the first bad position" {
         assert rejected
         let buffer = std.bytes.of_str(input)
         let in_place_rejected = try {
-            let _ = advent.day04.model.solve_in_place(mut buffer)?
+            let _ = compact_and_solve(mut buffer)?
             false
         } catch {
             InvalidBarcode { row, col } => row == y && col == x
@@ -218,5 +217,5 @@ test "inserting line breaks anywhere preserves the single barcode cost" (seed: u
     }
     let expected = solve(document.to_str_ascii()?)?
     assert expected.1 == sample.cost
-    assert advent.day04.model.solve_in_place(mut document)? == expected
+    assert compact_and_solve(mut document)? == expected
 }

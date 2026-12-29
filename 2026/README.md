@@ -443,6 +443,15 @@ time with `std.bytes.next_line` and moves each row over earlier line breaks
 with `copy_within`. It overwrites its input, so its timing includes restoring
 a preallocated buffer before each solve.
 
+The [solver tests](day04/solver_tests.blood) put `@budget` on private helpers
+so the production functions can still inline. `cost_of` allows no heap
+allocations or buffer copies during validation and search. `compact_and_solve`
+allows no heap allocations after the caller prepares its mutable buffer.
+To see the guard fire, try switching `minimum_cost` from `Strided` to `Slots`
+in a scratch copy and run `blood test day04 --release -k "checking every shorter"`.
+The native test reports the allocation inside `Slots`. A successful run
+only covers the paths the test exercised.
+
 ### Perilous Pier · Barcode repair
 
 From `2026/`, run `blood run advent.day04.web.main --release` and open
