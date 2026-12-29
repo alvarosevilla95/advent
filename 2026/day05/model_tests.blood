@@ -11,7 +11,7 @@ impl std.Hash for Display {
 
 priv struct Microwave {
     buttons: Vec<Button>
-    forbidden: Display
+    forbidden: Option<Display> = .None
 }
 
 impl verify.Model<Display, Button> for Microwave {
@@ -25,23 +25,18 @@ impl verify.Model<Display, Button> for Microwave {
 
     fn step(m: Self, value: Display, button: Button) -> Option<Display> {
         if !m.buttons.contains(button) { return .None }
-        // Silently dropping an edge could turn a reachable target into a false proof.
-        let .Ok(next) = try { press_limited(button, value)? } else {
-            assert false
-            return .None
-        }
-        .Some(next)
+        .Some(reference_press(button, value))
     }
 
     fn check(m: Self, value: Display, mut broken: Vec<verify.FailureId>) {
-        if value == m.forbidden {
+        if m.forbidden == .Some(value) {
             broken.push(verify.FailureId.invariant("display", .Custom("target_reached")))
         }
     }
 }
 
 test "a legal press can leave the display unchanged" {
-    let m = Microwave { buttons: [.Multiply(2)], forbidden: 6 }
+    let m = Microwave { buttons: [.Multiply(2)], forbidden: .Some(6) }
     let value = Display(8192)
     assert verify.Model.step(m, value, Button.Multiply(2)) == .Some(value)
     assert verify.Model.step(m, value, Button.Backspace) is .None
@@ -50,7 +45,7 @@ test "a legal press can leave the display unchanged" {
 test "the two-button microwave can never display 6" {
     let buttons = parse_buttons("[2] [*2]")?
     let forward = reachable_displays(buttons)?
-    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: 6 })
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: .Some(6) })
     let found = spec.try_explore(.{})
     assert found.verdict is .Proved { .. }
     assert found.space.is_exhausted()
@@ -64,7 +59,7 @@ test "the two-button microwave can never display 6" {
 
 test "a counterexample to never displaying 8 is a shortest program for 8" {
     let buttons = parse_buttons("[2] [*2]")?
-    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: 8 })
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: .Some(8) })
     let short = spec.try_explore(.{ max_depth: .Some(2) })
     assert short.verdict is .Bounded { reason: .MaxDepth, .. }
 

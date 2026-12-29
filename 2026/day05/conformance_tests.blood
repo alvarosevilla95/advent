@@ -1,0 +1,92 @@
+namespace advent.day05
+
+// A separate specification for the four-digit screen. Ignore the cached scale,
+// work with decimal strings and compute octal digits from right to left.
+priv fn reference_press(button: Button, value: Display) -> Display {
+    let x: u64 = value
+    let next = match button {
+        .Append(n, _) => std.num.parse_u64("$x$n") ?? DISPLAY_COUNT
+        .AppendWide(_) => DISPLAY_COUNT
+        .Multiply(n) => if x > 0 && n > 9999 / x { DISPLAY_COUNT } else { x * n }
+        .Divide(n) => x / n
+        .Replace(a, b) => {
+            let parts = std.text.split("$x", "$a")
+            std.num.parse_u64(std.text.join(parts, "$b")) ?? DISPLAY_COUNT
+        }
+        .Octal => {
+            let rest = x
+            let place = 1u64
+            let result = 0u64
+            while rest > 0 {
+                result += (rest % 8) * place
+                place *= 10
+                rest /= 8
+            }
+            result
+        }
+        .Backspace => if x < 10 { 0u64 } else { (x - x % 10) / 10 }
+    }
+    if next < DISPLAY_COUNT { Display(next) } else { value }
+}
+
+impl verify.Named<Button> for Microwave {
+    fn action_name(_m: Self, button: Button) -> str {
+        match button {
+            .Append(n, _) => "[$n]"
+            .AppendWide(n) => "[$n]"
+            .Multiply(n) => "[*$n]"
+            .Divide(n) => {
+                let divisor: u64 = n
+                "[/$divisor]"
+            }
+            .Replace(a, b) => "[$a->$b]"
+            .Octal => "[oct]"
+            .Backspace => "[bksp]"
+        }
+    }
+}
+
+@derive(Copy)
+priv struct Device {
+    display: Display = 0
+    reject_nines: bool = false
+}
+
+impl verify.Sut<Display, Button> for Device {
+    fn reset(mut device: Self) { device.display = Display(0) }
+
+    fn apply(mut device: Self, button: Button) fails { verify.Refused } {
+        let next = try { press_limited(button, device.display)? } catch {
+            std.Malformed { .. } => fail verify.Refused {}
+        }
+        // Deliberate off-by-one mutant: treat 9999 as too large.
+        if device.reject_nines && next == 9999 { return }
+        device.display = next
+    }
+
+    fn observe(device: Self) -> Display { device.display }
+}
+
+test "the interpreter conforms on every reachable edge of the example" {
+    let buttons = parse_buttons(example())?
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons })
+    let graph = spec.explore(.{})
+    let device = Device {}
+    let proof = spec.try_conform(graph, mut device, .{})
+    let .Proved { stats: .Graph { states, edges, .. } } = proof else { assert false; return }
+    assert states == graph.states_len()
+    assert edges == graph.generated_edges()
+}
+
+test "conformance catches a display that rejects 9999 after four nines" {
+    let buttons = parse_buttons("[9]")?
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons })
+    let graph = spec.explore(.{})
+    let faulty = Device { reject_nines: true }
+    let proof = spec.try_conform(graph, mut faulty, .{})
+    let .Violated { id, witness, .. } = proof else { assert false; return }
+    assert id.kind == verify.FailureKind.ConformDrift && id.op == "[9]"
+    let .Edge { steps, .. } = witness else { assert false; return }
+    assert steps.len() == 4
+    for button in steps { assert button == append_button(9) }
+}

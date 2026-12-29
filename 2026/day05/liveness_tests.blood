@@ -32,7 +32,7 @@ impl verify.Temporal<Display, Button, DisplayPredicate, ButtonLaw> for Microwave
 
 test "doubling forever keeps zero on screen unless append is weakly fair" {
     let buttons = parse_buttons("[2] [*2]")?
-    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: 6 })
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons })
     let space = spec.explore(.{})
     let leave_zero: Vec<verify.Property<DisplayPredicate>> = [.Eventually { pred: .Nonzero }]
     let none: Vec<verify.Fairness<ButtonLaw>> = []
@@ -50,7 +50,7 @@ test "doubling forever keeps zero on screen unless append is weakly fair" {
 
 test "even pressing both buttons infinitely often can miss 8 forever" {
     let buttons = parse_buttons("[2] [*2]")?
-    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: 6 })
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons })
     let space = spec.explore(.{})
     let reach_eight: Vec<verify.Property<DisplayPredicate>> = [.Eventually { pred: .Equals(8) }]
     let fair: Vec<verify.Fairness<ButtonLaw>> = [.Weak { law: .AppendTwo }, .Weak { law: .Double }]
