@@ -409,6 +409,7 @@ blood run advent.day04.main --release
 blood test day04
 blood test day04 --tag vm --seeds 1000
 blood bench --samples 11 --warmup-ms 100 day04/bench.blood
+blood run advent.day04.compare.main --release
 ```
 
 The [runner](day04/main.blood) uses `inputs/day4.txt` when present and
@@ -421,3 +422,16 @@ The tests compare every candidate period against a table of all slots.
 The [benchmarks](day04/bench.blood) time both checks on the same inputs.
 Compare the two 256-byte cases. Both need 256 instructions, but how soon
 can each check rule out a shorter period?
+
+The [comparison runner](day04/compare.blood) requires the real input. It
+reads the file once and reports medians over 31 samples, plus heap allocations
+and cumulative allocated bytes per iteration. Part 1 starts with line views
+and Part 2 starts with a joined barcode. The combined run includes splitting,
+validation and joining. Each measurement runs separately, so the individual
+times needn't add up to the combined time.
+
+Try comparing the two joins. Reserving space up front avoids growing the
+buffer as lines arrive. The in-place experiment instead scans one line at a
+time with `std.bytes.next_line` and moves each row over earlier line breaks
+with `copy_within`. It overwrites its input, so its timing includes restoring
+a preallocated buffer before each solve.

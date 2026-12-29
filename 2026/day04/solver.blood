@@ -60,19 +60,23 @@ priv fn minimum_cost(barcode: [u8]) -> u64 {
     cost_with<Strided>(barcode)
 }
 
+priv fn validate_row(barcode: [u8], row: u64) fails { InvalidBarcode } {
+    if barcode.len() == 0 { fail InvalidBarcode { row, col: 0 } }
+    for col in 0..barcode.len() {
+        match barcode[col] {
+            'r' | 'o' | 'y' | 'g' | 'b' | 'v' | '?' => {}
+            _ => fail InvalidBarcode { row, col }
+        }
+    }
+}
+
 priv fn solve(input: str) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
     let rows = std.text.lines_views(input)
     let joined = Vec.with_capacity<u8>(input.len())
     let total = 0u64
     for row in 0..rows.len() {
         let barcode: [u8] = rows[row]
-        if barcode.len() == 0 { fail InvalidBarcode { row, col: 0 } }
-        for col in 0..barcode.len() {
-            match barcode[col] {
-                'r' | 'o' | 'y' | 'g' | 'b' | 'v' | '?' => {}
-                _ => fail InvalidBarcode { row, col }
-            }
-        }
+        validate_row(barcode, row)?
         total = total.checked_add(minimum_cost(barcode))?
         joined.push_str(rows[row])
     }

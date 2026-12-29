@@ -48,3 +48,79 @@ pub fn bench_repeated_slots(mut b: std.perf.Bencher) -> u64 {
 pub fn bench_repeated_strided(mut b: std.perf.Bencher) -> u64 {
     measure<Strided>(mut b, full_cost_barcode(false), 256)
 }
+
+// Experimental parser. The caller gives up the original contents of the buffer.
+priv fn solve_in_place(mut input: Vec<u8>) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
+    let at = 0u64
+    let written = 0u64
+    let row = 0u64
+    let total = 0u64
+    while at < input.len() {
+        let start = at
+        let end = std.bytes.next_line(input, mut at)
+        let barcode = input[start..end]
+        validate_row(barcode, row)?
+        total = total.checked_add(minimum_cost(barcode))?
+        // written <= start, so this overlap-safe move never touches an unread row.
+        input.copy_within(written, start, end - start)
+        written += end - start
+        row += 1
+    }
+    (total, minimum_cost(input[..written]))
+}
+
+priv fn report(name: str, run: () -> ()) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let b = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    while b.step() { run() }
+    let stats = b.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
+    let allocations = stats.allocs_per_iter
+    let bytes = stats.heap_bytes_per_iter
+    std.sys.Stdio.write_out("$name  $median µs (median)  $allocations allocations  $bytes bytes\n")?
+}
+
+pub fn compare_input(input: str)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, InvalidBarcode, std.Overflow }
+{
+    let (one, two) = solve(input)?
+    let rows = std.text.lines_views(input)
+    let joined = Vec.with_capacity<u8>(input.len())
+    for row in rows { joined.push_str(row) }
+    std.sys.Stdio.write_out("Answers: $one, $two\n")?
+
+    report("Part 1, prepared rows") {
+        let total = 0u64
+        for row in rows { total += minimum_cost(row) }
+        assert total.black_box() == one
+    }?
+    report("Part 2, joined barcode") {
+        assert minimum_cost(joined).black_box() == two
+    }?
+    report("Split lines") {
+        let lines = std.text.lines_views(input)
+        assert lines.len().black_box() == rows.len()
+    }?
+    report("Join, reserved") {
+        let buffer = Vec.with_capacity<u8>(input.len())
+        for row in rows { buffer.push_str(row) }
+        assert buffer.len().black_box() == joined.len()
+    }?
+    report("Join, grow as needed") {
+        let buffer: Vec<u8> = []
+        for row in rows { buffer.push_str(row) }
+        assert buffer.len().black_box() == joined.len()
+    }?
+    report("Both, including parsing") {
+        let result = solve(input) ?? (0u64, 0u64)
+        assert result.0.black_box() == one
+        assert result.1.black_box() == two
+    }?
+    let raw = std.bytes.of_str(input)
+    report("Both, in place including buffer reset") {
+        raw.copy_from_str(0, input, 0, input.len())
+        let result = solve_in_place(mut raw) ?? (0u64, 0u64)
+        assert result.0.black_box() == one
+        assert result.1.black_box() == two
+    }?
+}

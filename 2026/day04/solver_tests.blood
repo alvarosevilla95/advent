@@ -35,6 +35,17 @@ test "only the first part resets the printer at a line break" {
     assert solve("rr\nb")? == (2, 3)
 }
 
+test "in-place compaction handles overlapping rows without allocating" {
+    let input = "r\r\noygbvroygbv\n??r???\r\nrb"
+    let expected = solve(input)?
+    let buffer = std.bytes.of_str(input)
+    let before = std.perf.heap_allocs()
+    let actual = solve_in_place(mut buffer)?
+    let allocations = std.perf.heap_allocs() - before
+    assert actual == expected
+    assert allocations == 0
+}
+
 test "the first known color constrains a slot across wildcards" {
     assert minimum_cost("?br") == 2
     assert !PeriodCheck.fits<Strided>("r???b", 2)
@@ -154,5 +165,7 @@ test "inserting line breaks anywhere preserves the single barcode cost" (seed: u
         if document.len() > 0 && t.bool() { document.push('\n') }
         document.push(color)
     }
-    assert solve(document.to_str_ascii()?)?.1 == sample.cost
+    let expected = solve(document.to_str_ascii()?)?
+    assert expected.1 == sample.cost
+    assert solve_in_place(mut document)? == expected
 }

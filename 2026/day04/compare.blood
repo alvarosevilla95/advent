@@ -1,0 +1,10 @@
+namespace advent.day04.compare
+
+// Read the private input once, outside every timed loop.
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, advent.day04.InvalidBarcode, std.Overflow }
+{
+    let input = std.sys.Fs.read_text("inputs/day4.txt")?
+    advent.day04.compare_input(input)?
+}
