@@ -367,6 +367,24 @@ and narrow screens. Then **change one feature on both platforms**. Record
 which files and tests had to change twice, how easy each build was to
 debug, and whether sharing more code compromised either experience.
 
+### Who aligns the first byte?
+
+Start with [Day 5's `Button`](day05/solver.blood). On our ARM64 build,
+`std.mem.size_of<Button>()` returned 24 and `std.mem.align_of<Button>()`
+returned 8. An aligned field offset only helps if the base address is
+aligned too. Where does that guarantee come from?
+
+- Trace a byte address from a stack slot or heap allocation through a
+  vector's element stride to a field. Compare a typed slice with a raw
+  byte buffer sliced one byte off its base. Who enforces alignment at
+  each step, and what changes at an FFI boundary?
+- Predict field offsets, enum tags and padding in Blood and Rust, then
+  measure them. Compare inline storage with how CPython and a JavaScript
+  engine represent the same values and references.
+- Distinguish type alignment from cache-line placement. Can a correctly
+  aligned element span two cache lines? Vary the starting offset and
+  predict which accesses will cross a boundary before benchmarking.
+
 ### CPU experiments
 
 Start with a simple grid operation and a reference answer. Predict what
