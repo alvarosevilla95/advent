@@ -1,0 +1,66 @@
+namespace advent.day05
+
+// Compressed sparse rows, indexed by destination. Keep one edge per button,
+// even when two buttons take the same source to the same destination.
+priv struct ReverseGraph {
+    offsets: Vec<u32>
+    sources: Vec<u16>
+}
+
+priv fn reverse_graph(buttons: [Button]) -> ReverseGraph fails { std.Malformed, std.Overflow } {
+    // The last offset is the total number of edges, including self-loops.
+    if buttons.len() > std.u32.MAX_U64 / DISPLAY_COUNT { fail std.Overflow {} }
+    let counts = Vec.filled<u32>(DISPLAY_COUNT, 0)
+    for source in 0..DISPLAY_COUNT {
+        for button in buttons {
+            let target = press_limited(button, Display(source))?
+            counts[target] += 1
+        }
+    }
+
+    // Each count becomes its row's write cursor as soon as we consume it.
+    let offsets = Vec.with_capacity<u32>(DISPLAY_COUNT + 1)
+    let total = 0u32
+    for target in 0..DISPLAY_COUNT {
+        let count = counts[target]
+        offsets.push(total)
+        counts[target] = total
+        total += count
+    }
+    offsets.push(total)
+    let cursor = move counts
+
+    let sources = Vec.filled<u16>(total.to_u64(), 0)
+    for source in 0..DISPLAY_COUNT {
+        for button in buttons {
+            let target = press_limited(button, Display(source))?
+            sources[cursor[target].to_u64()] = source.to_u16()
+            cursor[target] += 1
+        }
+    }
+    ReverseGraph { offsets: move offsets, sources: move sources }
+}
+
+priv fn predecessors(graph: ReverseGraph, target: Display) -> [u16] from { graph } {
+    let start = graph.offsets[target].to_u64()
+    let end = graph.offsets[target + 1].to_u64()
+    graph.sources.view_of()[start..end]
+}
+
+// Includes the target itself, which can be reached in zero presses.
+priv fn can_reach(graph: ReverseGraph, target: Display) -> std.BitSet {
+    let seen = std.BitSet.with_capacity(DISPLAY_COUNT)
+    let pending = std.VecDeque.new<Display>()
+    let _ = seen.set(target)
+    pending.push_back(target)
+    loop {
+        let .Some(value) = pending.pop_front() else { break }
+        for source in predecessors(graph, value) {
+            let previous = Display(source.to_u64())
+            if seen.get(previous) { continue }
+            let _ = seen.set(previous)
+            pending.push_back(previous)
+        }
+    }
+    seen
+}

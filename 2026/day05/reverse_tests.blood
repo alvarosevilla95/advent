@@ -1,0 +1,29 @@
+namespace advent.day05
+
+test "the only ways to reach 6 are to start at 3 or 6" {
+    let graph = reverse_graph(parse_buttons("[2] [*2]")?)?
+    let excluded = can_reach(graph, 6)
+    assert excluded.count_ones() == 2
+    assert excluded.get(3) && excluded.get(6)
+    assert can_reach(graph, 8).get(0)
+}
+
+test "reverse rows preserve parallel edges, empty rows and the last display" {
+    let graph = reverse_graph(parse_buttons("[*2] [*2]")?)?
+    assert predecessors(graph, 3).len() == 0
+    let six = predecessors(graph, 6)
+    assert six.len() == 2 && six[0] == 3 && six[1] == 3
+    let last = predecessors(graph, 9999)
+    assert last.len() == 2 && last[0] == 9999 && last[1] == 9999
+}
+
+test "the example's forward and backward searches agree on reachability from zero" {
+    let buttons = parse_buttons(example())?
+    let forward = reachable_displays(buttons)?
+    let graph = reverse_graph(buttons)?
+    assert graph.sources.len() == DISPLAY_COUNT * buttons.len()
+    for target in [0u64, 1, 9, 99, 123, 4096, 8192, 9999] {
+        let backward = can_reach(graph, Display(target))
+        assert backward.get(0) == forward.get(target)
+    }
+}
