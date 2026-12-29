@@ -594,3 +594,29 @@ Run `blood test day05/lab --release` for route replay, late timer handling,
 native scene input, and web markup checks. To exercise both hosts manually,
 play to 40, pause, go back to 81 and wait a second. The display should stay
 at 81. Resume and check that it reaches 2026.
+
+## Day 6 · Obscured Airfield
+
+Run `blood run advent.day06.main --release` for Part 1. It uses the example
+until `inputs/day6.txt` exists. Run `blood test day06` for the solver tests.
+
+### False sharing
+
+Run the [counter experiment](day06/sharing/main.blood) on a native machine
+with at least two workers. From the 2026 directory, save the samples with
+
+```sh
+mkdir -p .blood/day06
+blood run advent.day06.sharing.main --release > .blood/day06/counters.csv
+```
+
+Each row times a fork, 500,000 increments per worker and a join. The local
+case adds the two results. The padded case puts each relaxed atomic in a
+`std.sync.CachePadded`. Numeric labels give byte offsets into the same
+256-byte-aligned array. Compare `0-0` (one shared atomic) with `0-8` (two
+adjacent atomics). Follow `0-8`, `0-16`, … to vary the distance, then
+`0-8`, `8-16`, … to slide an adjacent pair across boundaries.
+
+The runner checks every count, discards one warm-up round and shuffles
+the cases in each of 11 measured rounds. Compare median elapsed times
+per case. The OS schedules the workers, so placement can vary.

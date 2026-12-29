@@ -498,8 +498,15 @@ the same result. Keep input generation outside the timed loop.
 - **SIMD.** Day 2 covered explicit vectors, partial blocks and a horizontal
   maximum that the compiler recognized. Try a grid next. Can the compiler
   vectorize adjacent cells automatically? How do we handle row boundaries?
-- **Multiple cores.** Day 3 varied worker count and chunk size. Compare
-  adjacent and padded worker counters to investigate false sharing.
+- **Multiple cores.** Day 3 varied worker count and chunk size. In Day 6's
+  [false sharing experiment](README.md#false-sharing), two workers each
+  made 500,000 relaxed atomic increments on an M5 Max. The median fell
+  from 5.47 ms to 0.81 ms with `CachePadded`. Keeping the counters eight
+  bytes apart, offsets 56 and 64 were fast while 64 and 72 were slow.
+  This repeated every 64 bytes even though macOS reported a 128-byte
+  cache line. The timing measures contention for this workload. What
+  would change if each worker only stored a value instead of using
+  `fetch_add`?
 
 ## Code worth reading
 

@@ -1,0 +1,94 @@
+namespace advent.day06.sharing
+
+priv const STEPS: u64 = 500000
+priv const ROUNDS: u64 = 11
+
+// Align the first slot to the largest distance we probe.
+@align(256)
+priv struct Counters {
+    slots: [std.sync.Atomic<u64>; 33]
+}
+
+priv fn zero() -> std.sync.Atomic<u64> { std.sync.Atomic.new(0u64) }
+
+priv fn fresh() -> Counters {
+    // Atomic is affine, so [zero(); 33] would try to copy a counter.
+    Counters { slots: [
+        zero(), zero(), zero(), zero(), zero(), zero(), zero(), zero(),
+        zero(), zero(), zero(), zero(), zero(), zero(), zero(), zero(),
+        zero(), zero(), zero(), zero(), zero(), zero(), zero(), zero(),
+        zero(), zero(), zero(), zero(), zero(), zero(), zero(), zero(),
+        zero(),
+    ] }
+}
+
+@derive(Copy)
+priv enum Case { Pair(u64, u64), Padded, Local }
+
+priv fn count(counter: std.sync.Atomic<u64>, local: bool) -> u64 {
+    if local {
+        let n = 0u64
+        // Keep the increment loop even though the final answer is predictable.
+        for _ in 0..STEPS { n = n.wrapping_add(1u64).black_box() }
+        return n
+    }
+    for _ in 0..STEPS { let _ = counter.fetch_add(1, .Relaxed) }
+    0
+}
+
+priv fn trial(a: std.sync.Atomic<u64>, b: std.sync.Atomic<u64>, local: bool, shared: bool) -> u64
+    needs { std.tasks.Tasks, std.sys.Clock }
+{
+    a.store(0, .Relaxed)
+    b.store(0, .Relaxed)
+    let start = std.sys.Clock.now()
+    let sum = scope {
+        let first = fork { count(a, local) }
+        let second = count(b, local)
+        std.tasks.Task.join_ok(move first) + second
+    }
+    let elapsed = std.sys.Clock.now() - start
+    if local {
+        assert sum == 2 * STEPS
+    } else if shared {
+        assert a.load(.Relaxed) == 2 * STEPS
+    } else {
+        assert a.load(.Relaxed) == STEPS && b.load(.Relaxed) == STEPS
+    }
+    elapsed
+}
+
+priv fn run() needs { std.tasks.Tasks, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    assert std.tasks.Tasks.width() >= 2
+    assert std.mem.size_of<std.sync.Atomic<u64>>() == 8
+    let counters = fresh()
+    let a = std.sync.CachePadded.new(zero())
+    let b = std.sync.CachePadded.new(zero())
+    let cases: Vec<Case> = [.Local, .Padded]
+    // First vary the distance. Then slide an adjacent pair along the same array.
+    for i in 0..33u64 { cases.push(.Pair(0, i)) }
+    for i in 1..32u64 { cases.push(.Pair(i, i + 1)) }
+    let rng = std.rand.seeded(42)
+    std.sys.Stdio.write_out("round,case,elapsed_ns\n")?
+    for round in 0..=ROUNDS {
+        rng.shuffle(mut cases)
+        for item in cases {
+            let ns = match item {
+                .Local => trial(a.value, b.value, true, false)
+                .Padded => trial(a.value, b.value, false, false)
+                .Pair(i, j) => trial(counters.slots[i], counters.slots[j], false, i == j)
+            }
+            if round == 0 { continue }
+            let label = match item {
+                .Local => "local"
+                .Padded => "padded"
+                .Pair(i, j) => "${i * 8}-${j * 8}"
+            }
+            std.sys.Stdio.write_out("$round,$label,$ns\n")?
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    provide { std.tasks.PoolTasks } { run()? }
+}
