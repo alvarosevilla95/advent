@@ -7,5 +7,7 @@ pub fn main()
     fails { std.sys.IoError, std.Malformed, advent.day03.InvalidMap, std.Overflow }
 {
     let input = std.sys.Fs.read_text("inputs/day3.txt")?
-    advent.day03.compare_input(input)?
+    provide { std.tasks.PoolTasks } {
+        advent.day03.compare_input(input)?
+    }
 }

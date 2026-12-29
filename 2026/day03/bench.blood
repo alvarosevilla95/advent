@@ -26,7 +26,12 @@ priv fn checkerboard() -> std.BitMatrix {
 }
 
 priv fn measure(mut b: std.perf.Bencher, forest: std.BitMatrix, solve: std.BitMatrix -> u64) -> u64 {
-    let expected = count_squares(forest)
+    measure_checked(mut b, forest, count_squares(forest), solve)
+}
+
+priv fn measure_checked(
+    mut b: std.perf.Bencher, forest: std.BitMatrix, expected: u64, solve: std.BitMatrix -> u64,
+) -> u64 {
     let checksum: u64 = 0
     while b.step() {
         let answer = solve(forest).black_box()
@@ -110,7 +115,7 @@ pub fn bench_dense_pack_only(mut b: std.perf.Bencher) -> u64 {
 }
 
 pub fn compare_input(input: str)
-    needs { std.sys.Stdio }
+    needs { std.sys.Stdio, std.tasks.Tasks }
     fails { std.sys.IoError, InvalidMap, std.Overflow }
 {
     let forest = parse(input)?
@@ -125,6 +130,16 @@ pub fn compare_input(input: str)
     report(forest, "scalar", count_squares)?
     report(forest, "eager", count_squares_eager)?
     report(forest, "packed", count_squares_packed)?
+
+    let workers = std.tasks.Tasks.width()
+    let expected = count_all_squares(forest)
+    std.sys.Stdio.write_out("Part 2: $expected (pool width $workers)\n")?
+    report_part_two(forest, expected, "sequential", count_all_squares)?
+    report_part_two(forest, expected, "two halves", count_halves)?
+    report_part_two(forest, expected, "static", { f => count_parallel(f, .Static) })?
+    for chunk in [1u64, 8, 32, 128] {
+        report_part_two(forest, expected, "dynamic $chunk", { f => count_parallel(f, .Dynamic(chunk)) })?
+    }
 }
 
 priv fn report(forest: std.BitMatrix, name: str, solve: std.BitMatrix -> u64)
@@ -137,4 +152,14 @@ priv fn report(forest: std.BitMatrix, name: str, solve: std.BitMatrix -> u64)
     let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
     let allocations = stats.allocs_per_iter
     std.sys.Stdio.write_out("$name  $median µs/solve (median)  $allocations allocations/solve\n")?
+}
+
+priv fn report_part_two(forest: std.BitMatrix, expected: u64, name: str, solve: std.BitMatrix -> u64)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let b = std.perf.Bencher.with_config(name, .{ samples: 15 })
+    let _ = measure_checked(mut b, forest, expected, solve)
+    let median = std.text.fmt_f64_fixed(b.finish().stats.median_ns_per_iter / 1000.0, 2)
+    std.sys.Stdio.write_out("$name  $median µs/solve (median)\n")?
 }

@@ -278,11 +278,67 @@ list takes O(T) space.
 
 With `inputs/day3.txt` present, run `blood run advent.day03.compare.main --release`.
 The [comparison command](day03/compare.blood) requires the local file and
-prints the forest dimensions, density and Part 1 answer. It reads and parses
-once, then uses `std.perf.Bencher` to time each Part 1 solver over 31 samples.
-Every timed result is checked against the scalar count. The packed time
-includes repacking. Only the synthetic fixtures below use `blood bench`,
-whose benchmark functions cannot request filesystem access.
+prints the forest dimensions, density and both answers. It reads and parses
+once, then uses `std.perf.Bencher` to time each Part 1 solver over 31 samples
+and each Part 2 strategy over 15. Each timed result must agree with the
+sequential solver for that part. The measurements include repacking in
+Part 1 and building the tree list in Part 2. Only the synthetic fixtures
+below use `blood bench`, whose functions cannot request filesystem access.
+
+### How much work does half the tree list represent?
+
+In [the fork example](day03/parallel.blood), one task takes the first half
+of the starting indices and the caller takes the second. Both borrow the
+whole forest and tree list. Each computes a local count. The caller consumes
+the task handle with `join_ok` before adding the results.
+
+With T trees, index i has T − i − 1 partners. Half the starting indices
+account for about three quarters of the pairs. `par_map` also assigns
+contiguous runs of indices. `par_map_dynamic` lets a worker claim another
+chunk as soon as it finishes. Each map returns one count per starting
+index, which the caller sums. Try varying the chunk size and pool width
+independently.
+
+```sh
+for width in 1 2 4 8 12 18; do
+    BLOOD_THREADS=$width blood run advent.day03.compare.main --release
+done
+```
+
+These are warmed-up solves. Pool startup and file I/O are outside the
+measurements. The regular puzzle CLI stays sequential.
+
+### Testing the schedulers
+
+Run `blood test day03/parallel_tests.blood` for the [scheduler tests](day03/parallel_tests.blood).
+The native pool test covers uneven chunks and boundaries. On macOS, the
+Nix toolchain crashed under ThreadSanitizer and failed to link the UI
+dependency under AddressSanitizer. Both checks passed with Apple Clang
+selected for these commands in the dev shell.
+
+```sh
+for sanitizer in --tsan --asan; do
+    BLOOD_CC="$(xcrun --find clang)" BLOOD_THREADS=4 BLOOD_OBJ_CACHE=0 BLOOD_NO_VERDICT_CACHE=1 \
+        blood test day03/parallel_tests.blood -k "parallel schedules" --engine native "$sanitizer"
+done
+```
+
+The deterministic layer runs forks inline natively. Blood 0.0.25 refused the VM for the fork
+test in this package with `host effects require native execution`. To run
+the same test with seeded VM fibers, isolate Day 3 from the other package
+dependencies in a temporary directory. Run this from `2026/` in the dev shell.
+
+```sh
+(
+    set -eu
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    cp -R day03 "$tmp/"
+    cd "$tmp"
+    echo 'Package { name: "advent", entry: "advent.day03.main" }' > package.blood
+    blood test day03/parallel_tests.blood -k "scoped fork" --engine vm --seeds 100
+)
+```
 
 ### How does tree density change the cost of counting squares?
 

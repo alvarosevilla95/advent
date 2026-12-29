@@ -30,16 +30,20 @@ priv fn has_tree(forest: std.BitMatrix, p: Point) -> bool {
     p.x >= 0 && p.y >= 0 && forest.get(p.y.to_u64(), p.x.to_u64())
 }
 
-priv fn count_all_squares(forest: std.BitMatrix) -> u64 {
+priv fn tree_positions(forest: std.BitMatrix) -> Vec<Point> {
     let trees: Vec<Point> = []
     for y in 0..forest.rows() {
         forest.row_for_each_set(y) { x =>
             trees.push(Point { x: x.to_i64(), y: y.to_i64() })
         }
     }
+    trees
+}
 
+// Split only the starting points. Their partners can be anywhere later in the list.
+priv fn count_range(forest: std.BitMatrix, trees: [Point], start: u64, end: u64) -> u64 {
     let total: u64 = 0
-    for i in 0..trees.len() {
+    for i in start..end {
         let a = trees[i]
         // Later trees guarantee dy >= 0. Exactly one clockwise side has
         // dx > 0 and dy >= 0, including the top edge of an aligned square.
@@ -54,4 +58,9 @@ priv fn count_all_squares(forest: std.BitMatrix) -> u64 {
         }
     }
     total
+}
+
+priv fn count_all_squares(forest: std.BitMatrix) -> u64 {
+    let trees = tree_positions(forest)
+    count_range(forest, trees, 0, trees.len())
 }

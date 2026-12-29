@@ -1,0 +1,36 @@
+namespace advent.day03
+
+test "scoped fork counts across the split" (seed: u64) {
+    // In the diamond the unique starting point and its partner straddle mid.
+    let diamond = parse(".#.\n#.#\n.#.")?
+    let rng = std.rand.seeded(seed)
+    let forest = std.BitMatrix.new(7, 11)
+    for y in 0..forest.rows() {
+        for x in 0..forest.cols() {
+            if rng.below(2) == 1 { let _ = forest.set(y, x) }
+        }
+    }
+    provide { std.tasks.Tasks.Deterministic } {
+        assert count_halves(diamond) == 1
+        assert count_halves(forest) == count_all_squares(forest)
+    }
+}
+
+test "parallel schedules agree for empty, uneven and multiword inputs" {
+    provide { std.tasks.PoolTasks } {
+        for input in [".", "#", "##\n##", example()] {
+            let forest = parse(input)?
+            check_schedules(forest)
+        }
+        check_schedules(full_forest(67, 5))
+    }
+}
+
+priv fn check_schedules(forest: std.BitMatrix) needs { std.tasks.Tasks } {
+    let expected = count_all_squares(forest)
+    assert count_halves(forest) == expected
+    assert count_parallel(forest, .Static) == expected
+    for chunk in [1u64, 8, 32, 128] {
+        assert count_parallel(forest, .Dynamic(chunk)) == expected
+    }
+}

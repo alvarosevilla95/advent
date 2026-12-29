@@ -1,0 +1,28 @@
+namespace advent.day03
+
+priv fn count_halves(forest: std.BitMatrix) -> u64 needs { std.tasks.Tasks } {
+    let trees = tree_positions(forest)
+    let mid = trees.len() / 2
+    scope {
+        let first = fork { count_range(forest, trees, 0, mid) }
+        let second = count_range(forest, trees, mid, trees.len())
+        std.tasks.Task.join_ok(move first) + second
+    }
+}
+
+@derive(Copy)
+priv enum Schedule { Static, Dynamic(u64) }
+
+priv fn count_parallel(forest: std.BitMatrix, schedule: Schedule) -> u64 needs { std.tasks.Tasks } {
+    let trees = tree_positions(forest)
+    let starts = Vec.with_capacity<u64>(trees.len())
+    for i in 0..trees.len() { starts.push(i) }
+
+    let counts = match schedule {
+        .Static => std.tasks.par_map(starts) { i => count_range(forest, trees, i, i + 1) }
+        .Dynamic(chunk) => std.tasks.par_map_dynamic(starts, chunk) { i => count_range(forest, trees, i, i + 1) }
+    }
+    let total = 0u64
+    for count in counts { total += count }
+    total
+}
