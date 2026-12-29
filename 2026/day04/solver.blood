@@ -6,24 +6,58 @@ pub struct InvalidBarcode {
     col: u64
 }
 
-priv fn fits(barcode: [u8], period: u64) -> bool {
-    let slots = Vec.filled<u8>(period, '?')
-    for i in 0..barcode.len() {
-        let color = barcode[i]
-        if color == '?' { continue }
-        let slot = i % period
-        if slots[slot] != '?' && slots[slot] != color { return false }
-        slots[slot] = color
-    }
-    true
+priv trait PeriodCheck {
+    fn fits(barcode: [u8], period: u64) -> bool;
 }
 
-priv fn minimum_cost(barcode: [u8]) -> u64 {
+@derive(Copy)
+priv struct Slots {}
+
+@derive(Copy)
+priv struct Strided {}
+
+impl PeriodCheck for Slots {
+    fn fits(barcode: [u8], period: u64) -> bool {
+        let slots = Vec.filled<u8>(period, '?')
+        for i in 0..barcode.len() {
+            let color = barcode[i]
+            if color == '?' { continue }
+            let slot = i % period
+            if slots[slot] != '?' && slots[slot] != color { return false }
+            slots[slot] = color
+        }
+        true
+    }
+}
+
+impl PeriodCheck for Strided {
+    fn fits(barcode: [u8], period: u64) -> bool {
+        for slot in 0..period {
+            let expected: u8 = '?'
+            let i = slot
+            while i < barcode.len() {
+                let color = barcode[i]
+                if color != '?' {
+                    if expected != '?' && expected != color { return false }
+                    expected = color
+                }
+                i += period
+            }
+        }
+        true
+    }
+}
+
+priv fn cost_with<C: PeriodCheck>(barcode: [u8]) -> u64 {
     for period in 1..barcode.len() {
-        if fits(barcode, period) { return period }
+        if PeriodCheck.fits<C>(barcode, period) { return period }
     }
     // At full length every position gets its own instruction.
     barcode.len()
+}
+
+priv fn minimum_cost(barcode: [u8]) -> u64 {
+    cost_with<Strided>(barcode)
 }
 
 priv fn part_one(input: str) -> u64 fails { InvalidBarcode, std.Overflow } {

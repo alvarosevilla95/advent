@@ -10,10 +10,31 @@ test "the shortest programs for the six example barcodes cost 16 in total" {
     assert part_one(example())? == 16
 }
 
-test "a wildcard cannot erase an earlier constraint on the same slot" {
-    assert !fits("r???b", 2)
-    assert fits("r???r", 2)
+test "the first known color constrains a slot across wildcards" {
+    assert minimum_cost("?br") == 2
+    assert !PeriodCheck.fits<Strided>("r???b", 2)
+    assert PeriodCheck.fits<Strided>("r???r", 2)
+    assert !PeriodCheck.fits<Strided>("??r???b", 2)
     assert minimum_cost("r???b") == 3
+}
+
+test "checking every shorter period uses no heap allocations" {
+    let barcode = Vec.filled<u8>(128, 'r')
+    barcode[127] = 'b'
+    let before = std.perf.heap_allocs()
+    let cost = minimum_cost(barcode)
+    let allocations = std.perf.heap_allocs() - before
+    assert cost == 128
+    assert allocations == 0
+}
+
+@tag("vm")
+test "striding agrees with the slot table for every candidate period" (seed: u64, mut t: std.Tape) {
+    let barcode = t.vec(48) { mut draw => "rb??".byte(draw.pick(4)) }
+    barcode.push("rb?".byte(t.pick(3)))
+    for period in 1..=barcode.len() {
+        assert PeriodCheck.fits<Strided>(barcode, period) == PeriodCheck.fits<Slots>(barcode, period)
+    }
 }
 
 test "invalid rows report the first bad position" {

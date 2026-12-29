@@ -1,0 +1,50 @@
+namespace advent.day04
+
+// Both prefixes exclude violet, so all 255 shorter periods fail. The
+// shuffled prefix lets many of them fail before reaching the last byte.
+priv fn full_cost_barcode(mixed: bool) -> Vec<u8> {
+    let barcode = Vec.filled<u8>(255, 'r')
+    if mixed {
+        for i in 0..barcode.len() { barcode[i] = "roygb".byte(i % 5) }
+        let rng = std.rand.seeded(42)
+        rng.shuffle(mut barcode)
+    }
+    barcode.push('v')
+    barcode
+}
+
+priv fn measure<C: PeriodCheck>(mut b: std.perf.Bencher, barcode: [u8], expected: u64) -> u64 {
+    let checksum: u64 = 0
+    while b.step() {
+        // Keep the compiler from solving a literal barcode at build time.
+        let n = barcode.len().black_box()
+        let answer = cost_with<C>(barcode[..n]).black_box()
+        assert answer == expected
+        checksum = checksum.wrapping_add(answer)
+    }
+    checksum
+}
+
+pub fn bench_damaged_slots(mut b: std.perf.Bencher) -> u64 {
+    measure<Slots>(mut b, "o??v???y", 5)
+}
+
+pub fn bench_damaged_strided(mut b: std.perf.Bencher) -> u64 {
+    measure<Strided>(mut b, "o??v???y", 5)
+}
+
+pub fn bench_mixed_slots(mut b: std.perf.Bencher) -> u64 {
+    measure<Slots>(mut b, full_cost_barcode(true), 256)
+}
+
+pub fn bench_mixed_strided(mut b: std.perf.Bencher) -> u64 {
+    measure<Strided>(mut b, full_cost_barcode(true), 256)
+}
+
+pub fn bench_repeated_slots(mut b: std.perf.Bencher) -> u64 {
+    measure<Slots>(mut b, full_cost_barcode(false), 256)
+}
+
+pub fn bench_repeated_strided(mut b: std.perf.Bencher) -> u64 {
+    measure<Strided>(mut b, full_cost_barcode(false), 256)
+}
