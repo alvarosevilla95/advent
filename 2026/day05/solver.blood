@@ -2,7 +2,8 @@ namespace advent.day05
 
 @derive(Copy)
 priv enum Button {
-    Append(u64)
+    Append(u64, u64)
+    AppendWide(u64)
     Multiply(u64)
     Divide(std.NonZeroU64)
     Replace(u64, u64)
@@ -18,7 +19,11 @@ priv fn octal_digits(value: u64) -> u64 fails { std.Overflow } {
 
 priv fn press(button: Button, value: u64) -> u64 fails { std.Malformed, std.Overflow } {
     match button {
-        .Append(n) => std.num.parse_u64("$value$n")?
+        .Append(n, scale) => value.checked_mul(scale)?.checked_add(n)?
+        .AppendWide(n) => {
+            if value != 0 { fail std.Overflow {} }
+            n
+        }
         .Multiply(factor) => value.checked_mul(factor)?
         .Divide(divisor) => value / divisor
         .Replace(a, b) => std.num.parse_u64(std.text.replace("$value", "$a", "$b"))?

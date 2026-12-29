@@ -3,6 +3,15 @@ namespace advent.day05
 @derive(Copy, Show)
 pub struct ZeroDivisor { at: u64 }
 
+priv fn append_button(n: u64) -> Button {
+    let digits = std.text.decimal_len(n)
+    // A 20-digit label can fit in u64 on its own, but its scale 10^20 cannot.
+    if digits == 20 { return .AppendWide(n) }
+    let scale = 1u64
+    for _ in 0..digits { scale *= 10 }
+    .Append(n, scale)
+}
+
 priv fn parse_label(input: [u8], mut at: u64) -> Button
     fails { std.Malformed, std.Overflow, ZeroDivisor }
 {
@@ -31,7 +40,7 @@ priv fn parse_label(input: [u8], mut at: u64) -> Button
         }
         _ => {
             let a = std.bytes.parse_u64(input, 10, mut at)?
-            if !std.bytes.starts_with(input[at..], "->") { return .Append(a) }
+            if !std.bytes.starts_with(input[at..], "->") { return append_button(a) }
             at += 2
             .Replace(a, std.bytes.parse_u64(input, 10, mut at)?)
         }
