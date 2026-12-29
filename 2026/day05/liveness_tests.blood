@@ -1,0 +1,77 @@
+namespace advent.day05
+
+@derive(Copy)
+priv enum DisplayPredicate { Nonzero, Equals(Display) }
+
+@derive(Copy, Eq)
+priv enum ButtonLaw { AppendTwo, Double }
+
+impl verify.Temporal<Display, Button, DisplayPredicate, ButtonLaw> for Microwave {
+    fn holds(_m: Self, pred: DisplayPredicate, value: Display) -> bool {
+        match pred {
+            .Nonzero => value != 0
+            .Equals(target) => value == target
+        }
+    }
+
+    fn law(_m: Self, button: Button) -> Option<ButtonLaw> {
+        match button {
+            .Append(2, _) => .Some(.AppendTwo)
+            .Multiply(2) => .Some(.Double)
+            _ => .None
+        }
+    }
+
+    fn law_bit(_m: Self, law: ButtonLaw) -> u8 {
+        match law {
+            .AppendTwo => 0
+            .Double => 1
+        }
+    }
+}
+
+test "doubling forever keeps zero on screen unless append is weakly fair" {
+    let buttons = parse_buttons("[2] [*2]")?
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: 6 })
+    let space = spec.explore(.{})
+    let leave_zero: Vec<verify.Property<DisplayPredicate>> = [.Eventually { pred: .Nonzero }]
+    let none: Vec<verify.Fairness<ButtonLaw>> = []
+    let free = spec.try_liveness_of(space, leave_zero, none, .{})
+    let .Violated { id, witness, .. } = free else { assert false; return }
+    assert id.kind == verify.FailureKind.Liveness
+    let .Lasso { stem, cycle, .. } = witness else { assert false; return }
+    assert stem.len() == 0 && cycle.len() == 1
+    assert cycle[0] == Button.Multiply(2)
+    assert verify.Model.step(spec.model, Display(0), cycle[0]) == .Some(Display(0))
+
+    let fair: Vec<verify.Fairness<ButtonLaw>> = [.Weak { law: .AppendTwo }]
+    assert spec.try_liveness_of(space, leave_zero, fair, .{}) is .Proved { .. }
+}
+
+test "even pressing both buttons infinitely often can miss 8 forever" {
+    let buttons = parse_buttons("[2] [*2]")?
+    let spec = verify.spec<Microwave, Display, Button>(Microwave { buttons: move buttons, forbidden: 6 })
+    let space = spec.explore(.{})
+    let reach_eight: Vec<verify.Property<DisplayPredicate>> = [.Eventually { pred: .Equals(8) }]
+    let fair: Vec<verify.Fairness<ButtonLaw>> = [.Weak { law: .AppendTwo }, .Weak { law: .Double }]
+    let proof = spec.try_liveness_of(space, reach_eight, fair, .{})
+    let .Violated { id, witness, .. } = proof else { assert false; return }
+    assert id.kind == verify.FailureKind.Liveness
+    let .Lasso { stem, cycle, .. } = witness else { assert false; return }
+
+    // Replay the finite prefix and one full loop. Both buttons are always enabled.
+    let value = Display(0)
+    for button in stem {
+        let .Some(next) = verify.Model.step(spec.model, value, button) else { assert false; return }
+        assert next != 8
+        value = next
+    }
+    let entry = value
+    assert cycle.contains(append_button(2)) && cycle.contains(Button.Multiply(2))
+    for button in cycle {
+        let .Some(next) = verify.Model.step(spec.model, value, button) else { assert false; return }
+        assert next != 8
+        value = next
+    }
+    assert value == entry
+}
