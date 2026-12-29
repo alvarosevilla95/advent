@@ -1,0 +1,34 @@
+namespace advent.day04.model
+
+// Only this namespace can wrap raw bytes. A Barcode borrows a nonempty,
+// validated sequence. A Joined owns the storage for concatenated sequences.
+@derive(Copy)
+pub struct Barcode { priv bytes: [u8] }
+pub struct Joined { priv bytes: Vec<u8> }
+
+pub fn parse(bytes: [u8], row: u64 = 0) -> Barcode from { bytes } fails { advent.day04.InvalidBarcode } {
+    if bytes.len() == 0 { fail advent.day04.InvalidBarcode { row, col: 0 } }
+    for col in 0..bytes.len() {
+        match bytes[col] {
+            'r' | 'o' | 'y' | 'g' | 'b' | 'v' | '?' => {}
+            _ => fail advent.day04.InvalidBarcode { row, col }
+        }
+    }
+    Barcode { bytes }
+}
+
+pub fn Barcode.concat(left: Barcode, right: Barcode, capacity: u64 = 0) -> Joined {
+    let size = left.bytes.len() + right.bytes.len()
+    let bytes = Vec.with_capacity<u8>(std.num.max(size, capacity))
+    bytes.push_bytes(left.bytes)
+    bytes.push_bytes(right.bytes)
+    Joined { bytes: move bytes }
+}
+
+pub fn Joined.append(mut joined: Joined, next: Barcode) {
+    joined.bytes.push_bytes(next.bytes)
+}
+
+pub fn Joined.view(joined: Joined) -> Barcode from { joined } {
+    Barcode { bytes: joined.bytes.view_of() }
+}

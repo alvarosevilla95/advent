@@ -49,26 +49,6 @@ pub fn bench_repeated_strided(mut b: std.perf.Bencher) -> u64 {
     measure<Strided>(mut b, full_cost_barcode(false), 256)
 }
 
-// Experimental parser. The caller gives up the original contents of the buffer.
-priv fn solve_in_place(mut input: Vec<u8>) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
-    let at = 0u64
-    let written = 0u64
-    let row = 0u64
-    let total = 0u64
-    while at < input.len() {
-        let start = at
-        let end = std.bytes.next_line(input, mut at)
-        let barcode = input[start..end]
-        validate_row(barcode, row)?
-        total = total.checked_add(minimum_cost(barcode))?
-        // written <= start, so this overlap-safe move never touches an unread row.
-        input.copy_within(written, start, end - start)
-        written += end - start
-        row += 1
-    }
-    (total, minimum_cost(input[..written]))
-}
-
 priv fn report(name: str, run: () -> ()) needs { std.sys.Stdio } fails { std.sys.IoError } {
     let b = std.perf.Bencher.with_config(name, .{ samples: 31 })
     while b.step() { run() }
@@ -91,11 +71,11 @@ pub fn compare_input(input: str)
 
     report("Part 1, prepared rows") {
         let total = 0u64
-        for row in rows { total += minimum_cost(row) }
+        for row in rows { total += cost_with<Strided>(row) }
         assert total.black_box() == one
     }?
     report("Part 2, joined barcode") {
-        assert minimum_cost(joined).black_box() == two
+        assert cost_with<Strided>(joined).black_box() == two
     }?
     report("Split lines") {
         let lines = std.text.lines_views(input)
@@ -119,8 +99,34 @@ pub fn compare_input(input: str)
     let raw = std.bytes.of_str(input)
     report("Both, in place including buffer reset") {
         raw.copy_from_str(0, input, 0, input.len())
-        let result = solve_in_place(mut raw) ?? (0u64, 0u64)
+        let result = advent.day04.model.solve_in_place(mut raw) ?? (0u64, 0u64)
         assert result.0.black_box() == one
         assert result.1.black_box() == two
     }?
+}
+
+namespace advent.day04.model
+
+// Consume each row before moving its bytes. The destination never reaches
+// the unread suffix, and the final prefix is a concatenation of valid rows.
+pub fn solve_in_place(mut input: Vec<u8>) -> (u64, u64)
+    fails { advent.day04.InvalidBarcode, std.Overflow }
+{
+    if input.len() == 0 { fail advent.day04.InvalidBarcode { row: 0, col: 0 } }
+    let total = 0u64
+    let at = 0u64
+    let written = 0u64
+    let row = 0u64
+    while at < input.len() {
+        let start = at
+        let end = std.bytes.next_line(input, mut at)
+        let part = parse(input[start..end], row)?
+        total = total.checked_add(advent.day04.minimum_cost(part))?
+        input.copy_within(written, start, end - start)
+        written += end - start
+        row += 1
+    }
+    let joined = Barcode { bytes: input[..written] }
+    let two: u64 = advent.day04.minimum_cost(joined)
+    (total, two)
 }

@@ -417,6 +417,13 @@ otherwise uses the first example for both parts. It prints the sum of the
 individual costs, then the cost of printing the joined barcode. The second
 example has its own [test](day04/solver_tests.blood).
 
+The [barcode model](day04/barcode.blood) rejects empty documents, empty
+rows and bytes outside `roygbv?`. Each `Barcode` borrows a validated row.
+For two or more rows, `first.concat(second, input.len())` reserves space for
+the whole document. The resulting `Joined` owns its bytes and accepts only
+validated barcodes through `append`. Its `view()` borrows the combined bytes
+without checking the alphabet again. A one-row document needs no join.
+
 The [solver](day04/solver.blood) checks one instruction slot at a time.
 The tests compare every candidate period against a table of all slots.
 The [benchmarks](day04/bench.blood) time both checks on the same inputs.

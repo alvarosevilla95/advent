@@ -2,8 +2,8 @@ namespace advent.day04
 
 // A slot with no legible examples can print any color. Choose red consistently.
 pub fn printer_program(barcode: [u8]) -> str fails { InvalidBarcode, std.Malformed } {
-    validate_row(barcode, 0)?
-    let period = minimum_cost(barcode)
+    let valid = advent.day04.model.parse(barcode)?
+    let period = minimum_cost(valid)
     let program = Vec.filled<u8>(period, 'r')
     for i in 0..barcode.len() {
         if barcode[i] != '?' { program[i % period] = barcode[i] }

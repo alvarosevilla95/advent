@@ -1,12 +1,16 @@
 namespace advent.day04
 
+priv fn cost_of(bytes: [u8]) -> u64 fails { InvalidBarcode } {
+    minimum_cost(advent.day04.model.parse(bytes)?)
+}
+
 test "the shortest programs for the six example barcodes cost 16 in total" {
-    assert minimum_cost("rgbrgbrgbr") == 3
-    assert minimum_cost("?rv") == 2
-    assert minimum_cost("o??v???y") == 5
-    assert minimum_cost("??bg?v??") == 4
-    assert minimum_cost("??b?????") == 1
-    assert minimum_cost("???") == 1
+    assert cost_of("rgbrgbrgbr")? == 3
+    assert cost_of("?rv")? == 2
+    assert cost_of("o??v???y")? == 5
+    assert cost_of("??bg?v??")? == 4
+    assert cost_of("??b?????")? == 1
+    assert cost_of("???")? == 1
     assert solve(example())?.0 == 16
 }
 
@@ -35,30 +39,53 @@ test "only the first part resets the printer at a line break" {
     assert solve("rr\nb")? == (2, 3)
 }
 
+test "a concatenation owns its bytes after the original rows change" {
+    let left = std.bytes.of_str("r?")
+    let right = std.bytes.of_str("vb")
+    let a = advent.day04.model.parse(left)?
+    let b = advent.day04.model.parse(right)?
+    let joined = a.concat(b)
+    left[0] = 'g'
+    right[0] = 'o'
+    assert std.bytes.cmp(joined.view().bytes, "r?vb") == .Equal
+}
+
+@tag("vm")
+test "joining two validated slices recovers the original barcode" (seed: u64, mut t: std.Tape) {
+    let bytes = t.vec(48) { mut draw => "roygbv?".byte(draw.pick(7)) }
+    bytes.push('r')
+    bytes.push('b')
+    let cut = t.uint_span(1, bytes.len() - 1)
+    let left = advent.day04.model.parse(bytes[..cut])?
+    let right = advent.day04.model.parse(bytes[cut..])?
+    let joined = left.concat(right)
+    assert std.bytes.cmp(joined.view().bytes, bytes) == .Equal
+}
+
 test "in-place compaction handles overlapping rows without allocating" {
     let input = "r\r\noygbvroygbv\n??r???\r\nrb"
     let expected = solve(input)?
     let buffer = std.bytes.of_str(input)
     let before = std.perf.heap_allocs()
-    let actual = solve_in_place(mut buffer)?
+    let actual = advent.day04.model.solve_in_place(mut buffer)?
     let allocations = std.perf.heap_allocs() - before
     assert actual == expected
     assert allocations == 0
 }
 
 test "the first known color constrains a slot across wildcards" {
-    assert minimum_cost("?br") == 2
+    assert cost_of("?br")? == 2
     assert !PeriodCheck.fits<Strided>("r???b", 2)
     assert PeriodCheck.fits<Strided>("r???r", 2)
     assert !PeriodCheck.fits<Strided>("??r???b", 2)
-    assert minimum_cost("r???b") == 3
+    assert cost_of("r???b")? == 3
 }
 
 test "checking every shorter period uses no heap allocations" {
     let barcode = Vec.filled<u8>(128, 'r')
     barcode[127] = 'b'
     let before = std.perf.heap_allocs()
-    let cost = minimum_cost(barcode)
+    let cost = cost_of(barcode)?
     let allocations = std.perf.heap_allocs() - before
     assert cost == 128
     assert allocations == 0
@@ -88,16 +115,25 @@ test "a shortest printer program reproduces every known stripe" (seed: u64, mut 
     }
 }
 
-test "invalid rows report the first bad position" {
-    for (input, expected) in [("r\n\nb", 0u64), ("r\n?x", 1u64)] {
+test "both parsers reject empty documents and report the first bad position" {
+    for (input, y, x) in [("", 0u64, 0u64), ("\n", 0, 0), ("r\n\nb", 1, 0), ("r\n?x", 1, 1)] {
         let rejected = try {
             let _ = solve(input)?
             false
         } catch {
-            InvalidBarcode { row, col } => row == 1 && col == expected
+            InvalidBarcode { row, col } => row == y && col == x
             _ => ?
         }
         assert rejected
+        let buffer = std.bytes.of_str(input)
+        let in_place_rejected = try {
+            let _ = advent.day04.model.solve_in_place(mut buffer)?
+            false
+        } catch {
+            InvalidBarcode { row, col } => row == y && col == x
+            _ => ?
+        }
+        assert in_place_rejected
     }
 }
 
@@ -110,9 +146,9 @@ test "obscuring a known color cannot increase the minimum cost" (seed: u64, mut 
     }
     let i = t.pick(barcode.len())
     barcode[i] = "roygbv".byte(t.pick(6))
-    let before = minimum_cost(barcode)
+    let before = cost_of(barcode)?
     barcode[i] = '?'
-    assert minimum_cost(barcode) <= before
+    assert cost_of(barcode)? <= before
 }
 
 priv fn damaged_printout(mut t: std.Tape, program: [u8], keep_first: bool) -> Vec<u8> {
@@ -137,7 +173,7 @@ test "a damaged printout costs at most the original program length" (seed: u64, 
     // Keep one instruction even when the shrinker removes the entire prefix.
     program.push("roygbv".byte(t.pick(6)))
     let barcode = damaged_printout(mut t, program, false)
-    assert minimum_cost(barcode) <= program.len()
+    assert cost_of(barcode)? <= program.len()
 }
 
 priv struct KnownCost {
@@ -169,7 +205,7 @@ impl std.Draw for KnownCost {
 @tag("vm")
 test "an intact program with a unique final color forces the exact cost" (seed: u64, mut t: std.Tape) {
     let sample = t.draw<KnownCost>()
-    assert minimum_cost(sample.barcode) == sample.cost
+    assert cost_of(sample.barcode)? == sample.cost
 }
 
 @tag("vm")
@@ -182,5 +218,5 @@ test "inserting line breaks anywhere preserves the single barcode cost" (seed: u
     }
     let expected = solve(document.to_str_ascii()?)?
     assert expected.1 == sample.cost
-    assert solve_in_place(mut document)? == expected
+    assert advent.day04.model.solve_in_place(mut document)? == expected
 }
