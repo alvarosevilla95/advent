@@ -401,3 +401,23 @@ boolean to a `u64` bit and adds their bitwise AND to the count. Blood 0.0.25
 rejects `&` on booleans. In the ARM64 release build we inspected, the
 corner values no longer controlled any branches in the inner loop.
 Bounds checks, overflow checks and loop branches remained.
+
+## Day 4 · Perilous Pier
+
+```sh
+blood run advent.day04.main --release
+blood test day04
+blood test day04 --tag vm --seeds 1000
+blood bench --samples 11 --warmup-ms 100 day04/bench.blood
+```
+
+The [runner](day04/main.blood) uses `inputs/day4.txt` when present and
+otherwise uses the first example for both parts. It prints the sum of the
+individual costs, then the cost of printing the joined barcode. The second
+example has its own [test](day04/solver_tests.blood).
+
+The [solver](day04/solver.blood) checks one instruction slot at a time.
+The tests compare every candidate period against a table of all slots.
+The [benchmarks](day04/bench.blood) time both checks on the same inputs.
+Compare the two 256-byte cases. Both need 256 instructions, but how soon
+can each check rule out a shorter period?
