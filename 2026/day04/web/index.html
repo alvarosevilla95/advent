@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perilous Pier · Barcode repair</title>
+<style>
+:root { color-scheme:light; --ink:#122d3b; --line:#c8d1cc; --sea:#036b62; --error:#a03126; --mono:ui-monospace,monospace }
+* { box-sizing:border-box }
+body { margin:0; font:16px/1.5 system-ui,sans-serif; background:#f2f1e9; color:var(--ink) }
+main { width:min(92%,880px); margin:36px auto 60px }
+header,.row,nav { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+header { border-bottom:2px solid; padding-bottom:10px; font:700 12px var(--mono); letter-spacing:.12em }
+header::after { content:""; width:96px; height:15px; background:repeating-linear-gradient(115deg,var(--ink) 0 6px,transparent 6px 11px) }
+h1 { margin:28px 0 18px; font-size:clamp(36px,6vw,60px); line-height:1.1; letter-spacing:-.055em }
+label { margin:0; font-size:18px; font-weight:700 }
+p { margin:6px 0 12px }
+button,input { font:inherit; color:inherit }
+button { background:transparent; border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; font:14px var(--mono) }
+button:hover { background:#dce8df }
+nav { gap:6px }
+input[type=text] { width:100%; padding:12px; font:22px var(--mono); letter-spacing:.09em; background:white; border:1px solid #80908e; border-radius:6px }
+:focus-visible { outline:3px solid #007884; outline-offset:3px }
+section { padding:22px 0 }
+#ticket { background:var(--ink); color:#fff; padding:22px; border-radius:10px }
+#ticket small { color:#bdcfd3; font:12px var(--mono); letter-spacing:.08em }
+code { font:17px var(--mono); overflow-wrap:anywhere; letter-spacing:.06em }
+#program { display:block; color:#bcf7dc; font-size:22px }
+#strip { display:flex; background:white; padding:9px; gap:2px; height:92px; margin:12px 0; border-radius:5px; overflow:auto }
+#strip i { flex:1; min-width:3px }
+#strip i.filled { border-bottom:6px solid var(--ink) }
+[data-c=r] { background:#ff8076 } [data-c=o] { background:#ffb15c } [data-c=y] { background:#ffe478 }
+[data-c=g] { background:#72d5aa } [data-c=b] { background:#87c6ff } [data-c=v] { background:#c2a3f8 }
+#period { width:100%; accent-color:var(--sea); margin:16px 0 }
+#grid { overflow:auto; padding:4px 0; max-height:325px }
+.line { display:flex; width:max-content; gap:4px; margin:4px 0 }
+.cell { display:grid; place-items:center; width:36px; height:36px; border-radius:5px; font:700 17px var(--mono) }
+[data-c="?"] { border:1px dashed #849391; color:#657574 }
+.conflict { box-shadow:inset 0 0 0 3px var(--error); text-decoration:underline }
+#verdict { font-weight:600; color:var(--sea) }
+#error,#verdict.bad { color:var(--error) }
+small { font-size:14px }
+</style>
+<main>
+  <header>NORTH POLE PORT &nbsp; / &nbsp; DAY 04</header>
+  <h1>Perilous Pier</h1>
+  <div class="row">
+    <label for="scan">Damaged barcode</label>
+    <nav aria-label="Examples"><button>o??v???y</button><button>?rv</button><button>??bg?v??</button><button>???</button></nav>
+  </div>
+  <p>Enter up to 256 colours using <code>roygbv</code>. Use <code>?</code> for an unreadable stripe.</p>
+  <input type="text" id="scan" value="o??v???y" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p id="error" role="status"></p>
+  <div id="results" hidden>
+    <section id="ticket" aria-label="Shortest repair">
+      <div class="row"><small>SHORTEST PROGRAM</small><b id="cost"></b></div>
+      <code id="program"></code>
+      <div id="strip" aria-hidden="true"></div>
+      <code id="printed"></code>
+      <div><small>Short bars mark repaired stripes. Unconstrained slots print red.</small></div>
+    </section>
+    <section>
+      <div class="row"><label for="period">Try a period of <output id="value"></output></label><button id="best">Use shortest</button></div>
+      <input type="range" min="1" id="period">
+      <p id="verdict" aria-live="polite"></p>
+      <small>Each column shares one instruction. Two different known colours in a column rule out that period.</small>
+      <div id="grid" tabindex="0" role="region" aria-label="Barcode wrapped at the candidate period"></div>
+    </section>
+  </div>
+</main>
+<script>
+const byId = id => document.getElementById(id)
+const scan = byId('scan'), period = byId('period')
+let active, minimum
+
+function inspect() {
+  const n = Number(period.value)
+  byId('value').value = n
+  const grid = byId('grid'), verdict = byId('verdict')
+  grid.replaceChildren()
+  const known = new Map()
+  let row, conflict
+  for (const [i, color] of Array.from(scan.value).entries()) {
+    const slot = i % n
+    if (slot === 0) {
+      row = document.createElement('div')
+      row.className = 'line'
+      grid.append(row)
+    }
+    const cell = document.createElement('span')
+    cell.dataset.c = cell.textContent = color
+    cell.className = 'cell'
+    row.append(cell)
+    if (color === '?') continue
+    const first = known.get(slot)
+    if (!first) known.set(slot, { color, cell, i })
+    else if (color !== first.color) {
+      first.cell.classList.add('conflict')
+      cell.classList.add('conflict')
+      if (!conflict) conflict = 'Stripes ' + (first.i + 1) + ' and ' + (i + 1) + ' disagree in column ' + (slot + 1) + '.'
+    }
+  }
+  verdict.classList.toggle('bad', Boolean(conflict))
+  verdict.textContent = conflict || (n === minimum ? 'Fits. This is the shortest program.' : 'Fits, but a shorter program exists.')
+}
+
+async function repair() {
+  active?.abort()
+  const request = active = new AbortController()
+  const barcode = scan.value
+  byId('results').hidden = true
+  const status = byId('error')
+  if (!/^[roygbv?]+$/.test(barcode)) {
+    status.textContent = barcode ? 'Use only r, o, y, g, b, v or ?.' : 'Enter a barcode or try an example.'
+    return
+  }
+  status.textContent = ''
+  try {
+    const response = await fetch('/api/repair', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ barcode }), signal: request.signal
+    })
+    if (!response.ok) throw new Error('HTTP ' + response.status)
+    const result = await response.json()
+    if (request !== active) return
+    minimum = result.period
+    byId('cost').textContent = minimum + (minimum === 1 ? ' instruction' : ' instructions')
+    byId('program').textContent = result.program
+    byId('printed').textContent = result.repaired
+    byId('strip').replaceChildren(...Array.from(result.repaired, (color, i) => {
+      const bar = document.createElement('i')
+      bar.dataset.c = color
+      if (barcode[i] === '?') bar.className = 'filled'
+      return bar
+    }))
+    period.max = barcode.length
+    period.value = minimum
+    byId('results').hidden = false
+    inspect()
+  } catch (error) {
+    if (request === active) status.textContent = 'Repair failed. Check the local server and try again.'
+  }
+}
+
+scan.oninput = repair
+period.oninput = inspect
+byId('best').onclick = () => { period.value = minimum; inspect() }
+for (const button of document.querySelectorAll('nav button')) {
+  button.onclick = () => { scan.value = button.textContent; repair() }
+}
+repair()
+</script>
+</html>

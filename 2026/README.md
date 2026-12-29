@@ -435,3 +435,36 @@ buffer as lines arrive. The in-place experiment instead scans one line at a
 time with `std.bytes.next_line` and moves each row over earlier line breaks
 with `copy_within`. It overwrites its input, so its timing includes restoring
 a preallocated buffer before each solve.
+
+### Perilous Pier · Barcode repair
+
+From `2026/`, run `blood run advent.day04.web.main --release` and open
+[the repair desk](http://127.0.0.1:8040/). The server binds to loopback and
+loads [the page](day04/web/index.html) once at startup. Restart it after
+editing the HTML. Use Ctrl-C to stop it.
+
+Try `o??v???y` and set the period to 4. Stripes 4 and 8 would share an
+instruction, but one is violet and the other yellow. Jump back to the
+shortest period to see them in separate columns. The browser checks
+candidate periods locally. Blood finds the shortest program and fills
+slots that have no known colour with red.
+
+The editor accepts up to 256 stripes. The JSON endpoint accepts one
+nonempty barcode of `roygbv?` characters, with a 32 KiB request body limit.
+Neither route reads the personal puzzle input.
+
+```sh
+curl --json '{"barcode":"?rv"}' http://127.0.0.1:8040/api/repair
+# {"period":2,"program":"vr","repaired":"vrv"}
+
+blood show --expanded advent.day04.web.Printer
+blood test day04/web
+```
+
+Start with [the service](day04/web/api.blood). Find the generated
+`Printer.Http.App` and `Printer.Http.Client.repair` in the expanded source.
+The [server](day04/web/main.blood) wraps the generated app in `NoStore`.
+The [tests](day04/web/api_tests.blood) use the same stack and provide
+`http.Call.Loopback` to send client requests directly to it without a socket.
+Compare the `InvalidBarcode` failure in the service with the status carried
+by `http.ClientError.Response` on the client.

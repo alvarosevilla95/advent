@@ -1,0 +1,55 @@
+namespace advent.day04.web
+
+@derive(std.Json)
+pub struct Scan { barcode: str }
+
+@derive(std.Json, Eq, Show)
+pub struct Repair {
+    period: u64
+    program: str
+    repaired: str
+}
+
+impl http.Status for advent.day04.InvalidBarcode {
+    fn status(_error: Self) -> u16 { 422 }
+}
+
+@derive(http.Api)
+pub service Printer {
+    @http.get(path: "/")
+    fn index() -> http.Response
+
+    @http.post(path: "/api/repair")
+    @http.body(scan)
+    fn repair(scan: Scan) -> Repair fails { advent.day04.InvalidBarcode, std.Malformed }
+}
+
+pub layer Printer.Live(move page: str): Printer {
+    fn index() -> http.Response {
+        let response = http.Response.ok(page.clone())
+        http.Response.with_content_type(move response, "text/html; charset=utf-8")
+    }
+
+    fn repair(scan: Scan) -> Repair fails { advent.day04.InvalidBarcode, std.Malformed } {
+        let program = advent.day04.printer_program(scan.barcode)?
+        let period = program.len()
+        let printed = Vec.with_capacity<u8>(scan.barcode.len())
+        while printed.len() < scan.barcode.len() {
+            let remaining = scan.barcode.len() - printed.len()
+            printed.push_str_range(program, 0, std.num.min(period, remaining))
+        }
+        Repair { period, program: move program, repaired: Vec.into_str(move printed)? }
+    }
+}
+
+// Wrap the generated router so even error responses have the same cache policy.
+pub layer NoStore: http.App needs { http.App } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        http.App.routes(mut b)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let response = http.App.handle(mut req)
+        http.Response.with_header(move response, "Cache-Control", "no-store")
+    }
+}

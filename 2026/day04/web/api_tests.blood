@@ -1,0 +1,36 @@
+namespace advent.day04.web
+
+test "the generated client and server agree on partial repetitions" {
+    provide { Printer.Live(""), Printer.Http.App, NoStore, http.Call.Loopback } {
+        let client = Printer.Http.Client { base: "http://local" }
+        assert client.repair(Scan { barcode: "?rv" })? == Repair {
+            period: 2, program: "vr", repaired: "vrv"
+        }
+        let unknown = client.repair(Scan { barcode: "???" })?
+        assert unknown.program == "r" && unknown.repaired == "rrr"
+        let invalid = try client.repair(Scan { barcode: "rx" })
+        assert invalid is .Err(http.ClientError.Response { status: 422, .. })
+    }
+}
+
+test "raw HTTP dispatch enforces the JSON contract and cache policy" {
+    provide { Printer.Live("hello"), Printer.Http.App, NoStore } {
+        let page = http.call(.Get, "/")
+        assert page.status == 200 && page.content_type == "text/html; charset=utf-8"
+        assert page.body == .Text("hello")
+        let headers = "Content-Type: application/json"
+        let ok = http.call_req(http.TestReq.post("/api/repair").body_json(r#"{"barcode":"r???b"}"#))
+        assert ok.status == 200
+        assert ok.header("Cache-Control") == .Some("no-store")
+        assert ok.json<Repair>()? == Repair { period: 3, program: "rbr", repaired: "rbrrb" }
+        for body in ["{", "{}", r#"{"barcode":""}"#, r#"{"barcode":"é"}"#] {
+            let response = http.call(.Post, "/api/repair", headers, body)
+            assert response.status == 422
+            assert response.header("Cache-Control") == .Some("no-store")
+        }
+        assert http.call(.Get, "/api/repair").status == 405
+        let missing = http.call(.Get, "/missing")
+        assert missing.status == 404
+        assert missing.header("Cache-Control") == .Some("no-store")
+    }
+}

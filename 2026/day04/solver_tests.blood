@@ -73,6 +73,21 @@ test "striding agrees with the slot table for every candidate period" (seed: u64
     }
 }
 
+@tag("vm")
+test "a shortest printer program reproduces every known stripe" (seed: u64, mut t: std.Tape) {
+    let barcode = t.vec(48) { mut draw => "roygbv??????".byte(draw.pick(12)) }
+    barcode.push("roygbv?".byte(t.pick(7)))
+    let program = printer_program(barcode)?
+    assert program.len() == cost_with<Slots>(barcode)
+    let slot = 0u64
+    for color in barcode {
+        let printed = program.byte(slot)
+        assert printed != '?' && (color == '?' || color == printed)
+        slot += 1
+        if slot == program.len() { slot = 0 }
+    }
+}
+
 test "invalid rows report the first bad position" {
     for (input, expected) in [("r\n\nb", 0u64), ("r\n?x", 1u64)] {
         let rejected = try {

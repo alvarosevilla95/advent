@@ -1,0 +1,14 @@
+namespace advent.day04.web
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, http.RouteConflict } {
+    let page = std.sys.Fs.read_text("day04/web/index.html")?
+    provide { std.sys.Host, Printer.Live(move page), Printer.Http.App, NoStore } {
+        let listener = http.listen(8040)?
+        defer { std.sys.Net.close(move listener) ?? () }
+        let signals = std.sys.Signals.open([.Int, .Term])?
+        defer signals.close() ?? ()
+        std.sys.Stdio.eprintln("Perilous Pier · http://127.0.0.1:8040/")
+        let options = http.ServeOptions { config: http.Config { max_body: 32768 } }
+        http.serve_on_signals(listener, signals, options, { _ => .Continue })?
+    }
+}
