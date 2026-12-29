@@ -22,7 +22,12 @@ test "raw HTTP dispatch enforces the JSON contract and cache policy" {
         let ok = http.call_req(http.TestReq.post("/api/repair").body_json(r#"{"barcode":"r???b"}"#))
         assert ok.status == 200
         assert ok.header("Cache-Control") == .Some("no-store")
-        assert ok.json<Repair>()? == Repair { period: 3, program: "rbr", repaired: "rbrrb" }
+        // Check the names the browser reads independently of Repair's JSON annotations.
+        let json = ok.json<std.json.Value>()?
+        assert (json.get("period") ?? .Null).as_u64() == .Some(3)
+        assert (json.get("program") ?? .Null).as_str() == .Some("rbr")
+        assert (json.get("repaired") ?? .Null).as_str() == .Some("rbrrb")
+
         for body in ["{", "{}", r#"{"barcode":""}"#, r#"{"barcode":"é"}"#] {
             let response = http.call(.Post, "/api/repair", headers, body)
             assert response.status == 422
