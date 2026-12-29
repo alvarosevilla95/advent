@@ -447,6 +447,16 @@ Start with [Day 5's `Button`](day05/solver.blood). On our ARM64 build,
 returned 8. An aligned field offset only helps if the base address is
 aligned too. Where does that guarantee come from?
 
+- Separate the alignment a typed value requires from the loads a CPU
+  supports. On Day 6, `std.bytes.load_u32_le(bytes, 1)` compiled to one
+  ARM64 `ldur` for the read. It decoded 1000 even across a boundary between
+  two readable pages. How much work can one instruction entail?
+- Follow one virtual address through the page offset, TLB and page
+  tables to physical memory. Compare an ARM64 word, a register, a cache
+  line and a page. What happens when the next page is unmapped?
+- Explain stack and heap through a call to [Day 6's parser](day06/solver.blood).
+  Where do the map's bookkeeping and its backing buffers live? What
+  survives a return, a move or a reallocation? Check the generated code.
 - Trace a byte address from a stack slot or heap allocation through a
   vector's element stride to a field. Compare a typed slice with a raw
   byte buffer sliced one byte off its base. Who enforces alignment at
@@ -457,6 +467,10 @@ aligned too. Where does that guarantee come from?
 - Distinguish type alignment from cache-line placement. Can a correctly
   aligned element span two cache lines? Vary the starting offset and
   predict which accesses will cross a boundary before benchmarking.
+- Decode the same buffer in little- and big-endian order. Try narrowing
+  an integer, sorting fixed-width unsigned keys as bytes and reading a
+  network packet. Which conventions come from hardware, which from file
+  formats, and how did little-endian become so common?
 
 ### CPU experiments
 
