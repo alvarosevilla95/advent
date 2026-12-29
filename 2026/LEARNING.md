@@ -15,6 +15,11 @@ Predict which tests will catch a small mutation, then try it. If it
 survives, check whether it changes the answer at all before changing the
 generator or property. Keep a useful shrunk example as a regression test.
 
+**When Blood surprises us**, save the smallest reproduction in
+[Compiler follow-ups](COMPILER.md). At the end of Advent, rerun those
+examples on current Blood and decide which warrant an issue or a pull
+request.
+
 **At the end**, add a short entry with a link to the code, a surprising
 result and a question worth keeping. Move ideas into the log as we try
 them. Keep setup and commands in the [README](README.md).
@@ -461,9 +466,14 @@ aligned too. Where does that guarantee come from?
   vector's element stride to a field. Compare a typed slice with a raw
   byte buffer sliced one byte off its base. Who enforces alignment at
   each step, and what changes at an FFI boundary?
-- Predict field offsets, enum tags and padding in Blood and Rust, then
-  measure them. Compare inline storage with how CPython and a JavaScript
-  engine represent the same values and references.
+- [Day 6's `Light`](day06/solver.blood) occupies 20 bytes inline in Blood
+  and Rust. In a batch of 100,000 objects with four neighbours each,
+  CPython 3.14.10 traced about 176 bytes per dataclass with cached integers
+  and 304 with four fresh integers. Node 24.22.3 used about 120 bytes per
+  object in both cases. V8 stored these indices as tagged small integers.
+  The heap measurements exclude the outer collection and include each
+  light's own list or array. How close can typed arrays get to the inline
+  layout if we store the entire graph in one buffer?
 - Distinguish type alignment from cache-line placement. Can a correctly
   aligned element span two cache lines? Vary the starting offset and
   predict which accesses will cross a boundary before benchmarking.

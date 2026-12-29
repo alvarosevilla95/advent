@@ -362,7 +362,8 @@ dependencies in a temporary directory. Run this from `2026/` in the dev shell.
     set -eu
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
-    cp -R day03 "$tmp/"
+    mkdir "$tmp/day03"
+    cp day03/*.blood "$tmp/day03/"
     cd "$tmp"
     echo 'Package { name: "advent", entry: "advent.day03.main" }' > package.blood
     blood test day03/parallel_tests.blood -k "scoped fork" --engine vm --seeds 100
