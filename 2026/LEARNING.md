@@ -336,6 +336,24 @@ harbour and six-note sonification. How much of that interaction could we
 
 ### Day 5 · Rhythmic Factory
 
+*[Puzzle](https://adventofcode.com/2026/day/5) · Blood 0.0.25 · [Midnight Diner](README.md#midnight-diner)*
+
+**Which histories can we forget?** For *at most* three presses, the first
+visit in [breadth-first order](day05/solver.blood) leaves the most moves
+available. For *exactly* three, the depth matters. Both the example and
+our input let us pad shorter paths with a button that leaves zero alone.
+The [single-button test](day05/solver_tests.blood) caught the bug they
+missed. With only `[9]`, the two sums are 1107 and 999.
+
+**How can we rule out a display?** The four-digit limit gives us 10,000
+states. [Forward search](day05/part_two.blood) found 8,793 reachable ones
+on our input. [Backward search](day05/reverse.blood) agreed for every
+target. A prefix sum packs the predecessor lists into one array, and
+the counts buffer becomes the write cursors. For `[2] [*2]`, only 3 and
+6 can lead to 6. Their complement contains zero and stays closed under
+both buttons. That proves 6 unreachable even though the complement
+includes many other unreachable displays.
+
 **What makes a proof trustworthy?** The [microwave model](day05/model_tests.blood)
 and the interpreter originally shared a transition function. We split out
 [a reference specification and a device adapter](day05/conformance_tests.blood)
@@ -364,6 +382,17 @@ delayed message. The [shared update function](day05/lab/state.blood)
 decides whether its token still matches the current playback. This lets us
 test pause and Back without sleeping in either runtime.
 
+**What can we safely retry?** When the Wasm output buffer was too small,
+the first press of `[9]` had already changed the display. Replaying the
+event produced 99. [`bw_flush`](day05/lab/wasm.blood) copied the saved DOM
+patch without executing the action twice. A separate generation counter
+in [`std.hot`](https://github.com/anomalyco/blood/blob/427981f4d5a53da52eaa1f70b75170bd23c2de46/std/hot/rt.blood#L17-L24)
+protects a reused handle slot from an old caller.
+
+**Question to keep.** What is the smallest piece of history we need to
+retain for the next decision? The answer changed between finding a route,
+proving progress and testing a device with hidden state.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
@@ -375,9 +404,11 @@ libraries support when we get there.
 | A machine with legal transitions | Use typestate to restrict legal operations. Try contracts that relate several arguments, such as ordered bounds, and test the failure paths. |
 | A stateful API | Extend Day 4's `std.Draw` generators to action sequences. Shrink failing traces and save regressions. |
 | A finite state space | Explore Tarjan's strongly connected components algorithm in Blood's liveness checker. Compare recursive and explicit stacks. |
+| A list that changes order | Revisit the O(n log n) longest increasing subsequence algorithm in [blood-web's reconciler](https://github.com/anomalyco/blood-web/blob/3f1b2592314d5529a44578bd515bc5dcc8f164f1/pkg/web/diff_lis.blood). Compare it with the quadratic dynamic program and count DOM moves. |
+| A batch of variable-length outputs | Try a parallel prefix sum (Blelloch scan) to assign each worker a disjoint output range. |
 | Repeated subproblems | Compare recursion, stateful loops and dynamic programming. When would code generation beat a compile-time table? |
 | A large grid | Try the [CPU experiments](#cpu-experiments), including bitsets, cache locality and SIMD. |
-| Independent searches | Use channels directly, propagate cancellation into CPU loops and test whether shared operations are linearizable. |
+| Independent searches | Use channels directly, propagate cancellation into CPU loops and check concurrent histories against a sequential model with `verify.Spec.linearizable`. |
 | Several interchangeable strategies | Compare Day 4's static trait dispatch with runtime selection. Where do second-class closures get in the way? |
 | A solver worth sharing | Extend the HTTP experiments with live progress over SSE or WebSockets, SQLite persistence and a WebAssembly client. |
 | A worker that can fail mid-job | Try process isolation and supervision. Which jobs are safe to retry after a crash? Explore idempotency and delivery guarantees. |
@@ -398,6 +429,12 @@ cannot undo the operation. We replay the shorter prefix in one place.
 Both views needed a control and a view-specific test. Neither timer adapter
 changed. A missing native page label only showed up in the Metal render,
 while a real Wasm replay exercised the browser host beyond static markup.
+
+The browser host passes each byte slice as a pointer and length. When
+memory grew, the old JavaScript view detached. A fresh view at the same
+offset could still read the data. In a separate reorder test, rotating
+`A B C` to `C A B` took three text updates without keys and one node move
+with keys. The difference matters when a row owns an input's local state.
 
 Next time, compare `ui.web` with these separate views. Can sharing more of
 the layout preserve native shortcuts, browser accessibility and narrow-screen

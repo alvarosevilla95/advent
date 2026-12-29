@@ -550,6 +550,13 @@ rejects 9999 and checks the four-press witness. See the
 [liveness tests](day05/liveness_tests.blood) for an infinite counterexample
 represented by a finite prefix and a repeating cycle.
 
+Run `blood test day05/refinement_tests.blood --release` to see why a single
+shortest path per display can miss a hidden firmware bug. The
+[three tests](day05/refinement_tests.blood) compare reset and replay,
+snapshot exploration, and a model that counts the presses sent to the device.
+The expected `Unknown` verdict in the second test records the exploration
+limit in Blood 0.0.25.
+
 ### Midnight Diner
 
 Both apps use the public example. Select the last two digits of a target in
