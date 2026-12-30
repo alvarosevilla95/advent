@@ -1,0 +1,40 @@
+namespace advent.day07
+
+@derive(Copy, Eq)
+priv struct Point { x: i64, y: i64 }
+
+@derive(Eq)
+priv enum Instruction {
+    At(Point)
+    From(str, Point)
+    Between(str, str)
+}
+
+priv fn coordinates(text: str) -> Point fails { std.NotFound, std.Malformed, std.Overflow } {
+    let pair = text.split_once(",")?
+    Point { x: std.num.parse_i64(pair.before)?, y: std.num.parse_i64(pair.after)? }
+}
+
+priv fn instruction(text: str) -> Instruction fails { std.NotFound, std.Malformed, std.Overflow } {
+    if (try text.strip_prefix("at ")) is .Ok(rest) {
+        return .At(coordinates(rest)?)
+    }
+    if (try text.strip_prefix("between ")) is .Ok(rest) {
+        let pair = rest.split_once(" and ")?
+        return .Between(move pair.before, move pair.after)
+    }
+    let pair = text.split_once(" from ")?
+    let delta = coordinates(pair.before)?
+    .From(move pair.after, delta)
+}
+
+// References can point forward or outside the set of defined locations.
+priv fn parse(input: str) -> Map<str, Instruction> fails { std.NotFound, std.Malformed, std.Overflow } {
+    let rules = Map.new<str, Instruction>()
+    for line in std.text.lines_views(input) {
+        let pair = line.split_once(" is ")?
+        let rule = instruction(pair.after)?
+        rules.insert(move pair.before, move rule)
+    }
+    rules
+}

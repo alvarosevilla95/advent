@@ -1,0 +1,22 @@
+namespace advent.day07
+
+test "locations can refer to later definitions" {
+    let rules = parse("""
+        SHOVEL is between A and B
+        B is +17,-161 from A
+        A is at 10606,13707
+        """)?
+    let .Some(a) = rules.get_view("A") else { assert false; return }
+    let .Some(b) = rules.get_view("B") else { assert false; return }
+    let .Some(shovel) = rules.get_view("SHOVEL") else { assert false; return }
+    assert a == Instruction.At(Point { x: 10606, y: 13707 })
+    assert b == Instruction.From("A", Point { x: 17, y: -161 })
+    assert shovel == Instruction.Between("A", "B")
+}
+
+test "parsing G preserves its reference to an undefined H" {
+    let rules = parse("G is +0,-0 from H")?
+    let .Some(g) = rules.get_view("G") else { assert false; return }
+    assert g == Instruction.From("H", Point { x: 0, y: 0 })
+    assert rules.get_view("H").is_none()
+}
