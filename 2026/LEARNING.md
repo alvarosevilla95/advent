@@ -460,6 +460,24 @@ one-frame discrepancy at a chapter boundary.
 **Question to keep.** For a longer interactive simulation, how often
 should we checkpoint state to balance memory against the cost of seeking?
 
+#### Return to Day 6 · Bloodshot
+
+- [ ] Walk through the [film](day06/film/main.blood.in) from a timeline
+  sample to a rendered frame. Follow the shutter samples through the
+  painter and try a small 3D scene.
+- [ ] Recheck the four failures from `./scripts/bloodshot check` on the
+  [pinned revision](https://github.com/anomalyco/bloodshot/tree/96c4383426c12df3f2dc7ea21c915391206dfa78)
+  and on current upstream. On the M5 Max, wide triangles self-shadowed
+  and two HEVC preview colour tests failed even without our film. Check
+  Rec. 709 versus sRGB on readback. The MetalRT band test passed on
+  isolated reruns. Investigate it under the full suite before drawing
+  conclusions. The exported film passed its own picture and audio checks.
+- [ ] When Advent and Bloodshot can use the same Blood release (currently
+  0.0.25 and 0.0.23 respectively), revisit the [launcher](day06/film/run.sh).
+  See whether we can share a toolchain, import the solver directly and
+  drop the namespace rewriting and `.blood.in` staging. Verify both
+  solver tests and deterministic rendering after any simplification.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
