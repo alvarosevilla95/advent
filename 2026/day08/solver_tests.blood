@@ -1,0 +1,33 @@
+namespace advent.day08
+
+test "the example straddles steps ten and eleven" {
+    assert part_one("abcde", 60, 8)? == "dceacbed"
+}
+
+test "the shortest seed reads right up to the end in steps two and three" {
+    assert part_one("ab", 1, 8)? == "abaabbaa"
+}
+
+test "a password can end inside the seed or inside a reversed block" {
+    assert part_one("abcde", 2, 2)? == "bc"
+    assert part_one("abcde", 12, 2)? == "ca"
+}
+
+test "the end position is checked before allocating" {
+    let overflowed = try {
+        let _ = part_one("ab", std.u64.MAX, 2)?
+        false
+    } catch {
+        std.Overflow {} => true
+        _ => ?
+    }
+    assert overflowed
+}
+
+test "building the prefix uses one allocation across many steps" {
+    let before = std.perf.heap_allocs()
+    let buf = prefix("ab", 10000)
+    let allocations = std.perf.heap_allocs() - before
+    assert allocations == 1
+    assert buf.len() == 10000
+}

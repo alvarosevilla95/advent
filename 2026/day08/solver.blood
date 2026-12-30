@@ -1,0 +1,30 @@
+namespace advent.day08
+
+priv fn prefix(seed: [u8], end: u64) -> Vec<u8>
+    requires seed.len() >= 2
+    ensures { result => result.len() == end }
+{
+    let buf = Vec.with_capacity<u8>(end)
+    buf.push_bytes(seed[..std.num.min(seed.len(), end)])
+
+    let n: u64 = 1
+    while buf.len() < end {
+        // Step n reads positions n through 2n-1 in reverse (one-based).
+        let take = std.num.min(n, end - buf.len())
+        for i in 0..take {
+            let byte = buf[2 * n - 2 - i]
+            buf.push(byte)
+        }
+        n += 1
+    }
+    buf
+}
+
+priv fn part_one(seed: [u8], start: u64, length: u64) -> str
+    fails { std.Overflow, std.Malformed }
+    requires seed.len() >= 2 && start >= 1
+{
+    let offset = start - 1
+    let buf = prefix(seed, offset.checked_add(length)?)
+    std.text.from_utf8_slice(buf[offset..])?
+}
