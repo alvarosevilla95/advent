@@ -1,0 +1,59 @@
+namespace advent.day07
+
+@derive(Copy)
+priv enum Visit {
+    Visiting
+    Resolved(Point)
+}
+
+@derive(Show)
+priv struct UndefinedLocation { name: str }
+
+@derive(Show)
+priv struct Cycle { name: str }
+
+@derive(Copy, Show)
+priv struct HalfStep {}
+
+// Split before adding so even the midpoint of two i64.MAX values fits.
+priv fn midpoint(a: i64, b: i64) -> i64 fails { HalfStep } {
+    let remainder = a % 2 + b % 2
+    if remainder % 2 != 0 { fail HalfStep {} }
+    a / 2 + b / 2 + remainder / 2
+}
+
+priv fn resolve(rules: Map<str, Instruction>, name: view str, mut memo: Map<str, Visit>) -> Point
+    fails { UndefinedLocation, Cycle, HalfStep, std.Overflow }
+{
+    if memo.get_view(name) is .Some(visit) {
+        match visit {
+            .Visiting => fail Cycle { name: name.to_owned() }
+            .Resolved(point) => return point
+        }
+    }
+    let .Some(rule) = rules.get_view(name) else { fail UndefinedLocation { name: name.to_owned() } }
+
+    // Recursive calls only append entries. The index survives a buffer growth.
+    let index = memo.put(name.to_owned(), .Visiting)
+    let point = match rule {
+        .At(p) => p
+        .From(source, delta) => {
+            let p = resolve(rules, source, mut memo)?
+            Point { x: p.x.checked_add(delta.x)?, y: p.y.checked_add(delta.y)? }
+        }
+        .Between(left, right) => {
+            let a = resolve(rules, left, mut memo)?
+            let b = resolve(rules, right, mut memo)?
+            Point { x: midpoint(a.x, b.x)?, y: midpoint(a.y, b.y)? }
+        }
+    }
+    memo.with_value_mut(index) { mut visit => visit = .Resolved(point) }
+    point
+}
+
+priv fn part_one(rules: Map<str, Instruction>) -> Point
+    fails { UndefinedLocation, Cycle, HalfStep, std.Overflow }
+{
+    let memo = Map.new<str, Visit>()
+    resolve(rules, "SHOVEL", mut memo)?
+}
