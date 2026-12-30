@@ -1,0 +1,48 @@
+namespace advent.day07.caldera
+
+// Project onto the finite segment, including both ends. Squared distances
+// give the same ordering without a square root per candidate.
+priv fn distance_squared(p: XY, a: XY, b: XY) -> f32 {
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    let len2 = dx*dx + dy*dy
+    let t = if len2 == 0.0 { 0.0f32 } else {
+        std.num.clamp(((p.x-a.x)*dx + (p.y-a.y)*dy)/len2, 0.0f32, 1.0f32)
+    }
+    let x = p.x - (a.x + t*dx)
+    let y = p.y - (a.y + t*dy)
+    x*x + y*y
+}
+
+priv fn pick(s: Player, c: Camera, p: XY) -> i32 {
+    let best = 1200.0f32
+    let g = s.graph
+    let target = -1i32
+    if s.phase == .Prune || s.phase == .Weigh {
+        for n in g.nodes {
+            let step = if s.phase == .Prune { n.drop_at } else { n.visit }
+            if step == 0 { continue }
+            let point = project(c,n)
+            let d = distance_squared(p, point, point)
+            if d < best { best = d; target = step.to_i32() }
+        }
+        return target
+    }
+    let (_, radius) = web_scale(g,c)
+    let edge = g.edges.len()
+    scene(s, c, radius) { mark =>
+        if mark is .Wire(i, a, b, _) {
+            if s.phase == .Cancel || g.edges[i].in_cycle {
+                let d = distance_squared(p, a, b)
+                if d < best { best = d; edge = i }
+            }
+        }
+    }
+    if edge == g.edges.len() { return -1i32 }
+    if s.phase == .Cancel { return (edge+1).to_i32() }
+    // A shared edge selects the last loop in drawing order.
+    for i in 0..g.cycles.len() {
+        if g.cycles[i].contains(edge) { target = i.to_i32() }
+    }
+    target
+}

@@ -1,0 +1,63 @@
+namespace advent.day07.caldera
+
+@derive(Copy, Eq)
+priv enum Phase { Prune, Weigh, Cancel, Cycles }
+
+@derive(Copy, Eq)
+priv enum Msg {
+    Page(Phase), Seek(f32), Prev, Next, Replay, Play, Tick(u64), Speed, Quit
+}
+
+priv struct Player {
+    graph: advent.day07.FlowTrace
+    phase: Phase = .Cycles
+    step: u64 = 0
+    playing: bool = false
+    speed: u64 = 1
+    generation: u64 = 0
+}
+
+priv fn initial(move graph: advent.day07.FlowTrace) -> Player {
+    let phase = if graph.cycles.is_empty() { Phase.Weigh } else { Phase.Cycles }
+    Player { graph: move graph, phase }
+}
+
+priv fn end(s: Player) -> u64 {
+    match s.phase {
+        .Prune => s.graph.dropped
+        .Weigh => s.graph.visits
+        .Cancel => s.graph.edges.len()
+        .Cycles => s.graph.cycles.len().saturating_sub(1)
+    }
+}
+
+priv fn update(mut s: Player, m: Msg) {
+    let last = end(s)
+    if m is .Tick(token) {
+        if token != s.generation || !s.playing { return }
+        let stride = if s.phase == .Cycles { 1u64 } else { std.num.max(1u64, last / 300) }
+        s.step = std.num.min(last, s.step + stride * s.speed)
+        if s.step == last {
+            if s.phase == .Prune { s.phase = .Weigh; s.step = 0 }
+            else if s.phase == .Weigh { s.phase = .Cancel; s.step = 0 }
+            else { s.playing = false }
+        }
+        return
+    }
+    s.generation += 1
+    let playing = s.playing
+    s.playing = false
+    match m {
+        .Page(page) => { s.phase = page; s.step = 0 }
+        .Seek(t) => s.step = std.num.min(last, std.f32.round(t).to_u64())
+        .Next => s.step = std.num.min(last, s.step + 1)
+        .Prev => s.step = s.step.saturating_sub(1)
+        .Replay => { s.phase = .Prune; s.step = 0; s.playing = true }
+        .Speed => { s.speed = if s.speed == 1 { 3 } else { 1 }; s.playing = playing }
+        .Play => {
+            if s.step == last { s.step = 0 }
+            s.playing = !playing
+        }
+        _ => ()
+    }
+}

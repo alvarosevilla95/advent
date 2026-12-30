@@ -1,0 +1,53 @@
+namespace advent.day07.caldera
+
+priv fn vertex_shader() -> str {
+    """
+    #version 300 es
+    precision highp float;
+    layout(location=0) in vec4 ends;
+    layout(location=1) in vec4 color;
+    layout(location=2) in float radius;
+    uniform vec2 viewport;
+    out vec4 rgba;
+    out vec3 local;
+    out float r;
+    void main(){
+        vec2 d=ends.zw-ends.xy;
+        float len=length(d);
+        vec2 u=len>0.0?d/len:vec2(1,0);
+        float pad=radius+1.0;
+        float x=(gl_VertexID&1)==0?-pad:len+pad;
+        float y=(gl_VertexID&2)==0?-pad:pad;
+        vec2 pixel=ends.xy+x*u+y*vec2(-u.y,u.x);
+        gl_Position=vec4((2.0*pixel/viewport-1.0)*vec2(1,-1),0,1);
+        local=vec3(x,y,len);rgba=color;r=radius;
+    }
+    """
+}
+
+priv fn fragment_shader() -> str {
+    """
+    #version 300 es
+    precision highp float;
+    in vec4 rgba;
+    in vec3 local;
+    in float r;
+    uniform bool showMesh;
+    out vec4 frag;
+    void main(){
+        float d=length(vec2(local.x-clamp(local.x,0.0,local.z),local.y));
+        float aa=max(fwidth(d)*0.55,0.25);
+        float alpha=rgba.a*(1.0-smoothstep(r-aa,r+aa,d));
+        if(showMesh){
+            // Distance to the perimeter and the strip's shared diagonal.
+            vec2 size=vec2(local.z+2.0*(r+1.0),2.0*(r+1.0));
+            vec2 p=local.xy+vec2(r+1.0);
+            vec2 border=min(p,size-p);
+            float diag=abs(dot(p/size,vec2(1.0))-1.0)/length(1.0/size);
+            float edge=min(diag,min(border.x,border.y));
+            alpha=rgba.a*(1.0-0.94*smoothstep(0.22,0.72,edge));
+        }
+        frag=vec4(rgba.rgb*alpha,alpha);
+    }
+    """
+}

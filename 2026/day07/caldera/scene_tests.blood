@@ -1,0 +1,59 @@
+namespace advent.day07.caldera
+
+test "the click distance clamps to either endpoint and handles a dot" {
+    let a = XY { x: 0.0, y: 0.0 }
+    let b = XY { x: 100.0, y: 0.0 }
+    assert distance_squared(XY { x: 50.0, y: -2.0 }, a, b) == 4.0
+    assert distance_squared(XY { x: -3.0, y: 4.0 }, a, b) == 25.0
+    assert distance_squared(XY { x: 103.0, y: 4.0 }, a, b) == 25.0
+    assert distance_squared(XY { x: 3.0, y: 4.0 }, a, a) == 25.0
+}
+
+test "both sides of the parallel pair remain selectable after zoom and pan" {
+    let s = initial(advent.day07.trace(demo())?)
+    let c = Camera { w: 800.0, h: 600.0, zoom: 1.5, dx: 19.0, dy: -32.0 }
+    let (_, r) = web_scale(s.graph, c)
+    update(mut s, .Page(.Cancel))
+    let bends = Vec.new<(u64, XY)>()
+    scene(s,c,r) { mark =>
+        if mark is .Wire(i, _, b, _) {
+            if s.graph.edges[i].bend != 0 && (bends.is_empty() || bends[bends.len()-1].0 != i) {
+                bends.push((i,b))
+            }
+        }
+    }
+    assert bends.len() == 2
+    for (i, p) in bends {
+        assert pick(s,c,p) == (i+1).to_i32()
+    }
+    update(mut s, .Page(.Cycles))
+    for (_, p) in bends { assert pick(s,c,p) == 1i32 }
+    assert pick(s,c,XY { x: -5000.0, y: -5000.0 }) == -1i32
+}
+
+test "the graph batch contains exactly the Canvas instances, including after buffer reuse" {
+    let s = initial(advent.day07.trace(demo())?)
+    let c = Camera { w: 800.0, h: 600.0 }
+    let data = instances(s,c)
+    assert data.len() > 0 && data.len() % 36 == 0
+    let cold = commands(data.view_of(),c,1.0,false,0)
+    let warm = commands(data.view_of(),c,1.0,false,data.len().to_u32())
+    assert cold.len() > warm.len()
+    // BWGL's arena ends in the instance bytes followed by the two uniform names.
+    let suffix = "viewportshowMesh"
+    for batch in [cold.view_of(), warm.view_of()] {
+        let first = batch.len - suffix.len() - data.len()
+        for i in 0..data.len() { assert batch[first+i] == data[i] }
+    }
+}
+
+test "an unvisited component is never the row removed at step zero" {
+    let s = initial(advent.day07.trace("X is at 1,2\nA is +1,+1 from B\nB is -1,-1 from A")?)
+    assert s.graph.dropped == 0 && s.graph.visits == 1
+    update(mut s, .Page(.Prune))
+    let highlights = 0u64
+    scene(s, Camera { w: 800.0, h: 600.0 }, 4.0) { mark =>
+        if mark is .Focus(_) { highlights += 1 }
+    }
+    assert highlights == 0
+}

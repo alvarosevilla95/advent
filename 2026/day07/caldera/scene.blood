@@ -1,0 +1,104 @@
+namespace advent.day07.caldera
+
+priv const BG: u32 = 0x10141d
+priv const CREAM: u32 = 0xfff1d9
+priv const HOT: u32 = 0xff9052
+priv const SEA: u32 = 0x64ddce
+priv const GOLD: u32 = 0xffdc71
+priv const MUTED: u32 = 0x657590
+priv const DIM: u32 = 0x3d495e
+priv const VIOLET: u32 = 0xbf8aff
+
+@derive(Copy)
+priv struct XY { x: f32, y: f32 }
+
+@derive(Copy)
+priv struct Camera {
+    w: f32, h: f32
+    zoom: f32 = 1.0
+    dx: f32 = 0.0
+    dy: f32 = 0.0
+}
+
+priv fn project(c: Camera, n: advent.day07.TraceNode) -> XY {
+    XY { x: c.w*(0.5+0.425*n.x*c.zoom)+c.dx, y: c.h*(0.5+0.426*n.y*c.zoom)+c.dy }
+}
+
+@derive(Copy)
+priv enum Mark {
+    Wire(u64, XY, XY, WireStyle)
+    Node(XY, u32)
+    Focus(XY)
+    Root(XY)
+}
+
+@derive(Copy, Eq)
+priv enum WireStyle { Pending, Dim, Hot, Cool, Selected }
+
+priv fn wire_color(style: WireStyle) -> u32 {
+    match style {
+        .Pending => MUTED
+        .Dim => DIM
+        .Hot => HOT
+        .Cool => SEA
+        .Selected => GOLD
+    }
+}
+
+priv fn edge_style(s: Player, i: u64) -> WireStyle {
+    let e = s.graph.edges[i]
+    let visit = s.graph.nodes[e.b].visit
+    match s.phase {
+        .Prune => .Pending
+        .Weigh => if visit == s.step { .Selected } else if visit < s.step { .Hot } else { .Dim }
+        .Cancel => if i+1 == s.step { .Selected } else if i < s.step { .Dim } else { .Cool }
+        .Cycles => {
+            if !s.graph.cycles.is_empty() && s.graph.cycles[s.step].contains(i) { .Selected }
+            else if e.in_cycle { .Hot } else { .Cool }
+        }
+    }
+}
+
+// Emit in painter's order. The native and web backends choose their own
+// stroke widths, glyphs and effects without reinterpreting the algorithm.
+priv fn scene(s: Player, c: Camera, radius: f32, emit: |Mark| -> ()) {
+    let g = s.graph
+    let pos = Vec.with_capacity<XY>(g.nodes.len())
+    for n in g.nodes { pos.push(project(c,n)) }
+    let focus = Vec.new<u64>()
+    for i in 0..g.edges.len() {
+        let e = g.edges[i]
+        let a = pos[e.a]
+        let b = pos[e.b]
+        let style = edge_style(s, i)
+        if style == .Selected && s.phase != .Weigh {
+            if !focus.contains(e.a) { focus.push(e.a) }
+            if !focus.contains(e.b) { focus.push(e.b) }
+        }
+        if e.bend == 0 { emit(.Wire(i, a, b, style)); continue }
+        // Keep parallel edges distinct even at low zoom.
+        let len = std.num.max(0.01f32, std.f32.hypot(b.x-a.x,b.y-a.y))
+        let offset = e.bend.to_f32() * std.num.clamp(len * 0.40, radius * 1.9, 23.0) / len
+        let mid = XY { x: (a.x+b.x)*0.5+(a.y-b.y)*offset, y: (a.y+b.y)*0.5+(b.x-a.x)*offset }
+        emit(.Wire(i, a, mid, style))
+        emit(.Wire(i, mid, b, style))
+    }
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        if n.visit == 0 {
+            if s.phase == .Prune && n.drop_at > s.step { emit(.Node(pos[i], VIOLET)) }
+            if s.phase == .Prune && s.step > 0 && n.drop_at == s.step { focus.push(i) }
+            continue
+        }
+        let color = match s.phase {
+            .Prune => SEA
+            .Weigh => if n.visit > s.step { MUTED } else if n.weight > 0 { HOT } else { SEA }
+            .Cancel => if s.step > 0 && n.visit <= g.nodes[g.edges[s.step-1].b].visit { MUTED } else { CREAM }
+            .Cycles => CREAM
+        }
+        emit(.Node(pos[i], color))
+        if s.phase == .Weigh && s.step == n.visit { focus.push(i) }
+    }
+    for i in focus { emit(.Focus(pos[i])) }
+    emit(.Root(pos[g.root]))
+}

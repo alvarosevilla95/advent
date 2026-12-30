@@ -1,8 +1,5 @@
 namespace advent.day07.caldera
 
-@derive(Copy)
-priv struct XY { x: f32, y: f32 }
-
 // Two triangles share a diagonal. For a segment, the short side follows
 // the perpendicular (-dy, dx) normalized to the requested half-width.
 priv fn quad(mut out: Vec<ui.engine.TriInst>, a: XY, b: XY, c: XY, d: XY, color: u32) {
@@ -27,56 +24,17 @@ priv fn diamond(mut out: Vec<ui.engine.TriInst>, p: XY, r: f32, color: u32) {
 priv fn geometry(s: Player, w: f32, h: f32) -> Vec<ui.engine.TriInst> {
     let g = s.graph
     let out = Vec.with_capacity<ui.engine.TriInst>(g.nodes.len()*2 + g.edges.len()*4 + 8)
-    let positions = Vec.with_capacity<XY>(g.nodes.len())
-    for n in g.nodes {
-        positions.push(XY { x: w*(0.5+0.423*n.x), y: h*(0.5+0.423*n.y) })
-    }
     let r = if g.visits < 32 { 6.0f32 } else { std.num.clamp(w/270.0,2.1f32,4.0f32) }
-    for i in 0..g.edges.len() {
-        let e = g.edges[i]
-        let a = positions[e.a]
-        let b = positions[e.b]
-        let visit = g.nodes[e.b].visit
-        let muting = s.phase == .Cancel && i < s.step
-        let active = match s.phase {
-            .Prune => false
-            .Weigh => visit == s.step
-            .Cancel => i + 1 == s.step
-            .Cycles => !g.cycles.is_empty() && g.cycles[s.step].contains(i)
+    scene(s, Camera { w, h }, r) { mark =>
+        match mark {
+            .Wire(_, a, b, style) => segment(mut out, a, b, if style == .Selected { 2.7f32 } else { 0.92f32 }, wire_color(style))
+            .Node(p, ink) => diamond(mut out, p, r, ink)
+            .Focus(p) => diamond(mut out, p, r*2.1, GOLD)
+            .Root(p) => {
+                diamond(mut out, p, r*2.6, HOT)
+                diamond(mut out, p, r*1.2, CREAM)
+            }
         }
-        let normal = match s.phase {
-            .Prune => 0x637187u32
-            .Weigh => if visit <= s.step { HOT } else { DIM }
-            .Cancel => if muting { DIM } else { SEA }
-            .Cycles => if e.in_cycle { HOT } else { SEA }
-        }
-        let ink = if active { GOLD } else { normal }
-        let radius = if active { 2.7f32 } else { 0.92f32 }
-        if e.bend != 0 {
-            let len = std.num.max(0.01f32, std.f32.hypot(b.x-a.x,b.y-a.y))
-            let offset = e.bend.to_f32() * std.num.clamp(len * 0.44, r * 1.9, 36.0) / len
-            let mid = XY { x: (a.x+b.x)*0.5+(a.y-b.y)*offset, y: (a.y+b.y)*0.5+(b.x-a.x)*offset }
-            segment(mut out, a, mid, radius, ink)
-            segment(mut out, mid, b, radius, ink)
-        } else { segment(mut out, a, b, radius, ink) }
     }
-    for i in 0..g.nodes.len() {
-        let n = g.nodes[i]
-        if n.visit == 0 {
-            if s.phase == .Prune && n.drop_at > s.step { diamond(mut out, positions[i], r, VIOLET) }
-            if s.phase == .Prune && s.step > 0 && n.drop_at == s.step { diamond(mut out, positions[i], r*2.0, GOLD) }
-            continue
-        }
-        let color = match s.phase {
-            .Prune => SEA
-            .Weigh => if n.visit > s.step { DIM } else if n.weight > 0 { HOT } else { SEA }
-            .Cancel => FOG
-            .Cycles => CREAM
-        }
-        let active = s.phase == .Weigh && s.step == n.visit
-        diamond(mut out, positions[i], if active { r*2.1 } else { r }, if active { GOLD } else { color })
-    }
-    diamond(mut out, positions[g.root], r*2.6, HOT)
-    diamond(mut out, positions[g.root], r*1.2, CREAM)
     out
 }

@@ -742,8 +742,11 @@ open .blood/day07/caldera.html
 ```
 
 Both use the [eight-line demo](day07/caldera/source.blood) if there is no
-local input. The web page embeds the verified recording and the answer, so
-keep a personal export private. It works offline and includes a demo switch.
+local input. The [exporter](day07/caldera/export/main.blood) invokes
+`blood build` using the Nix shell's Wasm linker and bundles the result into
+the HTML. Both browser renderers require WebAssembly. The web page embeds
+the verified recording and the answer, so keep a personal export private.
+It works offline and includes a demo switch.
 The recording contains no original location names or input lines.
 
 - **Replay** walks through pruning, BFS and cancellation. Pause with Space,
@@ -789,20 +792,39 @@ uses pairwise repulsion, quadratic in the number of active vertices per
 iteration, outside the linear solver benchmark. Positions are diagram
 coordinates. They have no relationship to the locations in the puzzle.
 
-1. [Native](day07/caldera/mesh.blood) builds a strip around each segment
-   using its perpendicular. Two triangles cover the strip. Each
-   `ui.engine.TriInst` is a 64-byte record containing positions, vertex
-   colours and metadata. `v.tris` hands a slice to Blood's UI renderer.
-   The live byte count measures triangle records only, excluding UI,
-   font textures and any further copies the backend makes.
-2. [Web](day07/caldera/renderer.js) reads the same Blood recording. The
-   JavaScript host packs two endpoints, a colour and a radius into nine
-   floats per instance. WebGL 2 advances those attributes once per instance.
-   The vertex shader expands one record to four corners. The fragment
-   shader computes distance to the segment for rounded ends and antialiasing.
-   One instanced draw covers the graph. Labels and the inset are separate.
-   Without WebGL 2, Canvas 2D draws the same records.
+The [shared scene](day07/caldera/scene.blood) projects nodes, bends parallel
+edges apart, selects the current step and emits marks in drawing order.
+For example, one straight edge emits a single `Wire`. Each backend decides
+how to turn that mark into pixels.
 
-Run `blood test day07/caldera` for loop, playback and native scene checks.
+1. [Native](day07/caldera/mesh.blood) builds two triangles around the
+   segment using its perpendicular. `v.tris` passes a slice of 64-byte
+   `ui.engine.TriInst` records to Blood's UI renderer. The byte counter
+   excludes UI, font textures and any further copies the backend makes.
+2. [Web](day07/caldera/wasm.blood) decodes the recording once per source
+   switch. [Blood](day07/caldera/gpu.blood) packs the endpoints, RGBA and
+   radius into nine floats per instance, adding translucent marks for glow.
+   It encodes a `web.GpuBuf` batch with one instanced draw for the graph.
+   The [vertex shader](day07/caldera/shaders.blood) expands each mark to a
+   quad. The fragment shader computes distance to the segment for rounded
+   ends and antialiasing. A dot is a segment of length zero.
+
+[JavaScript](day07/caldera/renderer.js) passes the batch to blood-web's
+WebGL 2 runtime. Without WebGL 2, Canvas 2D reads the same instance records
+directly. The browser still handles playback timing, controls and the
+magnified inset. [Picking](day07/caldera/picking.blood) uses the actual
+segments emitted by Blood, so each side of a bent pair can be selected.
+
+Keep [the vendored runtime](day07/caldera/vendor/blood-gpu.min.js) and its
+[license](day07/caldera/vendor/LICENSE.blood-web) in sync with the web
+dependency. The [upstream file](https://github.com/anomalyco/blood-web/blob/3f1b2592314d5529a44578bd515bc5dcc8f164f1/js/blood-gpu.min.js)
+has SHA-256 `b748dca7bf14ebfdc94b0f1a5dcd48620bf8e5bafc77f46ccae50b85e45f8a29`.
+
+Run `blood test day07/caldera` for the recording, native controls, picking
+and the instance bytes sent to each browser renderer. To exercise both
+ends of the browser bridge, switch to the demo, select Cancel, zoom in,
+click each side of a parallel pair and toggle Mesh. The footer identifies
+the active renderer. Repeat with WebGL disabled to exercise Canvas 2D.
+
 On macOS, render a Metal frame without opening a window with
 `blood run advent.day07.caldera.main --release -- --headless-render /tmp/caldera.png --frames 3`.

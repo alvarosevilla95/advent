@@ -505,11 +505,17 @@ libraries support when we get there.
 
 [Day 7's graph](README.md#caldera--an-equation-graph-on-the-gpu) takes us
 from Blood triangle instances to a small WebGL vertex and fragment shader.
+A [shared scene](day07/caldera/scene.blood) emits wires and nodes.
+Native Blood turns them into triangles. The same scene compiled to Wasm
+feeds [blood-web's GPU command buffer](day07/caldera/gpu.blood).
+A useful check on this boundary came from clicking a bent wire. The old
+picker used the midpoint of an imaginary straight line. The new one
+measures distance to the very segments we draw.
 Keep these for the next puzzles that suggest them.
 
 - Start from the mesh view. Write a custom Blood GPU pipeline, inspect
   buffer layouts and compare CPU updates with shader-driven motion.
-- Try compute shaders for a simulation, keeping a tiny CPU reference for
+- Try WebGPU compute shaders for a simulation, keeping a tiny CPU reference for
   differential tests. Measure the cost of transferring state each frame.
 - Move into 3D with a camera, perspective projection, a depth buffer,
   normals and lighting. Compare the interactive pipeline with Bloodshot.
