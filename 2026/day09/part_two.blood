@@ -1,0 +1,90 @@
+namespace advent.day09
+
+@derive(Copy, Show)
+pub struct Unresolved { remaining: u64 }
+
+priv fn points(tile: u8, direction: u8) -> bool {
+    tile != DAMAGED && (tile & direction) != 0
+}
+
+priv fn connect(mut sets: UnionFind, a: u64, b: u64, total: u64, stride: u64) fails { InvalidBoard } {
+    if unite(mut sets, a, b) { return }
+    let root = find(mut sets, a)
+    if sets.size[root] != total {
+        fail InvalidBoard { x: a % stride - 1, y: a / stride - 1 }
+    }
+}
+
+priv fn connections(board: Board, total: u64) -> UnionFind fails { InvalidBoard } {
+    let sets = union_find(board.cells.len())
+    // Visit each edge once, even when the only evidence comes from the far end.
+    for i in 0..board.cells.len() {
+        let tile = board.cells[i]
+        if tile == WALL { continue }
+        let east = i + 1
+        let south = i + board.stride
+        if points(tile, EAST) || points(board.cells[east], WEST) {
+            connect(mut sets, i, east, total, board.stride)?
+        }
+        if points(tile, SOUTH) || points(board.cells[south], NORTH) {
+            connect(mut sets, i, south, total, board.stride)?
+        }
+    }
+    sets
+}
+
+priv fn repair_gap(mut board: Board, mut sets: UnionFind, i: u64, total: u64) -> bool
+    fails { InvalidBoard }
+{
+    let stride = board.stride
+    let clues = clues_at(board, i)
+    let neighbours = [
+        (i - stride, NORTH), (i + 1, EAST), (i + stride, SOUTH), (i - 1, WEST),
+    ]
+    let root = find(mut sets, i)
+    if sets.size[root] < total {
+        for (j, direction) in neighbours {
+            if board.cells[j] == DAMAGED && find(mut sets, j) == root {
+                clues.blocked = clues.blocked | direction
+            }
+        }
+    }
+    match deduce(clues.required, clues.blocked) {
+        .Unknown => false
+        .Forced(shape) => {
+            board.cells[i] = shape
+            // Known neighbours already contributed their edges.
+            for (j, direction) in neighbours {
+                if board.cells[j] == DAMAGED && (shape & direction) != 0 {
+                    connect(mut sets, i, j, total, stride)?
+                }
+            }
+            true
+        }
+        .Contradiction => fail InvalidBoard { x: i % stride - 1, y: i / stride - 1 }
+    }
+}
+
+priv fn finish_circuit(mut board: Board) fails { InvalidBoard, Unresolved } {
+    let total = 0u64
+    let gaps: Vec<u64> = []
+    for i in 0..board.cells.len() {
+        if board.cells[i] != WALL { total += 1 }
+        if board.cells[i] == DAMAGED { gaps.push(i) }
+    }
+    if total == 0 { fail InvalidBoard { x: 0, y: 0 } }
+    let sets = connections(board, total)?
+    while gaps.len() > 0 {
+        // Compact in place. The write index can never overtake the read index.
+        let remaining = 0u64
+        for k in 0..gaps.len() {
+            let i = gaps[k]
+            if !repair_gap(mut board, mut sets, i, total)? {
+                gaps[remaining] = i
+                remaining += 1
+            }
+        }
+        if remaining == gaps.len() { fail Unresolved { remaining } }
+        gaps.truncate(remaining)
+    }
+}

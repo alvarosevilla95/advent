@@ -896,14 +896,23 @@ the typo that exposed a test gap and the arithmetic change no test can detect.
 
 ## Day 9 · Peaceful Parlor
 
-`blood run advent.day09.main --release` prints the Part 1 score, using
+`blood run advent.day09.main --release` prints both scores, using
 the example until you download the input. The [solver](day09/solver.blood)
 pushes newly repaired tiles onto a stack. Each tile changes at most once
 and only its four neighbours need another look. A queue works too.
 
+[Part 2](day09/part_two.blood) visits each east and south edge once.
+Either endpoint can establish the connection. [Union-find](day09/union_find.blood)
+tracks which tiles already share a path. An edge that would close a loop
+before it spans all traces becomes a blocked direction for Part 1's rule.
+Each pass keeps only the remaining gaps. If a pass makes no progress,
+the solver returns `Unresolved` with the gap count.
+
 Run `blood test day09` for the examples and all 256 pairs of direction
 masks. Run `blood test day09 --tag vm --engine vm --seeds 1000` to compare
-the stack, queue and both sweep orders on [damaged rings](day09/solver_tests.blood).
+repair orders on [damaged rings](day09/solver_tests.blood), check unions
+against a relabelling model and [reveal extra traces](day09/part_two_tests.blood)
+in the two example circuits.
 
 With the real input, `blood run advent.day09.compare.main --release`
 [compares the repaired boards](day09/bench.blood) and times each strategy.

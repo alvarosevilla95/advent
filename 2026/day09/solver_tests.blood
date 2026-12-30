@@ -41,19 +41,22 @@ test "a complete ring needs no repairs and counts all original traces" {
     check_example(ring, ring, 50104)?
 }
 
+priv fn larger_example() -> str {
+    """
+    ..........
+    .|.F..|...
+    ..|....-..
+    ...L.F-..J
+    L...#...-.
+    .....-...|
+    ..7#L..|..
+    |.........
+    ..||..-.-.
+    ..........
+    """
+}
+
 test "the larger example reaches the same board from either direction" {
-    let input = """
-        ..........
-        .|.F..|...
-        ..|....-..
-        ...L.F-..J
-        L...#...-.
-        .....-...|
-        ..7#L..|..
-        |.........
-        ..||..-.-.
-        ..........
-        """
     let expected = """
         F7F-.....7
         |||F..|L..
@@ -66,7 +69,7 @@ test "the larger example reaches the same board from either direction" {
         ||||..---7
         LJLJL----J
         """
-    check_example(input, expected, 1853455)?
+    check_example(larger_example(), expected, 1853455)?
 }
 
 test "a later deduction can force a tile already visited" {

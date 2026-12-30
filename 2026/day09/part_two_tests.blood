@@ -1,0 +1,96 @@
+namespace advent.day09
+
+priv fn small_loop() -> str {
+    """
+    F-7#F7
+    L7|FJ|
+    FJLJFJ
+    L7F7L7
+    FJ|L7|
+    L-J#LJ
+    """
+}
+
+priv fn large_loop() -> str {
+    """
+    F7F-7F7F-7
+    |||FJ||L7|
+    ||||FJL-J|
+    |LJLJF---J
+    L--7#L---7
+    F--JF-7F7|
+    |F7#L7||||
+    |||F7|LJLJ
+    |||||L---7
+    LJLJL----J
+    """
+}
+
+priv fn check_loop(input: str, expected: str, cost: u64)
+    fails { InvalidBoard, Unresolved, std.Overflow }
+{
+    let board = parse(input)?
+    repair(mut board)?
+    finish_circuit(mut board)?
+    assert board.cells == parse(expected)?.cells
+    assert print_time(board)? == cost
+}
+
+test "both examples close exactly one circuit" {
+    check_loop(example(), small_loop(), 662985)?
+    check_loop(larger_example(), large_loop(), 2663193)?
+}
+
+test "a gap can learn an edge from the right or below, but never from another gap alone" {
+    let board = parse("..7\nL..")?
+    let sets = connections(board, 6)?
+    let a = board.stride + 1
+    let b = a + 1
+    let left = find(mut sets, a)
+    let right = find(mut sets, b)
+    assert left != right
+    assert find(mut sets, a + board.stride) == left
+    assert find(mut sets, b + 1) == right
+    assert sets.size[left] == 3
+    assert sets.size[right] == 3
+}
+
+test "the last edge of a complete circuit is legal, two separate loops are not" {
+    let single = parse("F7\nLJ")?
+    finish_circuit(mut single)?
+    let pair = parse("F7F7\nLJLJ")?
+    let rejected = try {
+        finish_circuit(mut pair)?
+        false
+    } catch {
+        InvalidBoard { .. } => true
+        _ => ?
+    }
+    assert rejected
+}
+
+test "a stalled board reports the remaining gaps instead of guessing" {
+    let board = parse("....\n....\n....\n....")?
+    repair(mut board)?
+    let remaining = try {
+        finish_circuit(mut board)?
+        0u64
+    } catch {
+        Unresolved { remaining } => remaining
+        _ => ?
+    }
+    assert remaining == 12
+}
+
+@tag("vm")
+test "revealing more correct traces preserves the completed circuit" (seed: u64, mut t: std.Tape) {
+    let (input, solution) = if t.bool() { (example(), small_loop()) } else { (larger_example(), large_loop()) }
+    let board = parse(input)?
+    let target = parse(solution)?
+    for i in 0..board.cells.len() {
+        if board.cells[i] == DAMAGED && t.bool() { board.cells[i] = target.cells[i] }
+    }
+    repair(mut board)?
+    finish_circuit(mut board)?
+    assert board.cells == target.cells
+}
