@@ -30,8 +30,9 @@ priv fn instruction(text: str) -> Instruction fails { std.NotFound, std.Malforme
 
 // References can point forward or outside the set of defined locations.
 priv fn parse(input: str) -> Map<str, Instruction> fails { std.NotFound, std.Malformed, std.Overflow } {
-    let rules = Map.new<str, Instruction>()
-    for line in std.text.lines_views(input) {
+    let lines = std.text.lines_views(input)
+    let rules = Map.with_capacity<str, Instruction>(lines.len())
+    for line in lines {
         let pair = line.split_once(" is ")?
         let rule = instruction(pair.after)?
         rules.insert(move pair.before, move rule)

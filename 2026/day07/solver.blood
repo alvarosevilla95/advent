@@ -15,13 +15,13 @@ priv layer Silent: Observer {
 }
 
 @derive(Show)
-priv struct UndefinedLocation { name: str }
+pub struct UndefinedLocation { name: str }
 
 @derive(Show)
-priv struct Cycle { name: str }
+pub struct Cycle { name: str }
 
 @derive(Copy, Show)
-priv struct HalfStep {}
+pub struct HalfStep {}
 
 // Split before adding so even the midpoint of two i64.MAX values fits.
 priv fn midpoint(a: i64, b: i64) -> i64 fails { HalfStep } {

@@ -1,0 +1,36 @@
+namespace advent.day07
+
+priv fn report(label: str, stats: std.perf.BenchStats)
+    needs { std.sys.Stdio } fails { std.sys.IoError }
+{
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
+    let allocs = stats.allocs_per_iter
+    let bytes = stats.heap_bytes_per_iter
+    std.sys.Stdio.write_out("$label  $median µs (median)  $allocs allocations  $bytes bytes\n")?
+}
+
+priv fn check_answer(p: Point, expected: Point) {
+    assert p.x.black_box() == expected.x && p.y.black_box() == expected.y
+}
+
+pub fn compare_input(input: str)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.NotFound, std.Overflow, UndefinedLocation, Cycle, HalfStep }
+{
+    let rules = parse(input)?
+    let expected = part_one(rules)?
+    std.sys.Stdio.write_out("Part 1  ${expected.x},${expected.y}\n")?
+
+    let config = std.perf.BenchConfig { samples: 31 }
+    let parsing = std.perf.Bencher.with_config("parse", config)
+    while parsing.step() { assert parse(input)?.len().black_box() == rules.len() }
+    report("parse", parsing.finish().stats)?
+
+    let evaluation = std.perf.Bencher.with_config("evaluate", config)
+    while evaluation.step() { check_answer(part_one(rules)?, expected) }
+    report("evaluate", evaluation.finish().stats)?
+
+    let combined = std.perf.Bencher.with_config("parse + evaluate", config)
+    while combined.step() { check_answer(part_one(parse(input)?)?, expected) }
+    report("parse + evaluate", combined.finish().stats)?
+}
