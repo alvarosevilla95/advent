@@ -1,0 +1,60 @@
+namespace advent.day07
+
+test "the puzzle example leaves H free and isolates SHOVEL" {
+    // Original line order. Each midpoint gives 2*middle - left - right = 0.
+    let m: Vec<i64> = [
+        // A   B   C   D   E   F   G   H   S       x      y
+           1,  0,  0,  0,  0,  0,  0,  0,  0,  10606, 13707,
+          -1,  1,  0,  0,  0,  0,  0,  0,  0,     17,  -161,
+           0,  0,  1, -1,  0,  0,  0,  0,  0,    -91,    60,
+           0,  0,  0,  0,  1,  0,  0,  0,  0,  10379, 13888,
+           0,  0,  0,  0,  0,  0,  1, -1,  0,      0,     0,
+           0,  0, -1,  0,  0, -1,  0,  0,  2,      0,     0,
+           0,  0,  0,  0,  0,  1,  0,  0,  0,   9960, 13817,
+           0, -1,  0,  2, -1,  0,  0,  0,  0,      0,     0,
+    ]
+    let pivots = bareiss(mut m.view_of_mut(), 11)?
+    assert pivots == [0u64, 1, 2, 3, 4, 5, 6, 8]
+    let last = m.slice(7 * 11, 8 * 11)
+    for j in 0..8 { assert last[j] == 0 }
+    assert last[8] != 0
+    assert last[9] == last[8] * 10185
+    assert last[10] == last[8] * 13797
+}
+
+test "skipping free B preserves the pivot row and divisor for C and X" {
+    // A - B = (2,3), C = (3,5), X = (8,21). Scale the first equation
+    // by two so resetting the divisor to one would change the last row.
+    let m: Vec<i64> = [
+        2, -2, 0, 0, 4, 6,
+        1, -1, 1, 0, 5, 8,
+        0,  0, 1, 1, 11, 26,
+    ]
+    let pivots = bareiss(mut m.view_of_mut(), 6)?
+    assert pivots == [0u64, 2, 3]
+    assert m == [
+        2i64, -2, 0, 0, 4, 6,
+        0,     0, 2, 0, 6, 10,
+        0,     0, 0, 2, 16, 42,
+    ]
+}
+
+test "row swaps carry both coordinates and neither coordinate can become a pivot" {
+    let m: Vec<i64> = [
+         0, 1,  4,  5,
+        -1, 1,  1, -2,
+         0, 0,  0,  3,
+    ]
+    let pivots = bareiss(mut m.view_of_mut(), 4)?
+    assert pivots == [0u64, 1]
+    assert m == [
+        -1i64,  1,  1, -2,
+         0,    -1, -4, -5,
+         0,     0,  0, -3,
+    ]
+}
+
+test "a Bareiss intermediate product that cannot fit fails before wrapping" {
+    let m: Vec<i64> = [2, 0, 0, 0, std.i64.MAX, 0]
+    assert (try bareiss(mut m.view_of_mut(), 3)).is_err()
+}
