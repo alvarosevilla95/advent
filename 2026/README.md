@@ -702,8 +702,9 @@ coefficient. Arithmetic is still checked and can overflow on other inputs.
 
 Run `blood test day07` for the examples and the evaluation counts. For a
 longer run, `blood test day07 --tag vm --seeds 1000` checks [generated
-instructions](day07/generator_tests.blood) built backwards from a known answer
-and [shuffled equations](day07/part_two_tests.blood) with a free variable.
+instructions](day07/generator_tests.blood) built backwards from a known answer,
+[shuffled equations](day07/part_two_tests.blood) with a free variable and
+[cycle extraction](day07/caldera/trace_tests.blood) after shuffling the demo.
 
 With your input saved, run `blood run advent.day07.compare.main --release`.
 The [benchmark](day07/bench.blood) reads the file once outside the timer.
@@ -711,6 +712,23 @@ It times Part 1 parsing, evaluation with a fresh memo table, and both together
 in separate batches. Part 2 includes parsing, matrix construction and
 elimination. Each row reports the median over 31 samples, heap
 allocations per iteration and total bytes allocated per iteration.
+
+On the M5 Max with Blood 0.0.25, the median of five release runs on our
+input gave the following results. File I/O and visualization are excluded.
+Each row is measured independently.
+
+| Work per iteration | Median | Heap allocations | Bytes allocated |
+| --- | ---: | ---: | ---: |
+| Part 1 · Parse | 27.86 µs | 40 | 91,704 |
+| Part 1 · Evaluate | 2.82 µs | 20 | 33,272 |
+| Part 1 · Parse and evaluate | 30.61 µs | 60 | 124,976 |
+| Part 2 · Build and eliminate | 1,034.79 µs | 71 | 5,792,452 |
+| Part 2 · Build, BFS and verify | 43.77 µs | 64 | 162,380 |
+
+The sparse path took about 1/24 of the time and allocated about 1/36 of
+the bytes. Counting allocations alone would have hidden most of the
+difference. The dense matrix reserves space for every coefficient, while
+each sparse row needs room for at most three terms.
 
 ### Certifying X with BFS
 

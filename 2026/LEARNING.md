@@ -478,6 +478,67 @@ should we checkpoint state to balance memory against the cost of seeking?
   drop the namespace rewriting and `.blood.in` staging. Verify both
   solver tests and deterministic rendering after any simplification.
 
+### Day 7 · Lava Flows
+
+*Blood 0.0.25 · [Run the solvers and Caldera](README.md#day-7--lava-flows)*
+
+**What does one instruction mean?** In Part 1 it defines a location.
+We followed dependencies backwards from `SHOVEL`. An absent memo entry,
+`Visiting` and `Resolved(Point)` gave us the three states of a depth-first
+search. The [resolver](day07/solver.blood) saves a map index across
+recursive calls because an insertion can move the underlying storage.
+The index stays valid while we only append.
+
+**How do we test work we avoided?** The [generator](day07/generator_tests.blood)
+starts with the answer and grows instructions outwards. A tree never
+reuses a dependency, so a solver with the cache disabled could still pass.
+We gave two branches the same dependency and used a
+[counting layer](day07/solver_tests.blood) with `Cell<u64>` to observe one
+evaluation of each reachable name and zero of an unused name. In our
+ARM64 release experiment, the silent service and the generic trait both
+compiled away. The empty callback left an indirect `blr x9` in the resolver.
+
+**What changes if each line is an equation?** Now repeated definitions
+carry information. We kept every row and put `X` last so a pivot there
+isolates it without back substitution. An intermediate product overflowed
+in Bareiss elimination. [Cancelling common factors](day07/elimination.blood)
+before multiplying rows let us finish with checked `i64` arithmetic.
+The system had 791 equations, 887 variables and **96 free directions per
+coordinate**, yet every solution agreed on `X`.
+
+**Can we prove just the answer?** We [pruned](day07/equation_graph.blood)
+197 rows, tracking each name with a count and the XOR of its row indices.
+On the remaining graph, [BFS](day07/certificate.blood) propagated signed
+powers of two. Scaling by 64 gave integer weights. A separate verifier
+summed the original equations and checked every unwanted coefficient
+vanished. A [forged weight](day07/certificate_tests.blood) failed even
+when all the right-hand sides were zero. The certificate establishes
+what `X` must be **if a solution exists**. Dense elimination also checks
+for contradictions elsewhere, so it remains our default.
+
+**Where did the 96 freedoms go?** A spanning tree on 594 equations uses
+593 of the 689 edges. Each extra edge closes a loop. Send a change around
+that loop and every equation stays balanced. [Caldera](README.md#caldera--an-equation-graph-on-the-gpu)
+lets us move one such parameter and see why `X` stays put.
+
+**From a wire to a pixel.** A [shared Blood scene](day07/caldera/scene.blood)
+emits marks for native Metal and WebAssembly. On the web, one instanced
+draw expands each wire into a rectangle. The rasterizer interpolates local
+coordinates. The [fragment shader](day07/caldera/shaders.blood) measures
+distance to the segment, uses `fwidth` and Day 2's `smoothstep` to soften
+the edge, then outputs premultiplied colour. A zero-length wire draws a
+dot. The [picker](day07/caldera/picking.blood) uses the same geometry to
+tell the two sides of a bent pair apart.
+
+**One failure worth keeping.** Disabling WebGL exercised only one route to
+Canvas. A shader could fail to link while the host reported that it had
+processed commands. We checked for a linked program and deliberately broke
+a shader to verify that the fallback still drew the graph.
+
+**Question to keep.** Could we pair the fast certificate with a cheap
+constructive witness that a solution exists? Try assigning the free
+variables, solving along the tree and checking every original equation.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
@@ -491,7 +552,7 @@ libraries support when we get there.
 | A finite state space | Explore Tarjan's strongly connected components algorithm in Blood's liveness checker. Compare recursive and explicit stacks. |
 | A list that changes order | Revisit the O(n log n) longest increasing subsequence algorithm in [blood-web's reconciler](https://github.com/anomalyco/blood-web/blob/3f1b2592314d5529a44578bd515bc5dcc8f164f1/pkg/web/diff_lis.blood). Compare it with the quadratic dynamic program and count DOM moves. |
 | A batch of variable-length outputs | Try a parallel prefix sum (Blelloch scan) to assign each worker a disjoint output range. |
-| Repeated subproblems | Compare recursion, stateful loops and dynamic programming. When would code generation beat a compile-time table? |
+| Repeated subproblems | Compare Day 7's top-down memoization with a bottom-up table. Can we retain just the previous row? |
 | A large grid | Try the [CPU experiments](#cpu-experiments), including bitsets, cache locality and SIMD. |
 | Independent searches | Use channels directly, propagate cancellation into CPU loops and check concurrent histories against a sequential model with `verify.Spec.linearizable`. |
 | Several interchangeable strategies | Compare Day 4's static trait dispatch with runtime selection. Where do second-class closures get in the way? |
@@ -503,20 +564,17 @@ libraries support when we get there.
 
 ### GPU experiments after Caldera
 
-[Day 7's graph](README.md#caldera--an-equation-graph-on-the-gpu) takes us
-from Blood triangle instances to a small WebGL vertex and fragment shader.
-A [shared scene](day07/caldera/scene.blood) emits wires and nodes.
-Native Blood turns them into triangles. The same scene compiled to Wasm
-feeds [blood-web's GPU command buffer](day07/caldera/gpu.blood).
-A useful check on this boundary came from clicking a bent wire. The old
-picker used the midpoint of an imaginary straight line. The new one
-measures distance to the very segments we draw.
-Keep these for the next puzzles that suggest them.
-
-- Start from the mesh view. Write a custom Blood GPU pipeline, inspect
-  buffer layouts and compare CPU updates with shader-driven motion.
-- Try WebGPU compute shaders for a simulation, keeping a tiny CPU reference for
-  differential tests. Measure the cost of transferring state each frame.
+- Follow [Caldera's command buffer](day07/caldera/gpu.blood) through
+  Wasm memory, the JavaScript host and the GPU upload. Measure CPU
+  preparation and GPU execution separately. How much do the copies cost?
+- Try the [GPU service](https://github.com/anomalyco/blood/blob/427981f4d5a53da52eaa1f70b75170bd23c2de46/pkg/gpu/service.blood)
+  with `Gpu.Sim`. Follow linear handles through a compute pass, simulate
+  device loss and check which illegal state transitions fail to compile.
+- Try WebGPU and WGSL for a simulation. Keep a small CPU reference for
+  differential tests. Can positions stay on the GPU between steps?
+- Extend the capsule shader into signed distance fields, procedural
+  textures or ray marching. Try a playable scene with shared Blood
+  simulation and controls adapted to each host.
 - Move into 3D with a camera, perspective projection, a depth buffer,
   normals and lighting. Compare the interactive pipeline with Bloodshot.
 
