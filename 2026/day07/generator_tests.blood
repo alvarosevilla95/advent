@@ -1,0 +1,42 @@
+namespace advent.day07
+
+priv fn signed(n: i64) -> str {
+    if n < 0 { "$n" } else { "+$n" }
+}
+
+// Every subtree defines its requested position. A zero draw shrinks the
+// entire subtree to a literal without changing its parent's expectation.
+priv fn define_location(mut t: std.Tape, mut lines: Vec<str>, name: str, p: Point, depth: u64) {
+    let kind = if depth == 0 { 0 } else { t.pick(3) }
+    if kind == 0 {
+        lines.push("$name is at ${p.x},${p.y}")
+        return
+    }
+
+    let dx = t.int_span(-100, 100)
+    let dy = t.int_span(-100, 100)
+    let left = "${name}L"
+    let a = Point { x: p.x - dx, y: p.y - dy }
+    if kind == 1 {
+        lines.push("$name is ${signed(dx)},${signed(dy)} from $left")
+    } else {
+        let right = "${name}R"
+        let b = Point { x: p.x + dx, y: p.y + dy }
+        lines.push("$name is between $left and $right")
+        define_location(mut t, mut lines, right, b, depth - 1)
+    }
+    define_location(mut t, mut lines, left, a, depth - 1)
+}
+
+@tag("vm")
+test "shuffled location instructions lead back to the chosen shovel" (seed: u64, mut t: std.Tape) {
+    let expected = Point { x: t.int_span(-1000, 1000), y: t.int_span(-1000, 1000) }
+    let lines: Vec<str> = []
+    define_location(mut t, mut lines, "SHOVEL", expected, 5)
+    for i in 0..lines.len() { lines.swap(i, t.pick(i + 1)) }
+    let input = std.text.join(lines, "\n")
+    let actual = part_one(parse(input)?)?
+    if actual != expected {
+        std.test.fail_msg("Expected ${expected.x},${expected.y}, got ${actual.x},${actual.y}\n$input")
+    }
+}

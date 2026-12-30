@@ -25,6 +25,22 @@ test "both branches can share a dependency and ignore an unrelated cycle" {
     assert part_one(rules)? == Point { x: 1, y: -3 }
 }
 
+priv service Counter {
+    fn count(name: view str) -> u64 fails { std.NotFound };
+}
+
+priv layer Counting(move counts: Map<str, std.cell.Cell<u64>>): Observer, Counter {
+    fn evaluate(name: view str) {
+        let .Some(c) = counts.get_view(name) else { return }
+        c.set(c.get() + 1)
+    }
+
+    fn count(name: view str) -> u64 fails { std.NotFound } {
+        let .Some(c) = counts.get_view(name) else { fail std.NotFound {} }
+        c.get()
+    }
+}
+
 test "each reachable instruction is evaluated once even when both branches need it" {
     let rules = parse("""
         SHOVEL is between LEFT and RIGHT
@@ -35,16 +51,16 @@ test "each reachable instruction is evaluated once even when both branches need 
         UNUSED is at 8,9
         """)?
     let memo = Map.new<str, Visit>()
-    let counts = Map.new<str, u64>()
-    let point = resolve(rules, "SHOVEL", mut memo) { name =>
-        let _ = counts.update_or_insert(name.to_owned(), { => 1 }, { mut n => n += 1 })
-    }?
-    assert point == Point { x: 1, y: -3 }
-    for name in ["SHOVEL", "LEFT", "RIGHT", "BASE", "ORIGIN"] {
-        let n = counts.get(name) ?? 0
-        if n != 1 { std.test.fail_msg("Expected one evaluation of $name, got $n") }
+    let counts = Map.new<str, std.cell.Cell<u64>>()
+    for name in rules.keys_view() { counts.insert(name.clone(), std.cell.Cell.new(0u64)) }
+    provide { Counting(move counts) } {
+        assert resolve(rules, "SHOVEL", mut memo)? == Point { x: 1, y: -3 }
+        for name in ["SHOVEL", "LEFT", "RIGHT", "BASE", "ORIGIN"] {
+            let n = Counter.count(name)?
+            if n != 1 { std.test.fail_msg("Expected one evaluation of $name, got $n") }
+        }
+        assert Counter.count("UNUSED")? == 0
     }
-    assert counts.get_view("UNUSED").is_none()
 }
 
 test "a reachable cycle reports the location already being visited" {
@@ -78,6 +94,7 @@ test "a missing location matters once SHOVEL needs it" {
 test "exact midpoints handle signed extremes and reject half steps" {
     assert midpoint(std.i64.MAX, std.i64.MAX)? == std.i64.MAX
     assert midpoint(std.i64.MIN, std.i64.MIN)? == std.i64.MIN
+    assert midpoint(-1, -1)? == -1
     assert midpoint(-3, 1)? == -1
     assert (try midpoint(-1, 0)).is_err()
 }
