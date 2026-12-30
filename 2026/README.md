@@ -893,3 +893,27 @@ number of jumps grows so slowly.
 
 See [Lancet and Pathogen](day08/MUTATIONS.md) for the mutation runs,
 the typo that exposed a test gap and the arithmetic change no test can detect.
+
+## Day 9 · Peaceful Parlor
+
+`blood run advent.day09.main --release` prints the Part 1 score, using
+the example until you download the input. The [solver](day09/solver.blood)
+pushes newly repaired tiles onto a stack. Each tile changes at most once
+and only its four neighbours need another look. A queue works too.
+
+Run `blood test day09` for the examples and all 256 pairs of direction
+masks. Run `blood test day09 --tag vm --engine vm --seeds 1000` to compare
+the stack, queue and both sweep orders on [damaged rings](day09/solver_tests.blood).
+
+With the real input, `blood run advent.day09.compare.main --release`
+[compares the repaired boards](day09/bench.blood) and times each strategy.
+The first three rows include resetting a preallocated board. These are
+medians of five release runs of 31 samples each on the M5 Max using
+Blood 0.0.25, excluding file I/O.
+
+| Work per iteration | Median | Heap allocations |
+| --- | ---: | ---: |
+| Repeated sweeps | 802.01 µs | 0 |
+| Queue (`VecDeque`) | 220.99 µs | 22 |
+| Stack (`Vec`) | 179.36 µs | 12 |
+| Parse, repair with stack and score | 282.24 µs | 14 |

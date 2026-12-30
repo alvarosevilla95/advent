@@ -25,19 +25,32 @@ priv fn repair_by_sweeps(mut board: Board) fails { InvalidBoard } {
     while sweep(mut board)? != 0 {}
 }
 
-priv fn repair(mut board: Board) fails { InvalidBoard } {
-    // Queue the source of each change. A tile can become known only once.
-    let pending = std.VecDeque.new<u64>()
+// Store the source of each change. A tile can become known only once.
+priv fn propagate<W>(mut board: Board, mut pending: W,
+    push: (mut W, u64) -> (), pop: (mut W) -> Option<u64>) fails { InvalidBoard }
+{
     for i in 0..board.cells.len() {
-        if repair_at(mut board, i)? { pending.push_back(i) }
+        if repair_at(mut board, i)? { push(mut pending, i) }
     }
     let stride = board.stride
     loop {
-        let .Some(i) = pending.pop_front() else { break }
+        let .Some(i) = pop(mut pending) else { break }
         for neighbour in [i - stride, i + 1, i + stride, i - 1] {
-            if repair_at(mut board, neighbour)? { pending.push_back(neighbour) }
+            if repair_at(mut board, neighbour)? { push(mut pending, neighbour) }
         }
     }
+}
+
+priv fn repair_by_queue(mut board: Board) fails { InvalidBoard } {
+    let queue = std.VecDeque.new<u64>()
+    propagate(mut board, mut queue, { mut q, i => q.push_back(i) }, { mut q => q.pop_front() })?
+}
+
+priv fn repair(mut board: Board) fails { InvalidBoard } {
+    let stack: Vec<u64> = []
+    propagate(mut board, mut stack, { mut s, i => s.push(i) }, { mut s =>
+        try { Option.Some(s.pop()?) } catch { std.NotFound {} => .None }
+    })?
 }
 
 priv const COST: [u64; 16] = print_costs()

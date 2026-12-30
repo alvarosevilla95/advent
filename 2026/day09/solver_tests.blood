@@ -105,7 +105,7 @@ priv fn ring_tile(x: u64, y: u64, width: u64, height: u64) -> u8 {
 }
 
 @tag("vm")
-test "damaged rings reach the same fixed point by queue and both sweep orders" (seed: u64, mut t: std.Tape) {
+test "damaged rings reach the same fixed point by queue, stack and both sweep orders" (seed: u64, mut t: std.Tape) {
     let w = 2 + t.pick(4)
     let h = 2 + t.pick(4)
     let width = w * (1 + t.pick(3))
@@ -128,6 +128,9 @@ test "damaged rings reach the same fixed point by queue and both sweep orders" (
     repair(mut board)?
     assert board.cells[board.stride + 1] == (SOUTH | EAST)
 
+    let queue = parse(damaged)?
+    repair_by_queue(mut queue)?
+    assert board.cells == queue.cells
     let forward = parse(damaged)?
     let backwards = parse(damaged)?
     repair_by_sweeps(mut forward)?

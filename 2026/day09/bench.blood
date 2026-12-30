@@ -1,0 +1,53 @@
+namespace advent.day09
+
+priv fn report(label: str, stats: std.perf.BenchStats)
+    needs { std.sys.Stdio } fails { std.sys.IoError }
+{
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
+    std.sys.Stdio.write_out("$label  $median µs  ${stats.allocs_per_iter} allocations  ${stats.heap_bytes_per_iter} bytes\n")?
+}
+
+// Every timed repair starts with the same copy into an already allocated board.
+priv fn measure(label: str, source: Board, expected: Board, solve: (mut Board) -> () fails E)
+    needs { std.sys.Stdio } fails { std.sys.IoError, E }
+{
+    let cells = source.cells.view_of()
+    let board = Board { cells: cells.to_vec(), stride: source.stride }
+    let b = std.perf.Bencher.with_config(label, .{ samples: 31 })
+    while b.step() {
+        board.cells.copy_from_slice(0, cells, 0, cells.len())
+        solve(mut board)?
+    }
+    let stats = b.finish().stats
+    assert board.cells == expected.cells
+    report(label, stats)?
+}
+
+pub fn compare_input(input: str)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, InvalidBoard, std.Overflow }
+{
+    let source = parse(input)?
+    let expected = parse(input)?
+    let passes = 0u64
+    let repaired = 0u64
+    loop {
+        let changes = sweep(mut expected)?
+        passes += 1
+        if changes == 0 { break }
+        repaired += changes
+    }
+    let one = print_time(expected)?
+    std.sys.Stdio.write_out("Part 1 $one, $repaired repairs, $passes sweeps including the final check\n")?
+    measure("sweeps", source, expected, { mut board => repair_by_sweeps(mut board)? })?
+    measure("queue", source, expected, { mut board => repair_by_queue(mut board)? })?
+    measure("stack", source, expected, { mut board => repair(mut board)? })?
+
+    let b = std.perf.Bencher.with_config("part 1", .{ samples: 31 })
+    while b.step() {
+        let board = parse(input)?
+        repair(mut board)?
+        assert print_time(board)?.black_box() == one
+    }
+    report("parse + stack + score", b.finish().stats)?
+}
