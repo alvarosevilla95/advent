@@ -1,0 +1,19 @@
+namespace advent.day07.caldera.export
+
+pub fn main() needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.NotFound, std.Overflow, advent.day07.NoCertificate, advent.day07.NonIntegral }
+{
+    let data = advent.day07.caldera.load()?
+    let traces = "[${std.json.encode(data)}"
+    if std.sys.Fs.exists("inputs/day7.txt")? {
+        let small = advent.day07.trace(advent.day07.caldera.demo())?
+        traces.push(",${std.json.encode(small)}")
+    }
+    traces.push("]")
+    let template = std.sys.Fs.read_text("day07/caldera/index.html")?
+    let renderer = std.sys.Fs.read_text("day07/caldera/renderer.js")?
+    let page = template.replace("__RENDERER__", renderer).replace("__TRACES__", traces)
+    std.sys.Fs.make_dir_all(".blood/day07")?
+    std.sys.Fs.write_atomic(".blood/day07/caldera.html", page)?
+    std.sys.Stdio.write_out("${data.visits} equations · ${data.edges.len()} edges · ${data.cycles.len()} cycles\n.blood/day07/caldera.html\n")?
+}

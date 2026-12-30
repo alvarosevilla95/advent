@@ -501,6 +501,19 @@ libraries support when we get there.
 | A simulation with many interacting objects | Try a fixed simulation timestep with an accumulator. Explore FFI, physics or GPU shaders. Could the rules become a playable game? |
 | A pattern we can hear or animate | Compare Day 6’s precomputed motion with real-time playback. Try 3D lighting, sound synthesis or GPU shaders. |
 
+### GPU experiments after Caldera
+
+[Day 7's graph](README.md#caldera--an-equation-graph-on-the-gpu) takes us
+from Blood triangle instances to a small WebGL vertex and fragment shader.
+Keep these for the next puzzles that suggest them.
+
+- Start from the mesh view. Write a custom Blood GPU pipeline, inspect
+  buffer layouts and compare CPU updates with shader-driven motion.
+- Try compute shaders for a simulation, keeping a tiny CPU reference for
+  differential tests. Measure the cost of transferring state each frame.
+- Move into 3D with a camera, perspective projection, a depth buffer,
+  normals and lighting. Compare the interactive pipeline with Bloodshot.
+
 ### One app on native and web
 
 [Midnight Diner](README.md#midnight-diner) shares the [BFS parent table](day05/atlas.blood),

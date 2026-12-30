@@ -730,3 +730,79 @@ expected scale, then divides the two coordinates exactly.
 This proves the value of `X` in every solution. It does not establish that
 a solution exists. The regular solver still checks the entire system for
 contradictions and works on graphs outside the BFS assumptions.
+
+### Caldera · An equation graph on the GPU
+
+Run the native application or generate a standalone page from `2026/`.
+
+```sh
+blood run advent.day07.caldera.main --release
+blood run advent.day07.caldera.export.main --release
+open .blood/day07/caldera.html
+```
+
+Both use the [eight-line demo](day07/caldera/source.blood) if there is no
+local input. The web page embeds the verified recording and the answer, so
+keep a personal export private. It works offline and includes a demo switch.
+The recording contains no original location names or input lines.
+
+- **Replay** walks through pruning, BFS and cancellation. Pause with Space,
+  scrub the timeline or step with the arrow keys. The outer ring shows the
+  rows waiting to be pruned, in a separate area from the surviving graph.
+- **Cycles** highlights a loop in amber. Orange edges lie on cycles and
+  teal edges are bridges. On the web, zoom with the wheel, drag to pan,
+  click a loop, then move **Circulation** to change one coordinate along it.
+  Each displayed edge change is the circulation divided by the signed,
+  weighted coefficient at its outgoing end.
+- **Mesh** in the web version shows the triangles behind the marks. Try it
+  with the demo first. The footer identifies the active rendering backend.
+
+#### Why there are 96 free directions
+
+Work on one coordinate. Subtract any two solutions. The right-hand sides
+vanish, and the certificate proves that the change in X is zero. Multiply
+each row by its nonzero certificate weight. A shared variable now has
+coefficients `c` and `-c` at its two endpoints. Give its edge the signed
+flow `c * change`. At each vertex the flows sum to zero. Since every
+`c` is nonzero, converting between changes and flows is reversible.
+
+The BFS tree connects 594 equations with 593 edges. Each of the remaining
+689 − 593 = **96** edges closes a loop along the unique tree path between
+its endpoints. A circulation around that loop satisfies every equation.
+Each loop has one non-tree edge that no other basis loop uses, so the
+directions are independent. They also span every possible change. Subtract
+one such circulation per non-tree edge to leave a flow on a tree. Its
+leaves force their sole edges to zero. Repeat until nothing remains.
+This also explains why no bridge can change.
+
+On our input the 197 pruning steps each removed one row with one private
+variable, which can be reconstructed in reverse order. No freedom was lost.
+The earlier substitution-first graph has 540 − 445 + 1 = 96 too. Parallel
+edges matter. There are 68 two-edge loops and 28 four-edge loops in this
+particular basis. Each coordinate has its own copy of the 96 parameters.
+
+#### From equations to pixels
+
+[Blood records solver events](day07/trace.blood), reconstructs the tree
+paths and [positions the vertices](day07/layout.blood) once. The layout
+uses pairwise repulsion, quadratic in the number of active vertices per
+iteration, outside the linear solver benchmark. Positions are diagram
+coordinates. They have no relationship to the locations in the puzzle.
+
+1. [Native](day07/caldera/mesh.blood) builds a strip around each segment
+   using its perpendicular. Two triangles cover the strip. Each
+   `ui.engine.TriInst` is a 64-byte record containing positions, vertex
+   colours and metadata. `v.tris` hands a slice to Blood's UI renderer.
+   The live byte count measures triangle records only, excluding UI,
+   font textures and any further copies the backend makes.
+2. [Web](day07/caldera/renderer.js) reads the same Blood recording. The
+   JavaScript host packs two endpoints, a colour and a radius into nine
+   floats per instance. WebGL 2 advances those attributes once per instance.
+   The vertex shader expands one record to four corners. The fragment
+   shader computes distance to the segment for rounded ends and antialiasing.
+   One instanced draw covers the graph. Labels and the inset are separate.
+   Without WebGL 2, Canvas 2D draws the same records.
+
+Run `blood test day07/caldera` for loop, playback and native scene checks.
+On macOS, render a Metal frame without opening a window with
+`blood run advent.day07.caldera.main --release -- --headless-render /tmp/caldera.png --frames 3`.

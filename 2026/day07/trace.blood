@@ -1,0 +1,113 @@
+namespace advent.day07
+
+// The two renderers consume the same recording. No names, source lines or
+// individual right-hand sides need to leave the solver.
+@derive(Copy, std.Json)
+pub struct TraceNode {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    drop_at: u64 = 0
+    visit: u64 = 0
+    depth: u64 = 0
+    weight: i64 = 0
+}
+
+@derive(Copy, std.Json)
+pub struct TraceEdge {
+    a: u64
+    b: u64
+    ca: i64
+    cb: i64
+    bend: i64 = 0
+    in_cycle: bool = false
+}
+
+@derive(std.Json)
+pub struct FlowTrace {
+    nodes: Vec<TraceNode>
+    edges: Vec<TraceEdge>
+    cycles: Vec<Vec<u64>>
+    root: u64
+    visits: u64
+    dropped: u64
+    scale: i64
+    x: i64
+    y: i64
+}
+
+// A chord closes a unique loop through the BFS tree. Walk the deeper end
+// up to the common ancestor. Use edge IDs so parallel edges stay distinct.
+priv fn basis_loop(nodes: [TraceNode], edges: [TraceEdge], parent_edge: [u64], chord: u64) -> Vec<u64> {
+    let a = edges[chord].a
+    let b = edges[chord].b
+    let path = Vec.new<u64>()
+    let other = Vec.new<u64>()
+    path.push(chord)
+    while a != b {
+        if nodes[b].depth >= nodes[a].depth {
+            path.push(parent_edge[b])
+            b = edges[parent_edge[b]].a
+        } else {
+            other.push(parent_edge[a])
+            a = edges[parent_edge[a]].a
+        }
+    }
+    other.reverse()
+    for id in other { path.push(id) }
+    path
+}
+
+pub fn trace(input: str) -> FlowTrace
+    fails { std.NotFound, std.Malformed, std.Overflow, NoCertificate, NonIntegral }
+{
+    let graph = equation_graph(input, "X")?
+    let n = graph.rows.len()
+    let nodes = Vec.filled<TraceNode>(n, TraceNode {})
+    let via = Vec.filled<u64>(n, 0)
+    let order = Vec.with_capacity<u64>(n)
+    let removed = Vec.new<u64>()
+    let proof = trace_certificate(graph, { i, _ =>
+        removed.push(i)
+    }, { i, parent, id =>
+        order.push(i)
+        nodes[i].visit = order.len()
+        if i != parent { nodes[i].depth = nodes[parent].depth + 1 }
+        via[i] = id
+    })?
+    let answer = verify_certificate(graph, proof)?
+    for k in 0..removed.len() { nodes[removed[k]].drop_at = k + 1 }
+
+    // Only emit a variable once both ends are known, in BFS arrival order.
+    let first = Vec.filled<u64>(graph.columns, n)
+    let edges = Vec.new<TraceEdge>()
+    let parent_edge = Vec.filled<u64>(n, 0)
+    let chords = Vec.new<u64>()
+    for i in order {
+        nodes[i].weight = proof.weights[i]
+        let start = edges.len()
+        for term in graph.rows[i].terms {
+            if term.coeff == 0 || term.id == 0 { continue }
+            let a = first[term.id]
+            if a == n { first[term.id] = i; continue }
+            let edge = TraceEdge { a, b: i, ca: coefficient(graph.rows[a], term.id)?, cb: term.coeff }
+            for j in start..edges.len() {
+                if edges[j].a == a { edges[j].bend = -1; edge.bend = 1 }
+            }
+            if via[i] == term.id { parent_edge[i] = edges.len() }
+            else { chords.push(edges.len()) }
+            edges.push(edge)
+        }
+    }
+    let cycles = Vec.new<Vec<u64>>()
+    for chord in chords {
+        let path = basis_loop(nodes.view_of(), edges.view_of(), parent_edge.view_of(), chord)
+        for id in path { edges[id].in_cycle = true }
+        cycles.push(move path)
+    }
+    let result = FlowTrace {
+        nodes: move nodes, edges: move edges, cycles: move cycles, root: order[0],
+        visits: order.len(), dropped: removed.len(), scale: proof.scale, x: answer.x, y: answer.y
+    }
+    layout(mut result, order.view_of(), parent_edge.view_of())
+    result
+}

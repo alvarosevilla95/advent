@@ -1,0 +1,85 @@
+namespace advent.day07
+
+@derive(Copy)
+priv struct Position { x: f32 = 0.0, y: f32 = 0.0 }
+
+// Start with one angular sector per subtree. Then let springs pull the
+// chords together. The entire layout is computed once, outside the renderer.
+priv fn layout(mut g: FlowTrace, order: [u64], parent_edge: [u64]) {
+    let n = g.nodes.len()
+    let mass = Vec.filled<f32>(n, 1.0)
+    let angle = Vec.filled<f32>(n, 0.0)
+    let span = Vec.filled<f32>(n, 0.0)
+    for k in 1..order.len {
+        let child = order[order.len - k]
+        mass[g.edges[parent_edge[child]].a] += mass[child]
+    }
+    span[g.root] = 6.283185
+    let pos = Vec.filled<Position>(n, Position {})
+    for k in 1..order.len {
+        let child = order[k]
+        let parent = g.edges[parent_edge[child]].a
+        let width = span[parent] * mass[child] / (mass[parent] - 1.0)
+        let a = angle[parent] + width * 0.5
+        span[child] = width
+        angle[child] = angle[parent]
+        angle[parent] += width
+        let (s, c) = std.f32.sin_cos(a)
+        let r = g.nodes[child].depth.to_f32()
+        pos[child] = Position { x: r*c, y: r*s }
+    }
+    let force = Vec.filled<Position>(n, Position {})
+    for step in 0..180u64 {
+        for i in order { force[i] = Position {} }
+        for k in 0..order.len {
+            let i = order[k]
+            let p = pos[i]
+            for h in 0..k {
+                let j = order[h]
+                let x = p.x - pos[j].x
+                let y = p.y - pos[j].y
+                let d = x*x + y*y + 0.001
+                let f = 1.0 / d
+                force[i].x += x*f
+                force[i].y += y*f
+                force[j].x -= x*f
+                force[j].y -= y*f
+            }
+        }
+        for e in g.edges {
+            let x = pos[e.a].x - pos[e.b].x
+            let y = pos[e.a].y - pos[e.b].y
+            let f = 2.0 * std.f32.sqrt(x*x + y*y)
+            force[e.a].x -= x*f
+            force[e.a].y -= y*f
+            force[e.b].x += x*f
+            force[e.b].y += y*f
+        }
+        let limit = 1.65 * (1.0 - step.to_f32() / 180.0)
+        for i in order {
+            let x = force[i].x - pos[i].x * 0.32
+            let y = force[i].y - pos[i].y * 0.50
+            let factor = std.num.min(0.14f32, limit / std.f32.sqrt(x*x + y*y + 0.001))
+            pos[i].x += x*factor
+            pos[i].y += y*factor
+        }
+    }
+    let rx = 1.0f32
+    let ry = 1.0f32
+    for i in order {
+        rx = std.num.max(rx, pos[i].x.abs())
+        ry = std.num.max(ry, pos[i].y.abs())
+    }
+    for i in 0..n {
+        if g.nodes[i].visit > 0 {
+            g.nodes[i].x = pos[i].x / rx
+            g.nodes[i].y = pos[i].y / ry
+        } else {
+            // The outside ring is the queue of zero-weight equations.
+            let a = 2.3999632 * i.to_f32()
+            let (s, c) = std.f32.sin_cos(a)
+            g.nodes[i].x = 1.12 * c
+            g.nodes[i].y = 1.12 * s
+        }
+    }
+}

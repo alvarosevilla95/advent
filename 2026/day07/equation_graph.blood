@@ -66,7 +66,7 @@ priv fn coefficient(row: Equation, id: u64) -> i64 fails { NoCertificate } {
 @derive(Copy)
 priv struct Link { count: u64, row_xor: u64 }
 
-priv fn prune(graph: EquationGraph) -> Vec<Link> {
+priv fn prune(graph: EquationGraph, removed: (u64, u64) -> ()) -> Vec<Link> {
     let links = Vec.filled<Link>(graph.columns, Link { count: 0, row_xor: 0 })
     for i in 0..graph.rows.len() {
         for term in graph.rows[i].terms {
@@ -84,6 +84,7 @@ priv fn prune(graph: EquationGraph) -> Vec<Link> {
         let .Some(id) = pending.pop_front() else { break }
         if links[id].count == 0 { continue }
         let i = links[id].row_xor
+        removed(i, id)
         for term in graph.rows[i].terms {
             if term.coeff == 0 { continue }
             links[term.id].count -= 1

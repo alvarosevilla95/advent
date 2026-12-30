@@ -1,0 +1,23 @@
+namespace advent.day07.caldera
+
+pub fn demo() -> str {
+    """
+    X is between A and B
+    C is +4,-2 from A
+    D is between C and B
+    D is between F and G
+    H is between F and G
+    H is at 10,20
+    UNUSED is +1,+1 from H
+    LEAF is +0,+3 from UNUSED
+    """
+}
+
+pub fn load() -> advent.day07.FlowTrace
+    needs { std.sys.Fs }
+    fails { std.sys.IoError, std.Malformed, std.NotFound, std.Overflow, advent.day07.NoCertificate, advent.day07.NonIntegral }
+{
+    let path = "inputs/day7.txt"
+    let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { demo() }
+    advent.day07.trace(input)?
+}

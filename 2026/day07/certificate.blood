@@ -2,7 +2,7 @@ namespace advent.day07
 
 // A rejected certificate says nothing about consistency of the original system.
 @derive(Copy, Show)
-priv struct NoCertificate {}
+pub struct NoCertificate {}
 
 @derive(Copy, Eq)
 priv struct Weight {
@@ -35,7 +35,14 @@ priv struct Certificate {
 }
 
 priv fn certificate(graph: EquationGraph) -> Certificate fails { NoCertificate, std.Overflow } {
-    let links = prune(graph)
+    trace_certificate(graph, { _, _ => () }, { _, _, _ => () })?
+}
+
+// Each discovered row records the row and variable that led to it.
+priv fn trace_certificate(graph: EquationGraph, removed: (u64, u64) -> (),
+    discover: (u64, u64, u64) -> ()) -> Certificate fails { NoCertificate, std.Overflow }
+{
+    let links = prune(graph, removed)
     if links[0].count != 1 { fail NoCertificate {} }
     let root = links[0].row_xor
     let weights = Vec.filled<Option<Weight>>(graph.rows.len(), .None)
@@ -43,6 +50,7 @@ priv fn certificate(graph: EquationGraph) -> Certificate fails { NoCertificate, 
     let one = Weight { negative: false, exponent: 0 }
     let first = cancel(one, -1, coefficient(graph.rows[root], 0)?)?
     weights[root] = .Some(first)
+    discover(root, root, 0)
     let minimum = first.exponent
     let queue = std.VecDeque.new<u64>()
     queue.push_back(root)
@@ -59,6 +67,7 @@ priv fn certificate(graph: EquationGraph) -> Certificate fails { NoCertificate, 
                 if assigned != next { fail NoCertificate {} }
             } else {
                 weights[j] = .Some(next)
+                discover(j, i, term.id)
                 if next.exponent < minimum { minimum = next.exponent }
                 queue.push_back(j)
             }

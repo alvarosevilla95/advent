@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caldera · Lava Flows</title>
+<style>
+*{box-sizing:border-box}
+:root{--hot:#ff9052;--cream:#fff1d9;--sea:#64ddce;--fog:#abb3c1;--line:#323845;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+body{margin:0;color:var(--cream);font:14px/1.45 system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit;accent-color:var(--hot)}
+button,select{background:#242b36;border:1px solid #3b4350;cursor:pointer;border-radius:8px;padding:7px 12px}
+button:hover:enabled,select:hover{background:#353d4b}button:disabled{opacity:.4;cursor:default}button:focus-visible,canvas:focus-visible,input:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+.frame{background:#10141d;color-scheme:dark;margin:0 auto;max-width:1460px;padding:clamp(13px,2.2vw,32px);border-radius:var(--radius,14px);overflow:hidden}
+header,nav,.line,.player,.tools,.legend,footer{display:flex;align-items:center;gap:9px}
+header,footer,.line{justify-content:space-between}header{margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:14px}.mark{width:46px;height:46px}
+h1{font-size:29px;line-height:1;letter-spacing:-1.3px;margin:0 0 6px}
+.kicker,.meta,.badge,footer,.legend,.tag{font:11px/1.45 var(--mono);letter-spacing:.03em;color:var(--fog)}
+.kicker,.tag{text-transform:uppercase;font-weight:600;letter-spacing:.12em}.kicker{color:var(--hot)}
+header select,header button{font-size:12px}
+nav{gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+nav button{flex:1;background:#191f29;border:none;border-radius:0;padding:11px 0;font-weight:600;color:var(--fog);font-size:13px;border-bottom:2px solid transparent}
+nav button span{font:11px var(--mono);opacity:.76;margin-right:8px}
+nav button[aria-pressed=true]{color:var(--hot);background:#34251f;border-color:var(--hot)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 255px;gap:14px;margin:14px 0}
+.map,.info{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.map{background:radial-gradient(ellipse at 55% 47%,#261c21 0%,#131824 52%,#090e16 90%);position:relative;display:flex;flex-direction:column;min-width:0}
+.map:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.32;background-image:radial-gradient(#606273 0.7px,transparent 1px);background-size:18px 18px}
+.mapHead{position:relative;padding:12px 14px 0}.tools{gap:4px}.tools button{padding:0;height:28px;width:31px;font:15px var(--mono)}
+#screen{flex:auto;position:relative;min-height:336px;aspect-ratio:1.6}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#map:active{cursor:grabbing}
+#wire{width:auto;padding:0 8px;font:12px system-ui}
+#wire[aria-pressed=true]{background:var(--hot);color:#301805}
+.legend{justify-content:center;gap:17px;padding:4px 4px 12px;position:relative;flex-wrap:wrap}
+.legend span:before,.badge:before{content:"";background:var(--c,var(--sea));display:inline-block;height:7px;width:7px;border-radius:50%;margin-right:6px}
+.badge{color:var(--sea)}.info{display:flex;flex-direction:column;background:#181e29;padding:18px}
+.tag{color:var(--hot)}.info h2{margin:8px 0 4px;font-size:23px;line-height:1.2;font-weight:650;letter-spacing:-.55px}
+p{font-size:13px;margin:6px 0;color:#c1c7d0}.facts{border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
+.fact{display:flex;justify-content:space-between;font:12px/1.95 var(--mono);color:var(--fog)}.fact b{color:var(--cream)}
+.formula{background:#0d141d;border:1px solid #293344;border-radius:9px;padding:12px;color:var(--sea);margin:9px 0 13px;font:13px/1.6 var(--mono)}
+#lens{width:100%;height:112px;display:block}
+#flowBox{margin:6px 0 12px;font:12px/1.5 var(--mono);color:var(--fog)}
+#flow{width:100%;cursor:pointer;margin:6px 0}
+#change{color:var(--cream);font-size:11px}
+.player{background:#191f29;border:1px solid var(--line);padding:12px;border-radius:12px}
+.player button,.player select{font-size:13px;height:36px}
+#play{background:var(--hot);color:#301805;border-color:var(--hot);font-weight:700;min-width:82px}
+#track{flex:1;min-width:20px;cursor:pointer}
+#readout{font:12px var(--mono);white-space:nowrap;min-width:78px;text-align:center}
+footer{margin-top:12px;flex-wrap:wrap;gap:4px 10px}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--cream);font-weight:550;font-size:13px}
+article{max-width:840px;margin:12px auto}article p{line-height:1.6}
+strong{color:var(--cream)}
+@media(max-width:950px){
+.work{grid-template-columns:1fr;gap:10px}.info{display:grid;grid-template-columns:1.2fr 1fr;gap:0 17px;padding:14px 16px}
+.facts{border:0;margin:0;padding:0;align-self:center}.info h2{font-size:20px}
+.formula{margin:7px 0 0;padding:7px 10px}#lens{height:82px}.fact{line-height:1.8}
+}
+@media(max-width:570px){
+.mark{display:none}h1{font-size:23px}.kicker{font-size:9px}header{flex-wrap:wrap;gap:9px}.work{margin:10px 0}
+nav button span{display:none}nav button{font-size:12px}#screen{min-height:250px}
+.legend{font-size:10px;gap:7px}.mapHead{padding:10px 9px 0}
+.player{flex-wrap:wrap;gap:6px;padding:9px}#track{order:-1;flex-basis:100%}
+.player button,.player select{padding:5px 9px;height:32px;font-size:12px}#play{min-width:69px}#readout{flex:1;min-width:59px}
+.info{padding:12px;gap:11px;grid-template-columns:1fr}.facts{border-top:1px solid var(--line);padding-top:6px}
+header select,header button{padding:6px 8px;font-size:11px}footer{font-size:10px}
+}
+</style></head>
+<body>
+<div class="frame">
+<header>
+<div class="brand">
+<svg class="mark" viewBox="0 0 46 46" fill="none" stroke="#ff9052" stroke-width="1.6" stroke-linejoin="round">
+<path d="M2 36L16 12L26 15L31 11L44 36Z M7 36L19 19L28 21L34 18 M14 36L23 26L30 28L37 24 M23 36L27 32L33 36"/>
+<circle cx="24" cy="7" r="3" fill="#ff9052"/></svg>
+<div><h1>Caldera</h1><div class="kicker">07 / Lava flows</div></div></div>
+<div class="tools" style="gap:8px"><select id="source" aria-label="Equation set"><option>Day 7 input</option><option>8-row demo</option></select><button id="replay" style="font:12px system-ui;width:auto;padding:4px 10px">↻ Replay</button></div>
+</header>
+<nav aria-label="Algorithm phase"><button><span>01</span>Prune</button><button><span>02</span>BFS</button><button><span>03</span>Cancel</button><button><span>04</span>Cycles</button></nav>
+<div class="work">
+<div class="map"><div class="line mapHead"><span id="mode" class="meta"></span><div class="tools"><button id="wire" aria-pressed="false">Mesh</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit graph">⤢</button><button id="plus" aria-label="Zoom in">+</button></div></div>
+<div id="screen"><canvas id="map" tabindex="0" aria-label="Equation graph. Drag to pan, zoom with the wheel, select a node or loop."></canvas></div>
+<div class="legend" id="legend"></div></div>
+<aside class="info">
+<div><div class="tag" id="tag"></div><h2 id="title"></h2><p id="copy"></p>
+<canvas id="lens" aria-label="Magnified local operation"></canvas>
+<div id="flowBox"><label class="line" for="flow">Circulation <output id="amount"></output></label>
+<input type="range" id="flow" min="-4" max="4" value="1">
+<div id="change"></div></div>
+<div class="formula" id="formula"></div></div>
+<div class="facts" id="facts"></div>
+</aside></div>
+<div class="player">
+<button id="back" aria-label="Previous step">←</button><button id="play">Play</button><button id="next" aria-label="Next step">→</button>
+<input type="range" id="track" aria-label="Step through this phase" min="0" value="0">
+<output id="readout"></output>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option selected value="1">1×</option><option value="3">3×</option></select>
+</div>
+<footer><span class="badge" id="backend"></span><span id="batch"></span></footer>
+<details><summary>Why does each cycle give one degree of freedom?</summary><article id="proof"></article></details>
+<details><summary>Inside the renderer</summary><article id="gpu"></article></details>
+</div>
+<script>
+"use strict";
+const recordings=__TRACES__;
+const $=id=>document.getElementById(id);
+const ink={ice:'#66dcd3',hot:'#ff8950',yellow:'#ffe391',pearl:'#fff6db',muted:'#657590',dim:'#354050',ash:'#bf8aff'};
+const TAU=Math.PI*2;
+__RENDERER__
+let g,phase=3,step=0,playing=false,last=0,balance=0,panX=0,panY=0,zoom=1,points=[],visits,drops,loops,limits,frame;
+const tabs=[...document.querySelectorAll('nav button')];
+const signed=n=>n<0?'−'+Math.abs(n):String(n);
+const mul=(a,b)=>signed(a)+' × '+(b<0?'('+signed(b)+')':b);
+const facts=items=>items.map(([key,v])=>'<div class="fact"><span>'+key+'</span><b>'+v+'</b></div>').join('');
+function load(){
+    g=recordings[$('source').selectedIndex];
+    visits=[];drops=[];loops=[];
+    g.nodes.forEach((n,i)=>{if(n.visit)visits[n.visit]=i;if(n.drop_at)drops[n.drop_at]=i});
+    g.cycles.forEach((loop,i)=>loop.forEach(id=>{loops[id]=i}));
+    limits=[g.dropped,g.visits,g.edges.length,Math.max(0,g.cycles.length-1)];
+    tabs[3].disabled=!g.cycles.length;
+    $('proof').innerHTML='<p>One vertex per equation. Every shared variable is one edge, including the two edges of a parallel pair. After multiplying the equations by their certificate weights, each shared variable has opposite coefficients at its endpoints.</p>'+
+      '<p>Compare two solutions. Their right-hand sides subtract to zero, and X cannot change. Absorb the coefficient magnitude into the change on each edge. Now the changes obey flow conservation at every vertex.</p>'+
+      '<p>A spanning tree connects <strong>'+g.visits+' vertices with '+(g.visits-1)+' edges</strong>. Each extra edge closes one loop. Send a unit around that loop and every vertex gains exactly what it loses. Choose those extra flows freely and the tree flows are forced, working from the leaves inward.</p>'+
+      '<p><strong>'+g.edges.length+' − '+g.visits+' + 1 = '+g.cycles.length+' independent cycles per coordinate.</strong> A bridge belongs to no loop. Removing a pruned row together with its private variable preserves the count when that variable is its only disappearing name.</p>';
+    $('gpu').innerHTML='<p>Try Mesh on the 8-row demo. Each rectangle consists of two triangles. Blood computes the layout, the order in which equations are removed and visited, and the loop paths. Each draw packs two endpoints, RGBA and radius into nine floats per mark. A dot is a segment of length zero.</p><p>WebGL 2 reads one record per instance. The vertex shader expands it to a quad, and the fragment shader softens the boundary. The graph uses a single instanced draw. The small diagram uses a separate 2D canvas. When WebGL 2 is unavailable, Canvas 2D reads the same records.</p>';
+    fit();jump(g.cycles.length?3:1,0);
+}
+function fit(){panX=panY=0;zoom=1}
+function jump(p,n=0){
+    cancelAnimationFrame(frame);playing=false;balance=0;phase=p;step=Math.max(0,Math.min(limits[p],n));sync();
+}
+function toggle(){
+    cancelAnimationFrame(frame);
+    if(!playing&&step===limits[phase])step=0;
+    playing=!playing;balance=0;last=performance.now();sync();
+    if(playing)frame=requestAnimationFrame(tick);
+}
+function tick(now){
+    if(!playing)return;
+    balance+=Math.min(100,now-last)*Number($('speed').value);last=now;
+    const ms=phase===3?850:Math.max(12,Math.min(720,6800/Math.max(1,limits[phase])));
+    if(balance>=ms){
+        const count=Math.floor(balance/ms);balance-=count*ms;
+        step=Math.min(limits[phase],step+count);
+        if(step===limits[phase]){
+            if(phase<2){phase++;step=0;balance=0}
+            else playing=false;
+        }
+        sync()
+    }
+    if(playing)frame=requestAnimationFrame(tick)
+}
+
+// Walk the oriented loop. Dividing the same flow by the outgoing signed
+// coefficient at each vertex gives a change to the original coordinate.
+function circulation(loop){
+    let row=g.edges[loop[0]].a;
+    const factors=loop.map(id=>{
+        const e=g.edges[id],forward=row===e.a;
+        const k=g.nodes[row].weight*(forward?e.ca:e.cb);
+        row=forward?e.b:e.a;
+        return k;
+    });
+    const scale=factors.reduce((m,k)=>Math.max(m,Math.abs(k)),1);
+    const amount=Number($('flow').value)*scale;
+    $('amount').textContent=signed(amount);
+    $('change').textContent='Edge Δs  '+factors.map(k=>signed(amount/k)).join(' · ')+'    /    ΔX = 0';
+    return amount;
+}
+function paint(){
+    used=0;
+    const short=Math.min(W,H),big=g.visits>50;
+    const unit=(big?Math.max(.64,short/434):1.45)*Math.sqrt(zoom);
+    const r=Math.min(8,2.15*unit);
+    points=g.nodes.map(n=>({x:W*.5+panX+n.x*W*.425*zoom,y:H*.5+panY+n.y*H*.426*zoom}));
+    const cycle=phase===3?g.cycles[step]:[];
+    const focus=new Set(cycle.flatMap(k=>[g.edges[k].a,g.edges[k].b]));
+    let current=phase===1?visits[step]:phase===0?drops[step]:undefined;
+    if(phase===2&&step){focus.add(g.edges[step-1].a);focus.add(g.edges[step-1].b)}
+    if(current!==undefined)focus.add(current);
+    for(let k=0;k<g.edges.length;k++){
+        const e=g.edges[k],a=points[e.a],b=points[e.b],n=g.nodes[e.b];
+        let col=ink.dim,w=Math.max(.64,.86*unit),active=false;
+        if(phase===0)col=ink.muted;
+        if(phase===1&&n.visit<=step){col=ink.hot;active=e.b===current}
+        if(phase===2){col=k<step?ink.dim:ink.ice;active=k===step-1}
+        if(phase===3){col=e.in_cycle?ink.hot:ink.ice;active=cycle.includes(k)}
+        if(active){col=ink.yellow;w*=2.4}
+        const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+        const bulge=e.bend*Math.min(23,Math.max(r*1.9,len*.40));
+        const m={x:(a.x+b.x)/2-dy*bulge/len,y:(a.y+b.y)/2+dx*bulge/len};
+        const segment=(p,q)=>{
+            if(active||col===ink.hot)mark(p,q,w*4,col,active ? .17 : .09);
+            mark(p,q,w,col,active?1:.87);
+        };
+        if(e.bend){segment(a,m);segment(m,b)}else segment(a,b)
+    }
+    g.nodes.forEach((n,i)=>{
+        const a=points[i];
+        if(!n.visit){
+            if(phase===0&&n.drop_at>step)dot(a,r,ink.ash);
+            return
+        }
+        const lit=phase===1&&n.visit<=step;
+        let c=phase===3?ink.pearl:phase===1?(lit?(n.weight>0?ink.hot:ink.ice):ink.muted):phase===2?(n.visit<=g.nodes[g.edges[step-1]?.b??g.root].visit?ink.muted:ink.pearl):ink.ice;
+        if(lit||i===g.root)dot(a,3.2*r,c,.15);
+        dot(a,r*1.5,'#10141d');dot(a,r,c);
+    });
+    for(const i of focus){const p=points[i];dot(p,5*r,ink.yellow,.13);dot(p,2*r,ink.yellow);dot(p,r,'#2a1b17')}
+    const root=points[g.root];
+    dot(root,3.5*r,ink.hot,.28);dot(root,2.4*r,ink.hot);dot(root,1.3*r,ink.pearl);
+    flush()
+}
+function inset(e,loop){
+    const el=$('lens'),w=el.clientWidth,h=el.clientHeight;
+    el.width=Math.round(w*ratio);el.height=Math.round(h*ratio);
+    const c=el.getContext('2d');c.scale(ratio,ratio);c.translate(w/2,h/2);
+    c.textAlign='center';c.textBaseline='middle';c.font='bold 12px ui-monospace,monospace';
+    function node(x,y,label,color=ink.hot){
+        c.fillStyle=color;c.beginPath();c.arc(x,y,5,0,TAU);c.fill();
+        c.fillStyle=ink.pearl;c.fillText(label,x,y+(y>0?15:-15))
+    }
+    const span=Math.min(61,w*.26);
+    if(loop){
+        const amount=circulation(loop);
+        c.strokeStyle=amount===0?ink.muted:amount>0?ink.hot:ink.ice;c.lineWidth=2.4;
+        const n=loop.length,ry=h*.24;
+        const pos=Array.from({length:n},(_,i)=>({x:span*Math.cos(TAU*i/n),y:ry*Math.sin(TAU*i/n)}));
+        for(let i=0;i<n;i++){
+            const a=pos[i],b=pos[(i+1)%n],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+            const x=(a.x+b.x)*.5+dy/d*(n===2?ry:0),y=(a.y+b.y)*.5-dx/d*(n===2?ry:0);
+            c.beginPath();c.moveTo(a.x,a.y);c.lineTo(x,y);c.lineTo(b.x,b.y);c.stroke();
+            if(amount!==0){
+                c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx)+(amount<0?Math.PI:0));c.fillStyle=ink.yellow;c.beginPath();c.moveTo(5,0);c.lineTo(-4,4);c.lineTo(-4,-4);c.fill();c.restore()
+            }
+        }
+        for(const a of pos)node(a.x,a.y,'',ink.pearl);
+        c.fillStyle=ink.pearl;c.fillText(signed(amount),0,0);
+    }else if(e){
+        const a=g.nodes[e.a],b=g.nodes[e.b];c.strokeStyle=ink.ice;c.lineWidth=2;
+        c.beginPath();c.moveTo(-span,0);c.lineTo(span,0);c.stroke();
+        node(-span,0,signed(a.weight));node(span,0,signed(b.weight),ink.ice);
+        c.fillStyle=ink.pearl;c.fillText('× '+signed(e.ca),-span,20);c.fillText('× '+signed(e.cb),span,20)
+    }else{
+        for(let i=0;i<18;i++){c.fillStyle=i<Math.round(18*step/Math.max(limits[phase],1))?ink.dim:ink.ash;c.fillRect((i-8.5)*w/20,-7,4,14)}
+    }
+}
+function sync(){
+    const max=limits[phase];$('track').max=max;$('track').value=step;
+    $('readout').textContent=phase===3?(step+1)+' / '+(max+1):step+' / '+max;
+    $('back').disabled=step===0;$('next').disabled=step===max;$('play').textContent=playing?'Pause':'▶ Play';
+    tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===phase));
+    let title,copy,formula,info,legend,e,loop;
+    if(phase===0){
+        title=(g.nodes.length-step)+' rows left';
+        copy='The outer ring holds rows to remove. A non-X variable used only once forces its equation to carry zero weight.';
+        formula='Single occurrence → weight 0';
+        info=[['Pruned',step],['Waiting',max-step],['Retained',g.visits]];
+        legend=[['Pending',ink.ash],['Retained',ink.ice],['Root',ink.hot]];
+    }else if(phase===1){
+        const i=visits[step],n=g.nodes[i];e=g.edges.find(edge=>edge.b===i);
+        title=step+' weighted';
+        copy='Spread the weights from X, one equation per step. Each shared variable must get opposite contributions at its two ends.';
+        formula=e?'w′ = −('+mul(g.nodes[e.a].weight,e.ca)+') / '+signed(e.cb)+' = '+signed(n.weight):'Start at X · scale '+g.scale;
+        info=[['BFS depth',n?.depth??'—'],['Scaled weight',n?signed(n.weight):'—'],['To visit',max-step]];
+        legend=[['Positive',ink.hot],['Negative',ink.ice],['Waiting',ink.muted]]
+    }else if(phase===2){
+        e=g.edges[step-1];
+        title=step===max?'X = '+g.x+', '+g.y:step+' cancelled';
+        copy=step===max?'Only X survives the weighted sum. Divide both coordinates by the scale to recover its position.':'Add the weighted coefficients at both ends of each edge. When their sum is zero the shared variable disappears.';
+        formula=step===max?g.scale+'X = ('+(BigInt(g.scale)*BigInt(g.x))+', '+(BigInt(g.scale)*BigInt(g.y))+')':e?mul(g.nodes[e.a].weight,e.ca)+' + '+mul(g.nodes[e.b].weight,e.cb)+' = 0':'Select the first edge →';
+        info=[['Remaining',max-step],['Scale',g.scale],['Target','X']];
+        legend=[['Remaining',ink.ice],['Cancelled',ink.dim],['Selected',ink.yellow]];
+    }else{
+        loop=g.cycles[step];title=g.cycles.length+' free directions';
+        copy='A change can circulate around a closed loop without changing X. The same amount enters and leaves each equation.';
+        formula=g.edges.length+' − '+g.visits+' + 1 = '+g.cycles.length+' per axis';
+        info=[['Cycle '+(step+1),loop.length+' edges'],['Bridges',g.edges.filter(a=>!a.in_cycle).length],['Parallel pairs',g.cycles.filter(c=>c.length===2).length]];
+        legend=[['Bridge',ink.ice],['Cycle',ink.hot],['Selected',ink.yellow]]
+    }
+    $('flowBox').hidden=phase!==3;
+    $('title').textContent=title;$('tag').textContent=['Zero weights','Propagation','Verification','Cycle space'][phase];
+    $('mode').textContent=phase===3?'LOOP '+(step+1)+' / '+g.cycles.length:g.visits+' NODES · '+g.edges.length+' EDGES';
+    $('copy').textContent=copy;$('formula').textContent=formula;$('facts').innerHTML=facts(info);
+    $('legend').innerHTML=legend.map(([txt,c])=>'<span style="--c:'+c+'">'+txt+'</span>').join('');
+    inset(e,loop);paint()
+}
+
+function resize(){
+    ratio=Math.min(2,devicePixelRatio||1);W=canvas.clientWidth;H=canvas.clientHeight;
+    canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio)
+}
+function zoomAt(k,x=W/2,y=H/2){
+    const z=Math.max(.7,Math.min(9,zoom*k)),s=z/zoom;
+    panX=panX*s+(x-W/2)*(1-s);panY=panY*s+(y-H/2)*(1-s);zoom=z;paint()
+}
+function pick(x,y){
+    let best=Infinity,at=-1;
+    function check(xx,yy,n){let d=(x-xx)**2+(y-yy)**2;if(d<best){best=d;at=n}}
+    if(phase<2){
+        g.nodes.forEach((n,i)=>{let j=phase?n.visit:n.drop_at;if(j)check(points[i].x,points[i].y,j)})
+    }else{
+        g.edges.forEach((e,i)=>{
+            if(phase===3&&!e.in_cycle)return;
+            const a=points[e.a],b=points[e.b];
+            check((a.x+b.x)/2,(a.y+b.y)/2,phase===3?loops[i]:i+1)
+        })
+    }
+    if(at>=0&&best<1200)jump(phase,at)
+}
+setup();resize();if(recordings.length===1){
+    $('source').remove(1);
+    $('source').options[0].textContent='8-row demo';
+    $('source').disabled=true;
+}
+load();
+const observer=new ResizeObserver(()=>{resize();sync()});observer.observe($('screen'));observer.observe($('lens'));
+$('source').onchange=load;
+$('wire').onclick=()=>{wire=!wire;$('wire').setAttribute('aria-pressed',wire);paint()};
+$('flow').oninput=()=>jump(phase,step);
+tabs.forEach((b,i)=>b.onclick=()=>{fit();jump(i)});
+$('track').oninput=()=>jump(phase,Number($('track').value));
+$('play').onclick=toggle;$('back').onclick=()=>jump(phase,step-1);$('next').onclick=()=>jump(phase,step+1);
+$('replay').onclick=()=>{fit();jump(0);toggle()};
+$('minus').onclick=()=>zoomAt(.75);$('plus').onclick=()=>zoomAt(1.35);$('fit').onclick=()=>{fit();paint()};
+canvas.onwheel=e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.002),e.offsetX,e.offsetY)};
+let drag;
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,panX,panY}};
+canvas.onpointermove=e=>{if(drag){panX=drag.panX+e.clientX-drag.x;panY=drag.panY+e.clientY-drag.y;paint()}};
+canvas.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)pick(e.offsetX,e.offsetY);drag=null};
+canvas.onpointercancel=()=>drag=null;
+document.onkeydown=e=>{
+    if(e.target.matches('input,select,button,summary'))return;
+    if(e.key==='ArrowRight')jump(phase,step+1);
+    else if(e.key==='ArrowLeft')jump(phase,step-1);
+    else if(e.code==='Space')toggle();
+    else return;
+    e.preventDefault();
+}
+</script></body></html>

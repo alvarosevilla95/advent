@@ -1,0 +1,94 @@
+namespace advent.day07.caldera
+
+// Every chord occurs in just its own cycle. Walking the basis in order must
+// return to the start with the weighted coefficients cancelling at each node.
+priv fn check_loops(g: advent.day07.FlowTrace) needs { std.test.Asserts } {
+    assert g.edges.len() + 1 == g.cycles.len() + g.visits
+    let uses = Vec.filled<u64>(g.edges.len(), 0)
+    for cycle in g.cycles {
+        assert cycle.len() >= 2
+        let start = g.edges[cycle[0]].a
+        let row = start
+        for id in cycle {
+            let e = g.edges[id]
+            assert e.a == row || e.b == row
+            assert g.nodes[e.a].weight * e.ca == -(g.nodes[e.b].weight * e.cb)
+            row = if e.a == row { e.b } else { e.a }
+            uses[id] += 1
+        }
+        assert row == start
+    }
+    for cycle in g.cycles { assert uses[cycle[0]] == 1 }
+    for i in 0..g.edges.len() { assert g.edges[i].in_cycle == (uses[i] > 0) }
+}
+
+test "the demo has two free directions including a parallel pair and two bridges" {
+    let g = advent.day07.trace(demo())?
+    assert g.x == 8 && g.y == 21
+    assert g.visits == 6 && g.dropped == 2
+    assert g.nodes[7].drop_at == 1 && g.nodes[6].drop_at == 2
+    assert g.nodes[g.root].visit == 1
+    assert g.cycles.len() == 2
+    assert g.cycles[0].len() == 3 && g.cycles[1].len() == 2
+    let bridges = 0u64
+    for edge in g.edges { if !edge.in_cycle { bridges += 1 } }
+    assert bridges == 2
+    check_loops(g)
+}
+
+@tag("vm")
+test "shuffling rows preserves the cycle count and target" (seed: u64, mut t: std.Tape) {
+    let lines = demo().lines()
+    for i in 0..lines.len() { lines.swap(i, t.pick(i+1)) }
+    let g = advent.day07.trace(std.text.join(lines, "\n"))?
+    assert g.cycles.len() == 2
+    assert g.x == 8 && g.y == 21
+    check_loops(g)
+}
+
+test "a single fixed point needs no loops or edges" {
+    let g = advent.day07.trace("X is at 1,2")?
+    assert g.cycles.is_empty() && g.edges.is_empty()
+    assert g.visits == 1 && g.nodes[0].x == 0.0 && g.nodes[0].y == 0.0
+    check_loops(g)
+}
+
+test "a stale timer cannot advance a new playback" {
+    let s = initial(advent.day07.trace(demo())?)
+    update(mut s, .Replay)
+    let old = s.generation
+    update(mut s, .Page(.Cancel))
+    update(mut s, .Play)
+    update(mut s, .Tick(old))
+    assert s.phase == .Cancel && s.step == 0
+    for _ in 0..20u64 {
+        let token = s.generation
+        update(mut s, .Tick(token))
+    }
+    assert !s.playing && s.step == s.graph.edges.len()
+}
+
+priv fn simulate(mut s: Player, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    on(mut s, msg, mut cmds)
+    move cmds
+}
+
+test "the native graph submits triangles through every phase and steps backwards" {
+    let state = initial(advent.day07.trace(demo())?)
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(128, 1140.0, 770.0)
+    let _ = scene.step_with(state, mut sh, ui.OutlineText {}, draw)
+    let bar = ui.key("caldera").child("header")
+    for i in 0..4u64 {
+        scene.input_with(mut state, .Activate { id: bar.child("phase$i") }, draw, simulate)
+        assert state.step == 0
+        scene.input_with(mut state, .Key { key: .Right }, draw, simulate)
+        assert state.step == 1
+        let _ = scene.step_with(state, mut sh, ui.OutlineText {}, draw)
+        assert sh.core.gpu.error is .None
+        let mesh = geometry(state, 820.0, 526.0)
+        assert mesh.len() >= 2 * (state.graph.visits + state.graph.edges.len())
+        scene.input_with(mut state, .Key { key: .Left }, draw, simulate)
+        assert state.step == 0
+    }
+}
