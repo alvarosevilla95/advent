@@ -28,14 +28,19 @@ priv fn instruction(text: str) -> Instruction fails { std.NotFound, std.Malforme
     .From(move pair.after, delta)
 }
 
-// References can point forward or outside the set of defined locations.
+priv fn definition(line: str) -> (str, Instruction) fails { std.NotFound, std.Malformed, std.Overflow } {
+    let pair = line.split_once(" is ")?
+    let rule = instruction(pair.after)?
+    (move pair.before, move rule)
+}
+
+// Part 1 looks up a definition by name. Part 2 keeps every definition as a row.
 priv fn parse(input: str) -> Map<str, Instruction> fails { std.NotFound, std.Malformed, std.Overflow } {
     let lines = std.text.lines_views(input)
     let rules = Map.with_capacity<str, Instruction>(lines.len())
     for line in lines {
-        let pair = line.split_once(" is ")?
-        let rule = instruction(pair.after)?
-        rules.insert(move pair.before, move rule)
+        let (name, rule) = definition(line)?
+        rules.insert(move name, move rule)
     }
     rules
 }

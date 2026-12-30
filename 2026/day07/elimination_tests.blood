@@ -13,7 +13,7 @@ test "the puzzle example leaves H free and isolates SHOVEL" {
            0,  0,  0,  0,  0,  1,  0,  0,  0,   9960, 13817,
            0, -1,  0,  2, -1,  0,  0,  0,  0,      0,     0,
     ]
-    let pivots = bareiss(mut m.view_of_mut(), 11)?
+    let pivots = echelon(mut m.view_of_mut(), 11, .Bareiss)?
     assert pivots == [0u64, 1, 2, 3, 4, 5, 6, 8]
     let last = m.slice(7 * 11, 8 * 11)
     for j in 0..8 { assert last[j] == 0 }
@@ -30,7 +30,7 @@ test "skipping free B preserves the pivot row and divisor for C and X" {
         1, -1, 1, 0, 5, 8,
         0,  0, 1, 1, 11, 26,
     ]
-    let pivots = bareiss(mut m.view_of_mut(), 6)?
+    let pivots = echelon(mut m.view_of_mut(), 6, .Bareiss)?
     assert pivots == [0u64, 2, 3]
     assert m == [
         2i64, -2, 0, 0, 4, 6,
@@ -45,7 +45,7 @@ test "row swaps carry both coordinates and neither coordinate can become a pivot
         -1, 1,  1, -2,
          0, 0,  0,  3,
     ]
-    let pivots = bareiss(mut m.view_of_mut(), 4)?
+    let pivots = echelon(mut m.view_of_mut(), 4, .Bareiss)?
     assert pivots == [0u64, 1]
     assert m == [
         -1i64,  1,  1, -2,
@@ -56,5 +56,16 @@ test "row swaps carry both coordinates and neither coordinate can become a pivot
 
 test "a Bareiss intermediate product that cannot fit fails before wrapping" {
     let m: Vec<i64> = [2, 0, 0, 0, std.i64.MAX, 0]
-    assert (try bareiss(mut m.view_of_mut(), 3)).is_err()
+    assert (try echelon(mut m.view_of_mut(), 3, .Bareiss)).is_err()
+}
+
+test "LCM reduction cancels common factors before multiplying large coordinates" {
+    let m: Vec<i64> = [
+        2, std.i64.MAX, 0,
+        2, std.i64.MAX, 0,
+    ]
+    let pivots = echelon(mut m.view_of_mut(), 3, .Lcm)?
+    assert pivots == [0u64]
+    assert m[3] == 0 && m[4] == 0 && m[5] == 0
+    assert common_divisor(std.i64.MIN, std.i64.MIN) == std.i64.MIN
 }

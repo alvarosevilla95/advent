@@ -3,7 +3,8 @@ namespace advent.day07.compare
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, std.NotFound, std.Overflow,
-        advent.day07.UndefinedLocation, advent.day07.Cycle, advent.day07.HalfStep }
+        advent.day07.UndefinedLocation, advent.day07.Cycle, advent.day07.HalfStep,
+        advent.day07.Inconsistent, advent.day07.Underdetermined, advent.day07.NonIntegral }
 {
     advent.day07.compare_input(std.sys.Fs.read_text("inputs/day7.txt")?)?
 }

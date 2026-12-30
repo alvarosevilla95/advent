@@ -1,0 +1,65 @@
+namespace advent.day07
+
+@derive(Copy)
+priv enum Reduction { Bareiss, Lcm }
+
+// The only common magnitude outside positive i64 is 2^63. In that case
+// both nonzero coefficients are MIN and dividing both by MIN also works.
+priv fn common_divisor(p: i64, q: i64) -> i64 requires p != 0 {
+    let a = p.unsigned_abs()
+    let b = q.unsigned_abs()
+    while b != 0 {
+        let r = a % b
+        a = b
+        b = r
+    }
+    if a > std.i64.MAX.to_u64() { std.i64.MIN } else { a.to_i64() }
+}
+
+// Row-major augmented matrix. The last two columns hold x and y.
+// On success, pivots[r] names the leading variable in echelon row r.
+priv fn echelon(mut data: [i64], width: u64, method: Reduction) -> Vec<u64> fails { std.Overflow }
+    requires width >= 2 && data.len() % width == 0
+{
+    let rows = data.len() / width
+    let pivots: Vec<u64> = []
+    let previous = 1i64
+    for col in 0..width - 2 {
+        let row = pivots.len()
+        if row == rows { break }
+        let next = row
+        while next < rows && data[next * width + col] == 0 { next += 1 }
+        if next == rows { continue }
+
+        let top = row * width
+        if next != row {
+            for j in col..width { std.slice.swap(mut data, top + j, next * width + j) }
+        }
+        let pivot = data[top + col]
+        for i in row + 1..rows {
+            let base = i * width
+            let factor = data[base + col]
+            let (p, q, divisor) = match method {
+                // Even a zero factor requires scaling by pivot / previous.
+                .Bareiss => (pivot, factor, previous)
+                .Lcm => {
+                    if factor == 0 { continue }
+                    let g = common_divisor(pivot, factor)
+                    (pivot / g, factor / g, 1i64)
+                }
+            }
+            for j in col + 1..width {
+                let a = p.checked_mul(data[base + j])?
+                let b = q.checked_mul(data[top + j])?
+                let numerator = a.checked_sub(b)?
+                if numerator == std.i64.MIN && divisor == -1 { fail std.Overflow {} }
+                assert numerator % divisor == 0
+                data[base + j] = numerator / divisor
+            }
+            data[base + col] = 0
+        }
+        pivots.push(col)
+        previous = pivot
+    }
+    pivots
+}

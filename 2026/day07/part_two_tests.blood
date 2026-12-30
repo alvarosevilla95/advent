@@ -1,0 +1,78 @@
+namespace advent.day07
+
+test "both reductions locate SHOVEL in the example despite the free H" {
+    for method in [Reduction.Bareiss, Reduction.Lcm] {
+        let found = solve_system(equations(example(), "SHOVEL")?, method)?
+        assert found == Point { x: 10185, y: 13797 }
+    }
+}
+
+test "two constraints on the same location determine X from the right hand side" {
+    let input = "A is at 10,20\nA is +3,-5 from X"
+    assert part_two(input)? == Point { x: 7, y: 25 }
+}
+
+test "a repeated endpoint contributes twice and redundant equations are harmless" {
+    let input = "X is between A and A\nA is at 3,-5\nA is +0,+0 from A"
+    assert part_two(input)? == Point { x: 3, y: -5 }
+}
+
+test "a contradiction in either coordinate invalidates an otherwise known X" {
+    for delta in ["+1,+0", "+0,-1"] {
+        let input = "X is at 1,2\nA is $delta from A"
+        let rejected = try {
+            let _ = part_two(input)?
+            false
+        } catch {
+            Inconsistent {} => true
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+test "a missing or unconstrained X has no unique position" {
+    for input in ["A is at 2,3", "X is +3,+5 from A", "X is +0,+0 from X"] {
+        let rejected = try {
+            let _ = part_two(input)?
+            false
+        } catch {
+            Underdetermined {} => true
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+test "an exact noninteger target is never truncated" {
+    let input = "X is between A and B\nA is at 1,2\nB is at 1,3"
+    let rejected = try {
+        let _ = part_two(input)?
+        false
+    } catch {
+        NonIntegral {} => true
+        _ => ?
+    }
+    assert rejected
+}
+
+@tag("vm")
+test "a free pair with a fixed midpoint determines X in any row order" (seed: u64, mut t: std.Tape) {
+    // C = A + 2d, so midpoint(C, B) = midpoint(A, B) + d.
+    let x = t.int_span(-1000, 1000)
+    let y = t.int_span(-1000, 1000)
+    let dx = t.int_span(-100, 100)
+    let dy = t.int_span(-100, 100)
+    let lines: Vec<str> = [
+        "X is between A and B",
+        "C is ${signed(2 * dx)},${signed(2 * dy)} from A",
+        "D is between C and B",
+        "D is at ${x + dx},${y + dy}",
+    ]
+    for i in 0..lines.len() { lines.swap(i, t.pick(i + 1)) }
+    let input = std.text.join(lines, "\n")
+    for method in [Reduction.Bareiss, Reduction.Lcm] {
+        let found = solve_system(equations(input, "X")?, method)?
+        assert found == Point { x, y }
+    }
+}

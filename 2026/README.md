@@ -675,24 +675,39 @@ case adds the two results. The padded case puts each relaxed atomic in a
 adjacent atomics). Follow `0-8`, `0-16`, … to vary the distance, then
 `0-8`, `8-16`, … to slide an adjacent pair across boundaries.
 
-## Day 7 · Lava Flows
-
-Run `blood run advent.day07.main --release` for Part 1. The [entry point](day07/main.blood)
-uses the example until `./get_input 7` saves your input. The [parser](day07/instructions.blood)
-reserves one map entry per line. The [solver](day07/solver.blood) follows only
-the dependencies of `SHOVEL`, caching resolved locations and reporting a
-cycle if it reaches a location still being evaluated.
-
-Run `blood test day07` for the examples and the evaluation counts. For a
-longer run, `blood test day07 --tag vm --seeds 1000` checks [generated
-instructions](day07/generator_tests.blood) built backwards from a known answer.
-
-With your input saved, run `blood run advent.day07.compare.main --release`.
-The [benchmark](day07/bench.blood) reads the file once outside the timer.
-It measures parsing, evaluation with a fresh memo table, and both together
-in separate batches. Each row reports the median over 31 samples, heap
-allocations per iteration and total bytes allocated per iteration.
-
 The runner checks every count, discards one warm-up round and shuffles
 the cases in each of 11 measured rounds. Compare median elapsed times
 per case. The OS schedules the workers, so placement can vary.
+
+## Day 7 · Lava Flows
+
+Run `blood run advent.day07.main --release` for both answers. Until
+`./get_input 7` saves your input, the [entry point](day07/main.blood)
+prints only Part 1 because the example has no `X`.
+
+[Part 1](day07/solver.blood) follows only
+the dependencies of `SHOVEL`, caching resolved locations and reporting a
+cycle if it reaches a location still being evaluated.
+
+[Part 2](day07/part_two.blood) keeps each line as a separate equation.
+The last variable column belongs to `X`, followed by the two coordinates.
+After [forward elimination](day07/elimination.blood), a pivot there fixes
+both coordinates, even when other variables are free. Check the remaining
+rows for contradictions before reading the answer.
+
+Bareiss elimination overflowed an intermediate `i64` product on our input.
+The solver instead cancels the GCD of the pivot and target coefficients
+before multiplying rows. This also lets it skip rows with a zero target
+coefficient. Arithmetic is still checked and can overflow on other inputs.
+
+Run `blood test day07` for the examples and the evaluation counts. For a
+longer run, `blood test day07 --tag vm --seeds 1000` checks [generated
+instructions](day07/generator_tests.blood) built backwards from a known answer
+and [shuffled equations](day07/part_two_tests.blood) with a free variable.
+
+With your input saved, run `blood run advent.day07.compare.main --release`.
+The [benchmark](day07/bench.blood) reads the file once outside the timer.
+It times Part 1 parsing, evaluation with a fresh memo table, and both together
+in separate batches. Part 2 includes parsing, matrix construction and
+elimination. Each row reports the median over 31 samples, heap
+allocations per iteration and total bytes allocated per iteration.

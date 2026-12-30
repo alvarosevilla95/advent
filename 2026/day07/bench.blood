@@ -15,11 +15,14 @@ priv fn check_answer(p: Point, expected: Point) {
 
 pub fn compare_input(input: str)
     needs { std.sys.Stdio }
-    fails { std.sys.IoError, std.Malformed, std.NotFound, std.Overflow, UndefinedLocation, Cycle, HalfStep }
+    fails { std.sys.IoError, std.Malformed, std.NotFound, std.Overflow, UndefinedLocation, Cycle, HalfStep,
+        Inconsistent, Underdetermined, NonIntegral }
 {
     let rules = parse(input)?
     let expected = part_one(rules)?
+    let target = part_two(input)?
     std.sys.Stdio.write_out("Part 1  ${expected.x},${expected.y}\n")?
+    std.sys.Stdio.write_out("Part 2  ${target.x},${target.y}\n")?
 
     let config = std.perf.BenchConfig { samples: 31 }
     let parsing = std.perf.Bencher.with_config("parse", config)
@@ -33,4 +36,8 @@ pub fn compare_input(input: str)
     let combined = std.perf.Bencher.with_config("parse + evaluate", config)
     while combined.step() { check_answer(part_one(parse(input)?)?, expected) }
     report("parse + evaluate", combined.finish().stats)?
+
+    let constraints = std.perf.Bencher.with_config("part 2", config)
+    while constraints.step() { check_answer(part_two(input)?, target) }
+    report("part 2 (build + solve)", constraints.finish().stats)?
 }

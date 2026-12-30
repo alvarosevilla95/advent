@@ -1,0 +1,99 @@
+namespace advent.day07
+
+@derive(Copy, Show)
+pub struct Inconsistent {}
+
+@derive(Copy, Show)
+pub struct Underdetermined {}
+
+@derive(Copy, Show)
+pub struct NonIntegral {}
+
+priv struct System {
+    width: u64
+    data: Vec<i64>
+}
+
+// Preserve every equation, including multiple constraints on the same name.
+// Only the column names are unique. Insert the target last, even if absent.
+priv fn equations(input: str, target: str) -> System fails { std.NotFound, std.Malformed, std.Overflow } {
+    let lines = std.text.lines_views(input)
+    let rows = Vec.with_capacity<(str, Instruction)>(lines.len())
+    let columns = Map.new<str, ()>()
+    for line in lines {
+        let (name, rule) = definition(line)?
+        if name != target { let _ = columns.ensure_str(name, ()) }
+        match rule {
+            .At(_) => ()
+            .From(source, _) => {
+                if source != target { let _ = columns.ensure_str(source, ()) }
+            }
+            .Between(left, right) => {
+                if left != target { let _ = columns.ensure_str(left, ()) }
+                if right != target { let _ = columns.ensure_str(right, ()) }
+            }
+        }
+        rows.push((move name, move rule))
+    }
+    let _ = columns.ensure_str(target, ())
+    let n = columns.len()
+    let width = n + 2
+    let data = Vec.filled<i64>(rows.len().checked_mul(width)?, 0)
+    for i in 0..rows.len() {
+        let (name, rule) = rows[i]
+        let base = i * width
+        let col = columns.index_of(name)?
+        data[base + col] = 1
+        let rhs = match rule {
+            .At(p) => p
+            .From(source, delta) => {
+                data[base + columns.index_of(source)?] -= 1
+                delta
+            }
+            .Between(left, right) => {
+                // Accumulate coefficients because names can repeat within a row.
+                data[base + col] = 2
+                data[base + columns.index_of(left)?] -= 1
+                data[base + columns.index_of(right)?] -= 1
+                Point { x: 0, y: 0 }
+            }
+        }
+        data[base + n] = rhs.x
+        data[base + n + 1] = rhs.y
+    }
+    System { width, data: move data }
+}
+
+priv fn coordinate(value: i64, pivot: i64) -> i64 fails { NonIntegral, std.Overflow }
+    requires pivot != 0
+{
+    if value == std.i64.MIN && pivot == -1 { fail std.Overflow {} }
+    if value % pivot != 0 { fail NonIntegral {} }
+    value / pivot
+}
+
+priv fn solve_system(move system: System, method: Reduction) -> Point
+    fails { std.Overflow, Inconsistent, Underdetermined, NonIntegral }
+{
+    let width = system.width
+    let pivots = echelon(mut system.data.view_of_mut(), width, method)?
+    let rank = pivots.len()
+    // A contradiction anywhere invalidates even an apparently solved target.
+    for i in rank..system.data.len() / width {
+        let x = i * width + width - 2
+        if system.data[x] != 0 || system.data[x + 1] != 0 { fail Inconsistent {} }
+    }
+    if rank == 0 || pivots[rank - 1] != width - 3 { fail Underdetermined {} }
+    let last = rank * width - 3
+    let pivot = system.data[last]
+    Point {
+        x: coordinate(system.data[last + 1], pivot)?
+        y: coordinate(system.data[last + 2], pivot)?
+    }
+}
+
+priv fn part_two(input: str) -> Point
+    fails { std.NotFound, std.Malformed, std.Overflow, Inconsistent, Underdetermined, NonIntegral }
+{
+    solve_system(equations(input, "X")?, .Lcm)?
+}
