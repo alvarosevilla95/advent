@@ -48,6 +48,10 @@ priv fn repair_by_queue(mut board: Board) fails { InvalidBoard } {
 
 priv fn repair(mut board: Board) fails { InvalidBoard } {
     let stack: Vec<u64> = []
+    repair_with_stack(mut board, mut stack)?
+}
+
+priv fn repair_with_stack(mut board: Board, mut stack: Vec<u64>) fails { InvalidBoard } {
     propagate(mut board, mut stack, { mut s, i => s.push(i) }, { mut s =>
         try { Option.Some(s.pop()?) } catch { std.NotFound {} => .None }
     })?

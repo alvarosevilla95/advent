@@ -42,6 +42,13 @@ pub fn compare_input(input: str)
     measure("sweeps", source, expected, { mut board => repair_by_sweeps(mut board)? })?
     measure("queue", source, expected, { mut board => repair_by_queue(mut board)? })?
     measure("stack", source, expected, { mut board => repair(mut board)? })?
+    measure("reserved stack", source, expected, { mut board =>
+        // Every interior tile can enter the worklist at most once.
+        let width = board.stride - 2
+        let height = board.cells.len() / board.stride - 2
+        let stack = Vec.with_capacity<u64>(width * height)
+        repair_with_stack(mut board, mut stack)?
+    })?
 
     let b = std.perf.Bencher.with_config("part 1", .{ samples: 31 })
     while b.step() {

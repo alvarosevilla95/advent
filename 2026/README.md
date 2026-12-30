@@ -907,13 +907,18 @@ the stack, queue and both sweep orders on [damaged rings](day09/solver_tests.blo
 
 With the real input, `blood run advent.day09.compare.main --release`
 [compares the repaired boards](day09/bench.blood) and times each strategy.
-The first three rows include resetting a preallocated board. These are
+The first four rows include resetting a preallocated board. These are
 medians of five release runs of 31 samples each on the M5 Max using
 Blood 0.0.25, excluding file I/O.
 
 | Work per iteration | Median | Heap allocations |
 | --- | ---: | ---: |
-| Repeated sweeps | 802.01 µs | 0 |
-| Queue (`VecDeque`) | 220.99 µs | 22 |
-| Stack (`Vec`) | 179.36 µs | 12 |
-| Parse, repair with stack and score | 282.24 µs | 14 |
+| Repeated sweeps | 775.58 µs | 0 |
+| Queue (`VecDeque`) | 212.81 µs | 22 |
+| Stack (`Vec`) | 167.64 µs | 12 |
+| Stack reserved for all 19,600 tiles | 158.13 µs | 1 |
+| Parse, repair with growing stack and score | 274.36 µs | 14 |
+
+Reserving one index per tile took 156,808 allocated bytes. Growing the
+stack on demand took 131,160 bytes across all allocations and remains
+the default, since many tiles never enter the stack.
