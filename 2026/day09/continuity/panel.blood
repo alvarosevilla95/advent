@@ -1,0 +1,81 @@
+namespace advent.day09.continuity
+
+priv const COLS: u64 = 5
+priv const ROWS: u64 = 3
+priv const COUNT: u64 = COLS * ROWS
+priv const PITCH: f32 = 140.0
+
+priv struct Panel {
+    tiles: [Switch; 15] = [Switch {}; 15]
+    solo: bool
+    selected: u64 = 0
+    changed: u64 = 0
+}
+
+priv fn panel(solo: bool) -> Panel {
+    let p = Panel { solo }
+    if !solo {
+        // Row-major, using the puzzle's six trace symbols.
+        let rows = ["--7LF", "7|J-|", "J-|LJ"]
+        for i in 0..COUNT {
+            let ch = rows[i / COLS].byte(i % COLS)
+            let turns: i32 = match ch {
+                'L' | '|' => 0
+                'F' | '-' => 1
+                '7' => 2
+                _ => 3
+            }
+            p.tiles[i] = Switch { straight: ch == '-' || ch == '|', turns, from_turn: turns.to_f32() }
+        }
+    }
+    p
+}
+
+priv fn rotate(mut p: Panel, action: Action, now: u64) {
+    let tile = p.tiles[p.selected]
+    act(mut tile, action, now)
+    p.tiles[p.selected] = tile
+    p.changed = now
+}
+
+// Match the centred, aspect-preserving transform in the vertex shader.
+priv fn pick(x: f32, y: f32, width: u32, height: u32) -> Option<u64> {
+    let w = width.to_f32()
+    let h = height.to_f32()
+    let pitch = PITCH * std.num.min(w/960.0, h/640.0)
+    if pitch == 0.0 { return .None }
+    let col = (x - w*0.5)/pitch + COLS.to_f32()*0.5
+    let row = (y - h*0.5)/pitch + ROWS.to_f32()*0.5
+    if col < 0.0 || col >= COLS.to_f32() || row < 0.0 || row >= ROWS.to_f32() { return .None }
+    .Some(row.to_u64()*COLS + col.to_u64())
+}
+
+@derive(Copy)
+priv struct Power { lit: u32, linked: bool }
+
+// There are no junctions. Enter from the west and follow the one other
+// contact until we hit a break, revisit a tile or reach a board edge.
+priv fn trace(p: Panel, now: u64) -> Power {
+    if p.solo {
+        let live = powered(p.tiles[0], now)
+        return Power { lit: if live { 1 } else { 0 }, linked: live }
+    }
+    let lit = 0u32
+    let i = 0u64
+    let entry = 8u8
+    loop {
+        let bit = 1u32 << i.to_u32()
+        let tile = p.tiles[i]
+        let mask = contacts(tile)
+        if (lit & bit) != 0 || now - tile.changed < TURN_NS || (mask & entry) == 0 { break }
+        lit = lit | bit
+        let exit = mask ^ entry
+        if exit == 2 && i == COUNT - 1 { return Power { lit, linked: lit.popcount() == COUNT } }
+        if exit == 1 && i >= COLS { i -= COLS; entry = 4 }
+        else if exit == 2 && i % COLS != COLS - 1 { i += 1; entry = 8 }
+        else if exit == 4 && i + COLS < COUNT { i += COLS; entry = 1 }
+        else if exit == 8 && i % COLS != 0 { i -= 1; entry = 2 }
+        else { break }
+    }
+    Power { lit, linked: false }
+}

@@ -948,28 +948,42 @@ Run `./day09/continuity/run.sh` from the 2026 shell. The first run downloads
 and builds a separate Blood workspace under `.blood/day09`. Tested on
 macOS with Metal and Blood 0.0.25.
 
-Turn the single copper elbow to connect IN to OUT. Click, Space or Right
-turns clockwise. Right-click or Left turns counterclockwise. R resets
-the switch and Escape closes the window. Try changing direction in the
-middle of a turn. The new turn starts at the angle currently on screen.
+Route power from IN to OUT through all 15 tiles. Mint shows the path
+reachable from IN, and LINKED means every switch is part of that path.
+Hover or Tab to select. Click, Space or Right turns clockwise. Right-click
+or Left turns counterclockwise. R resets the board and Escape closes the
+window. Run `./day09/continuity/run.sh --solo` for the original single elbow.
 
-- [Game](day09/continuity/game.blood) keeps the contact mask separate from
-  the interpolated angle. Only a settled switch can conduct.
-- [Native host](day09/continuity/native.blood.in) maps events to actions and
-  writes one 32-byte uniform buffer per frame. The launcher stages this
-  file in bgpu's workspace so the ordinary Advent tests need no GPU driver.
-- [Circuit shader](day09/continuity/circuit.wgsl) draws one oversized
-  triangle. Each fragment rotates its coordinates back into the elbow's
-  local space, measures distance to the bend, and shades the copper.
+- [Switch](day09/continuity/game.blood) keeps a contact mask separate from
+  the visible angle. A turn takes 220 ms. An interrupted turn starts at
+  the current angle. Only settled switches conduct.
+- [Panel](day09/continuity/panel.blood) converts cursor positions to grid
+  indices and follows the wire from IN. Each trace has two contacts, so
+  XOR with the incoming direction gives the outgoing direction.
+- [Native host](day09/continuity/native.blood.in) issues two draws in one
+  render pass. A fullscreen triangle draws the panel and labels. One
+  instanced triangle strip draws all the tiles with four vertices each.
+  The 32-byte frame uniform includes time, selection and a bit mask of
+  powered tiles. Each rotation writes one 16-byte storage record at
+  `index * 16` with the starting angle, target angle (both in quarter turns),
+  start time and shape flag. Startup and reset populate the whole buffer.
+- [Circuit shader](day09/continuity/circuit.wgsl) uses the instance index
+  to look up a tile. The vertex shader eases its angle and rotates the
+  local coordinates. The rasterizer interpolates those coordinates across
+  each triangle. The fragment shader then computes distances and lighting.
+  Interpolating distances directly would distort the bend.
   [Silkscreen](day09/continuity/silk.wgsl) supplies the lettering.
-  bgpu translates WGSL for Metal. No separate Metal shader is needed.
+  bgpu translates WGSL for Metal. Restart after editing WGSL.
 
-`blood test day09/continuity` checks the pure game state. Run
-`./day09/continuity/run.sh --smoke` to open a temporary window, exercise
-the mouse and keyboard mappings with synthetic events, resize and present
-the connected state. Run `./day09/continuity/run.sh --capture` for four
-offscreen renders. It checks the contact positions and output lamp against
-the game state and writes 1536 × 1024 RGBA8 frames to
-`.blood/day09/turn-{0,1,2,3}.rgba`. Set `MTL_DEBUG_LAYER=1` for Metal
-validation. The shader files are read at launch, so edits to WGSL only
-need a restart.
+The launcher stages the native files in bgpu's workspace so the ordinary
+Advent tests need no GPU driver. Run `blood test day09/continuity` for the
+game state and picking tests. For the generated checks use
+`blood test day09/continuity --engine vm --tag vm --seeds 1000`.
+
+Run `./day09/continuity/run.sh --smoke` to open a temporary window, exercise
+the mouse and keyboard mappings with synthetic events, resize and present.
+Run `./day09/continuity/run.sh --capture` to [check GPU pixels](day09/continuity/capture.blood.in)
+for all four solo orientations, the initial board, a turn sampled halfway
+through at 110 ms and the completed board. The 1536 × 1024 RGBA8 captures
+are saved in `.blood/day09` as `turn-{0,1,2,3}.rgba`, `grid.rgba` and
+`linked.rgba`. Set `MTL_DEBUG_LAYER=1` for Metal validation.

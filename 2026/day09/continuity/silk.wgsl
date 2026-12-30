@@ -52,8 +52,10 @@ fn lettering(p: vec2f, live: f32) -> vec3f {
     let led = length(p-vec2f(310.0,-276.0));
     ink += tint * (mask(led-5.2) + 0.4*exp(-0.12*led));
     ink += tint * mix(text(p,332.0,-276.0,2.3,10u,4u),text(p,332.0,-276.0,2.3,14u,6u),live);
-    ink += tint * text(p,-346.0,-51.0,2.0,20u,2u);
-    ink += mix(gray,MINT,live) * text(p,315.0,-51.0,2.0,22u,3u);
+    let solo = frame.pitch == 0.0;
+    let socket = select(vec2f(412,140),vec2f(334,0),solo);
+    ink += select(MINT,tint,solo) * text(p+socket,-12.0,-51.0,2.0,20u,2u);
+    ink += mix(gray,MINT,live) * text(p-socket,-19.0,-51.0,2.0,22u,3u);
 
     let mouse = p-vec2f(-420.0,276.0);
     ink += tint * (mask(abs(box(mouse,vec2f(9,14),9.0))-1.1) +

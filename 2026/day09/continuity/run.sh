@@ -15,9 +15,10 @@ if [[ $(git -C "$out/bgpu" rev-parse HEAD) != "$rev" ]]; then
 fi
 cd "$out"
 echo 'Workspace { members: ["app", "bgpu/pkg/*"] }' > workspace.blood
-cp "$src/game.blood" app/
+cp "$src/game.blood" "$src/panel.blood" app/
 cp "$src/package.blood.in" app/package.blood
 cp "$src/native.blood.in" app/native.blood
+cp "$src/capture.blood.in" app/capture.blood
 blood build advent.day09.continuity.main -o continuity
 cd "$src"
 exec "$out/continuity" "$@"

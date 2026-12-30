@@ -2,12 +2,29 @@
 struct Frame {
     screen: vec2f,
     seconds: f32,
-    turns: f32,
-    connected: f32,
     age: f32,
-    spare: vec2f,
+    connected: f32,
+    lit: f32,
+    selected: f32,
+    pitch: f32, // Zero selects the single-switch panel.
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
+
+// Four floats per instance. Only the tile that was turned needs a write.
+struct Tile {
+    start: f32,
+    targetTurns: f32,
+    startedAt: f32,
+    straight: f32,
+}
+@group(0) @binding(1) var<storage, read> tiles: array<Tile>;
+
+struct Varyings {
+    @builtin(position) position: vec4f,
+    @location(0) local: vec2f,
+    @location(1) rotated: vec2f,
+    @location(2) @interpolate(flat) info: vec4f,
+}
 
 @vertex fn vertex_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
     let corner = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
@@ -86,14 +103,43 @@ fn substrate(p: vec2f) -> vec3f {
     return c;
 }
 
-// The local elbow has straight legs and a quarter-circle bend. Rotate
-// the sample point backwards so the exact same distance works at any angle.
-fn rotor(base: vec3f, p: vec2f, live: f32) -> vec3f {
+// The same four corners are reused for each instance in a triangle strip.
+@vertex fn tile_vertex(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Varyings {
+    let corner = 2.0 * vec2f(f32(v & 1u), f32(v >> 1u)) - 1.0;
+    let solo = frame.pitch == 0.0;
+    let cell = vec2f(f32(i % 5u), f32(i / 5u));
+    let centre = (cell - vec2f(2.0, 1.0)) * frame.pitch;
+    let halfSize = select(0.5 * frame.pitch, 150.0, solo);
+    let scale = min(frame.screen.x / 960.0, frame.screen.y / 640.0);
+    let xy = (centre + corner * halfSize) * scale;
+    let tile = tiles[i];
+    let t = smoothstep(0.0, 0.22, frame.seconds - tile.startedAt);
+    let turns = mix(tile.start, tile.targetTurns, t);
+    let local = corner * 150.0;
+    let live = f32((u32(frame.lit) >> i) & 1u);
+    let focus = select(0.0, 1.0, !solo && u32(frame.selected) == i);
+    var out: Varyings;
+    out.position = vec4f(xy * vec2f(2.0, -2.0) / frame.screen, 0.0, 1.0);
+    out.local = local;
+    // Rotation is affine in local, so interpolation reconstructs it exactly.
+    out.rotated = turn(local, -turns * HALF_PI) * vec2f(1.0, -1.0);
+    out.info = vec4f(live, tile.straight, focus, t);
+    return out;
+}
+
+@fragment fn tile_fragment(in: Varyings) -> @location(0) vec4f {
+    let p = in.local;
+    let q = in.rotated;
+    let live = in.info.x;
+    let straight = in.info.y;
+    let focus = in.info.z;
+    let solo = frame.pitch == 0.0;
+    let base = vec3f(0.026,0.079,0.089);
     let r = length(p);
     let housing = box(p,vec2f(143.0),23.0);
     var c = base * (1.0 - 0.64*mask(box(p-vec2f(0,6),vec2f(148.0),28.0)));
-    c = mix(c, vec3f(0.26,0.37,0.36), mask(housing));
-    c = mix(c, vec3f(0.072,0.145,0.155), mask(housing+1.4));
+    c = mix(c, mix(vec3f(0.26,0.37,0.36), PAPER, focus), mask(housing));
+    c = mix(c, vec3f(0.072,0.145,0.155), mask(housing+1.4+3.0*focus));
     c = mix(c, INK, mask(r-132.0));
     let tick = abs(sin(32.0 * atan2(p.y,p.x))) * 4.0;
     c += vec3f(0.19,0.25,0.24) * mask(tick-0.8)*mask(abs(r-126.0)-3.5);
@@ -106,38 +152,50 @@ fn rotor(base: vec3f, p: vec2f, live: f32) -> vec3f {
     let disk = vec3f(0.065,0.147,0.154) + (0.48 - p.y/240.0)*vec3f(0.062,0.085,0.091);
     c = mix(c, disk + 0.009*cos(2.8*r), mask(r-114.0));
     c += vec3f(0.072) * mask(abs(r-102.0)-0.65);
-    let q = turn(p,-frame.turns*HALF_PI) * vec2f(1.0,-1.0);
     let bend = abs(length(min(q-vec2f(58.0),vec2f(0.0))) - 58.0);
-    let rail = conductor(c,bend,14.0,live,pulse(p.x+p.y)*live);
+    let dist = mix(bend,abs(q.x),straight);
+    let rail = conductor(c,dist,14.0,live,pulse(p.x+p.y)*live);
+    if (!solo) {
+        let extension = conductor(c,dist,8.0,live,0.0);
+        c = mix(c, extension, smoothstep(0.88,1.0,in.info.w));
+    }
     c = mix(c,rail,mask(r-117.0));
-    let tip = min(length(q-vec2f(0,94)),length(q-vec2f(94,0)));
+    let endPad = mix(vec2f(94,0),vec2f(0,-94),straight);
+    let tip = min(length(q-vec2f(0,94)),length(q-endPad));
     c = mix(c, mix(GOLD,MINT,live),mask(tip-18.0));
     c = mix(c, INK,mask(tip-10.0));
     c = mix(c, mix(GOLD,MINT,live)*0.7,mask(tip-6.0));
-    return c;
+    if (solo) {
+        let inputD = segment(p,vec2f(-150,0),vec2f(-119,0));
+        let outputD = segment(p,vec2f(0,119),vec2f(0,150));
+        c = conductor(c,inputD,8.0,live,pulse(p.x));
+        let outColor = conductor(c,outputD,8.0,live,live*pulse(p.y));
+        c = mix(outColor, outColor*0.48, (1.0-live)*mask(outputD-9.0));
+    }
+    return vec4f(c + 0.027*grain(in.position.xy), 1.0);
 }
-
 
 @fragment fn fragment_main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     let scale = min(frame.screen.x/960.0,frame.screen.y/640.0);
     let p = (pos.xy - 0.5*frame.screen) / scale;
     let live = frame.connected;
-    let inputD = segment(p,vec2f(-334,0),vec2f(-119,0));
+    let solo = frame.pitch == 0.0;
+    let socket = select(vec2f(412,140),vec2f(334,0),solo);
+    let inputD = segment(p,-socket,select(vec2f(-349,-140),vec2f(-119,0),solo));
     let a = segment(p,vec2f(0,119),vec2f(0,168));
     let b = segment(p,vec2f(0,168),vec2f(30,198));
     let c = segment(p,vec2f(30,198),vec2f(257,198));
     let d = segment(p,vec2f(257,198),vec2f(334,121));
     let e = segment(p,vec2f(334,121),vec2f(334,0));
-    let outputD = min(min(a,b),min(c,min(d,e)));
+    let outputD = select(segment(p,vec2f(349,140),socket),min(min(a,b),min(c,min(d,e))),solo);
     var col = substrate(p);
-    col = rotor(col,p,live);
-    col = conductor(col,inputD,8.0,live,pulse(p.x));
+    col = conductor(col,inputD,select(4.0,8.0,solo),select(1.0,live,solo),pulse(p.x));
     // The pulse runs down to y = 198, then up to the output terminal.
     let travel = p.x + select(p.y,396.0-p.y,p.x>257.0);
-    let outColor = conductor(col,outputD,8.0,live,live*pulse(travel));
+    let outColor = conductor(col,outputD,select(4.0,8.0,solo),live,live*pulse(travel));
     col = mix(outColor, outColor*0.48, (1.0-live)*mask(outputD-9.0));
-    col = terminal(col,p-vec2f(-334,0),live,1.0);
-    col = terminal(col,p-vec2f(334,0),live,live);
+    col = terminal(col,p+socket,select(1.0,live,solo),1.0);
+    col = terminal(col,p-socket,live,live);
     let ripple = clamp((frame.age - 0.22) / 0.56, 0.0, 1.0);
     let wave = length(p) - (118.0 + 320.0*ripple);
     col += MINT * live * (1.0-ripple) * (0.45*exp(-abs(wave)*0.09) + 0.16*mask(abs(wave)-1.5));

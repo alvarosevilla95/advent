@@ -1,0 +1,95 @@
+namespace advent.day09.continuity
+
+// Sample the four contact centres and the OUT lamp in a 1536 x 1024 frame.
+priv fn verify_pixels(rgba: [u8], g: Switch, now: u64) {
+    let pads: [(u64, u64); 4] = [(768, 387), (893, 512), (768, 637), (643, 512)]
+    for i in 0..4u64 {
+        let (x, y) = pads[i]
+        let offset = 4 * (1536 * y + x)
+        let lit = rgba[offset] > 180 || rgba[offset + 1] > 180
+        assert lit == ((contacts(g) & (1u8 << i.to_u8())) != 0)
+    }
+    let green = rgba[4 * (1536 * 512 + 1302) + 1]
+    assert (green > 180) == powered(g, now)
+}
+
+priv fn readback(r: Renderer, d: bgpu.Device, target: bgpu.Texture, pixels: bgpu.Buffer, p: Panel, now: u64) -> Vec<u8>
+    needs { Graphics } fails { bgpu.Error }
+{
+    draw(r, d, d.create_view(target), 1536, 1024, p, now)
+    let encoder = d.create_command_encoder()
+    encoder.copy_texture_to_buffer(.{ texture: target },
+        .{ buffer: pixels, layout: .{ bytes_per_row: .Some(6144) } }, target.size())
+    let _ = d.submit([encoder.finish()])
+    d.read_buffer(pixels)?
+}
+
+// Points 58 pixels from each centre lie on the four possible copper legs.
+priv fn verify_grid(rgba: [u8], p: Panel, now: u64) {
+    let path = trace(p, now)
+    for i in 0..COUNT {
+        let x = 320 + 224 * (i % COLS)
+        let y = 288 + 224 * (i / COLS)
+        let samples = [(x,y-58), (x+58,y), (x,y+58), (x-58,y)]
+        for j in 0..4u64 {
+            let (a,b) = samples[j]
+            let at = (b * 1536 + a) * 4
+            let leg = (contacts(p.tiles[i]) & (1u8 << j.to_u8())) != 0
+            assert (rgba[at] > 180 || rgba[at+1] > 180) == leg
+            if leg { assert (rgba[at+1] > 205) == ((path.lit & (1u32 << i.to_u32())) != 0) }
+        }
+    }
+    assert (rgba[(736 * 1536 + 1427) * 4 + 1] > 180) == path.linked
+}
+
+// Deterministic GPU readback. 1536 RGBA pixels fit an integral number of 256-byte rows.
+priv fn capture(source: str)
+    needs { Graphics, std.sys.Fs } fails { bgpu.Error, std.sys.IoError }
+{
+    let instance = bgpu.Instance.from_env()
+    defer instance.close()
+    let adapter = instance.request_adapter_from_env()?
+    defer adapter.close()
+    let d = adapter.request_device()?
+    defer d.close()
+    let format = bgpu_types.TextureFormat.Rgba8Unorm
+    let r = renderer(d, format, source)?
+    let target = d.create_texture(size: .{ width: 1536, height: 1024 }, format: format,
+        usage: bgpu_types.TextureUsages.RENDER_ATTACHMENT | bgpu_types.TextureUsages.COPY_SRC)
+    let pixels = d.create_buffer(size: 1536 * 1024 * 4,
+        usage: bgpu_types.BufferUsages.COPY_DST | bgpu_types.BufferUsages.MAP_READ)
+    let solo = panel(true)
+    upload_all(r, d, solo)
+    let now = 900_000_000u64
+    for step in 0..4u64 {
+        let rgba = readback(r, d, target, pixels, solo, now)?
+        verify_pixels(rgba.view_of(), solo.tiles[0], now)
+        std.sys.Fs.write("../../.blood/day09/turn-$step.rgba", rgba)?
+        rotate(mut solo, .Clockwise, 0)
+        upload(r, d, solo, 0)
+    }
+
+    let p = panel(false)
+    upload_all(r, d, p)
+    let initial = readback(r, d, target, pixels, p, now)?
+    std.sys.Fs.write("../../.blood/day09/grid.rgba", initial)?
+    verify_grid(initial.view_of(), p, now)
+
+    // Interrupting the circuit updates a single storage record. At half-time
+    // tile 6's originally vertical trace runs diagonally across its centre.
+    p.selected = 6
+    handle(r, d, mut p, .Key { key: .Right, pressed: true }, now)
+    let mid = readback(r, d, target, pixels, p, now + TURN_NS / 2)?
+    assert mid[(471 * 1536 + 585) * 4] > 180
+    assert mid[(454 * 1536 + 544) * 4] < 100
+
+    for i in [3u64, 4, 5, 8, 10, 12, 13, 14] {
+        p.selected = i
+        let key = if i == 5 || i == 8 || i == 13 { bgpu_window.Key.Left } else { bgpu_window.Key.Right }
+        handle(r, d, mut p, .Key { key, pressed: true }, now)
+    }
+    let solved = readback(r, d, target, pixels, p, 2 * now)?
+    std.sys.Fs.write("../../.blood/day09/linked.rgba", solved)?
+    assert trace(p, 2 * now).linked
+    verify_grid(solved.view_of(), p, 2 * now)
+}

@@ -1,20 +1,20 @@
 namespace advent.day09.continuity
 
 test "west and south conduct only when the elbow has settled" {
-    let g = Game {}
+    let g = Switch {}
     assert !powered(g, TURN_NS)
     act(mut g, .Counterclockwise, TURN_NS)
     assert contacts(g) == 0b1001
     act(mut g, .Counterclockwise, 2 * TURN_NS)
     assert !powered(g, 3 * TURN_NS - 1)
     assert powered(g, 3 * TURN_NS)
-    act(mut g, .Reset, 3 * TURN_NS)
+    g = Switch {}
     assert contacts(g) == 0b0011
     assert !powered(g, 3 * TURN_NS)
 }
 
 test "an interrupted turn changes the destination without jumping" {
-    let g = Game {}
+    let g = Switch {}
     act(mut g, .Clockwise, 0)
     let halfway = TURN_NS / 2
     assert angle(g, halfway) == 0.5
@@ -25,7 +25,7 @@ test "an interrupted turn changes the destination without jumping" {
 
 @tag("vm")
 test "switch contacts rotate with the turn history" (seed: u64, mut t: std.Tape) {
-    let g = Game {}
+    let g = Switch {}
     let expected = 3u8
     for i in 0..32u64 {
         let right = t.bool()
@@ -35,4 +35,60 @@ test "switch contacts rotate with the turn history" (seed: u64, mut t: std.Tape)
         assert contacts(g) == expected
         assert powered(g, (i + 1) * TURN_NS) == (expected == 12)
     }
+}
+
+test "picking uses half-open cells even when the board is letterboxed" {
+    assert pick(130.0,110.0,960,640) == .Some(0)
+    assert pick(269.5,110.0,960,640) == .Some(0)
+    assert pick(270.0,110.0,960,640) == .Some(1)
+    assert pick(830.0,110.0,960,640) == .None
+    assert pick(129.0,400.0,960,640) == .None
+    assert pick(958.0,190.0,1920,640) == .Some(2)
+    assert pick(480.0,500.0,960,1000) == .Some(7)
+    assert pick(0.0,0.0,0,0) == .None
+}
+
+test "power follows only settled reciprocal contacts and requires all fifteen tiles" {
+    let p = panel(false)
+    assert trace(p, TURN_NS).lit == 0b10000111
+    let solution: [u8; 15] = [10,10,12,6,12, 6,10,9,5,5, 3,10,10,9,3]
+    for i in 0..COUNT {
+        p.selected = i
+        for _ in 0..3u64 {
+            if contacts(p.tiles[i]) == solution[i] { break }
+            rotate(mut p, .Clockwise, TURN_NS)
+        }
+    }
+    assert !trace(p, 2 * TURN_NS - 1).linked
+    assert trace(p, 2 * TURN_NS).linked
+    for i in 0..COUNT {
+        p.selected = i
+        let now = (3 + 2*i) * TURN_NS
+        rotate(mut p, .Counterclockwise, now)
+        assert !trace(p, now + TURN_NS).linked
+        rotate(mut p, .Clockwise, now + TURN_NS)
+        assert trace(p, now + 2 * TURN_NS).linked
+    }
+}
+
+test "a shortcut reaching OUT leaves the circuit open" {
+    let p = panel(false)
+    // Route across the top row and down the last column, skipping eight tiles.
+    for i in 0..4u64 { p.tiles[i] = Switch { straight: true, turns: 1 } }
+    p.tiles[4] = Switch { turns: 2 }
+    p.tiles[14] = Switch {}
+    let path = trace(p, TURN_NS)
+    assert path.lit.popcount() == 7
+    assert !path.linked
+}
+
+@tag("vm")
+test "picking a tile centre inverts the vertex placement across viewport sizes" (seed: u64, mut t: std.Tape) {
+    let w = 1 + t.pick(4096)
+    let h = 1 + t.pick(4096)
+    let i = t.pick(COUNT)
+    let scale = std.num.min(w.to_f32()/960.0, h.to_f32()/640.0)
+    let x = (i % 5).to_f32() * 140.0 - 280.0
+    let y = (i / 5).to_f32() * 140.0 - 140.0
+    assert pick(w.to_f32()*0.5 + scale*x, h.to_f32()*0.5 + scale*y, w.to_u32(), h.to_u32()) == .Some(i)
 }

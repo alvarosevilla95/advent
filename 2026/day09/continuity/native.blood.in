@@ -2,6 +2,9 @@ namespace advent.day09.continuity
 
 priv bundle Graphics = { bgpu.Gpu, std.Log, std.sys.Env }
 priv struct Renderer {
+    background: bgpu.RenderPipeline
+    panel_group: bgpu.BindGroup
+    tiles: bgpu.Buffer
     pipeline: bgpu.RenderPipeline
     uniforms: bgpu.Buffer
     group: bgpu.BindGroup
@@ -23,51 +26,94 @@ priv fn renderer(d: bgpu.Device, format: bgpu_types.TextureFormat, source: str) 
         fail error
     }
     let validation = d.push_error_scope(.Validation)
-    let pipeline = d.create_render_pipeline(
+    let background = d.create_render_pipeline(
         vertex: .{ module, entry_point: "vertex_main" },
         fragment: .Some(.{ module, entry_point: "fragment_main", targets: [.Some(.{ format })] })
     )
+    let pipeline = d.create_render_pipeline(
+        primitive: .{ topology: .TriangleStrip },
+        vertex: .{ module, entry_point: "tile_vertex" },
+        fragment: .Some(.{ module, entry_point: "tile_fragment", targets: [.Some(.{ format })] })
+    )
     if validation.pop(d) is .Some(error) { fail error }
     let uniforms = d.create_buffer(size: 32, usage: bgpu_types.BufferUsages.UNIFORM | bgpu_types.BufferUsages.COPY_DST)
-    let group = d.create_bind_group(layout: d.get_bind_group_layout(pipeline, 0),
+    let tiles = d.create_buffer(size: COUNT * RECORD_BYTES,
+        usage: bgpu_types.BufferUsages.STORAGE | bgpu_types.BufferUsages.COPY_DST)
+    let panel_group = d.create_bind_group(layout: d.get_bind_group_layout(background, 0),
         entries: [.{ binding: 0, resource: uniforms.as_entire_binding() }])
-    Renderer { pipeline, uniforms, group }
+    let group = d.create_bind_group(layout: d.get_bind_group_layout(pipeline, 0),
+        entries: [.{ binding: 0, resource: uniforms.as_entire_binding() },
+                  .{ binding: 1, resource: tiles.as_entire_binding() }])
+    Renderer { background, panel_group, tiles, pipeline, uniforms, group }
 }
 
-priv fn draw(r: Renderer, d: bgpu.Device, view: bgpu.TextureView, w: u32, h: u32, g: Game, now: u64)
+// Matches Tile in circuit.wgsl. Use the same clock for the timestamp and
+// frame time. A wrapping clock would replay old animations each minute.
+priv const RECORD_BYTES: u64 = 16
+priv fn seconds(ns: u64) -> f32 { ns.to_f32() / 1.0e9 }
+
+priv fn upload(r: Renderer, d: bgpu.Device, p: Panel, i: u64) needs { Graphics } {
+    let t = p.tiles[i]
+    let straight = if t.straight { 1.0f32 } else { 0.0f32 }
+    let data = [t.from_turn, t.turns.to_f32(), seconds(t.changed), straight]
+    d.write_buffer(r.tiles, i * RECORD_BYTES, bgpu.bytes_of(data))
+}
+
+priv fn count(p: Panel) -> u64 { if p.solo { 1 } else { COUNT } }
+
+priv fn upload_all(r: Renderer, d: bgpu.Device, p: Panel) needs { Graphics } {
+    for i in 0..count(p) { upload(r, d, p, i) }
+}
+
+priv fn draw(r: Renderer, d: bgpu.Device, view: bgpu.TextureView, w: u32, h: u32, p: Panel, now: u64)
     needs { Graphics }
 {
-    let seconds = (now % 60_000_000_000).to_f32() / 1.0e9
-    let closed = if powered(g, now) { 1.0f32 } else { 0.0f32 }
-    let age = (now - g.changed).to_f32() / 1.0e9
-    let values = [w.to_f32(), h.to_f32(), seconds, angle(g, now), closed, age, 0.0f32, 0.0f32]
+    let path = trace(p, now)
+    let values = [w.to_f32(), h.to_f32(), seconds(now), seconds(now - p.changed),
+        if path.linked { 1.0f32 } else { 0.0f32 }, path.lit.to_f32(), p.selected.to_f32(),
+        if p.solo { 0.0f32 } else { PITCH }]
     d.write_buffer(r.uniforms, 0, bgpu.bytes_of(values))
     let encoder = d.create_command_encoder()
     let pass = encoder.begin_render_pass(color_attachments: [.Some(.{
         view, ops: .{ load: .Clear(.{ a: 1.0 }) }
     })])
+    pass.set_pipeline(r.background)
+    pass.set_bind_group(0, r.panel_group)
+    pass.draw(0..3)
     pass.set_pipeline(r.pipeline)
     pass.set_bind_group(0, r.group)
-    pass.draw(0..3)
+    pass.draw(0..4, 0..count(p))
     pass.end(mut encoder)
     let _ = d.submit([encoder.finish()])
 }
 
-priv fn action(e: bgpu_window.Event) -> Option<Action> {
-    match e {
-        .MouseButton { button: .Left, pressed: true } => .Some(.Clockwise)
-        .MouseButton { button: .Right, pressed: true } => .Some(.Counterclockwise)
+priv fn handle(r: Renderer, d: bgpu.Device, mut p: Panel, e: bgpu_window.Event, now: u64)
+    needs { Graphics }
+{
+    let action = match e {
+        .MouseButton { button: .Left, pressed: true } => Action.Clockwise
+        .MouseButton { button: .Right, pressed: true } => Action.Counterclockwise
         .Key { key, pressed: true } => match key {
-            .Right | .Space | .Enter => .Some(.Clockwise)
-            .Left => .Some(.Counterclockwise)
-            .Char(82) => .Some(.Reset)
-            _ => .None
+            .Right | .Space | .Enter => Action.Clockwise
+            .Left => Action.Counterclockwise
+            .Tab => { p.selected = (p.selected + 1) % count(p); return }
+            .Char(82) => {
+                let solo = p.solo
+                let selected = p.selected
+                p = panel(solo)
+                p.selected = selected
+                upload_all(r, d, p)
+                return
+            }
+            _ => { return }
         }
-        _ => .None
+        _ => { return }
     }
+    rotate(mut p, action, now)
+    upload(r, d, p, p.selected)
 }
 
-priv fn play(source: str, smoke: bool)
+priv fn play(source: str, smoke: bool, solo: bool)
     needs { Graphics, bgpu_window.System, std.sys.Clock } fails { bgpu.Error, bgpu_window.Error }
 {
     let window = bgpu_window.Window.open(title: "Continuity", width: 1536, height: 1024, takes_focus: !smoke)?
@@ -88,22 +134,34 @@ priv fn play(source: str, smoke: bool)
     config.view_formats = [format]
     surface.configure(device, config)
     let r = renderer(device, format, source)?
-    let g = Game {}
+    let p = panel(solo)
+    upload_all(r, device, p)
+    let hovered: Option<u64> = .None
     let start = std.sys.Clock.now()
     let frames = 0u64
     while window.is_open() {
-        let now = std.sys.Clock.now() - start
+        let now = std.sys.Clock.now() - start + TURN_NS
         while window.next_event() is .Some(e) {
             if e is .CloseRequested || e is .Key { key: .Escape, pressed: true } {
                 if smoke { fail bgpu_window.Error { message: "Test window closed early" } }
                 return
             }
             if e is .Resized { width, height } {
+                hovered = .None
                 config.width = std.num.max(width, 1)
                 config.height = std.num.max(height, 1)
                 surface.configure(device, config)
             }
-            if action(e) is .Some(a) { act(mut g, a, now) }
+            if !solo && e is .MouseMoved { x, y } {
+                let (w, h) = window.size()
+                hovered = pick(x, y, w, h)
+                if hovered is .Some(i) { p.selected = i }
+            }
+            if !solo && e is .MouseButton { .. } {
+                let .Some(i) = hovered else { continue }
+                p.selected = i
+            }
+            handle(r, device, mut p, e, now)
         }
         if smoke && now > 8_000_000_000 { fail bgpu_window.Error { message: "Presentation timed out" } }
         let (w, h) = window.size()
@@ -117,75 +175,43 @@ priv fn play(source: str, smoke: bool)
             continue
         } }
         let target = device.create_view(frame.texture(), .{ format: .Some(format) })
-        draw(r, device, target, config.width, config.height, g, now)
+        draw(r, device, target, config.width, config.height, p, now)
         frame.present(surface, device)
         frames += 1
         if smoke {
-            if frames == 1 && action(.MouseButton { button: .Left, pressed: true }) is .Some(a) {
-                act(mut g, a, now)
+            if frames == 1 {
+                let .Some(index) = pick(config.width.to_f32()*0.5, config.height.to_f32()*0.5,
+                    config.width, config.height) else { fail bgpu_window.Error { message: "Missing centre tile" } }
+                p.selected = index
+                assert index == 7
+                handle(r, device, mut p, .MouseButton { button: .Left, pressed: true }, now)
+                assert contacts(p.tiles[index]) == 0b0011
                 window.resize(960, 640)
             }
-            if frames == 3 && action(.Key { key: .Right, pressed: true }) is .Some(a) { act(mut g, a, now) }
-            if powered(g, now) && config.width == 960 && config.height == 640 { return }
+            if frames == 3 {
+                p.selected = 7
+                handle(r, device, mut p, .Key { key: .Left, pressed: true }, now)
+                assert contacts(p.tiles[7]) == 0b1001
+            }
+            if frames > 3 && now - p.changed >= TURN_NS && config.width == 960 && config.height == 640 {
+                assert trace(p, now).lit == 0b10000111
+                return
+            }
         }
-    }
-}
-
-// Sample the four contact centres and the OUT lamp in a 1536 x 1024 frame.
-priv fn verify_pixels(rgba: [u8], g: Game, now: u64) {
-    let pads: [(u64, u64); 4] = [(768, 387), (893, 512), (768, 637), (643, 512)]
-    for i in 0..4u64 {
-        let (x, y) = pads[i]
-        let offset = 4 * (1536 * y + x)
-        let lit = rgba[offset] > 180 || rgba[offset + 1] > 180
-        assert lit == ((contacts(g) & (1u8 << i.to_u8())) != 0)
-    }
-    let green = rgba[4 * (1536 * 512 + 1302) + 1]
-    assert (green > 180) == powered(g, now)
-}
-
-// Deterministic GPU readback. 1536 RGBA pixels fit an integral number of 256-byte rows.
-priv fn capture(source: str)
-    needs { Graphics, std.sys.Fs } fails { bgpu.Error, std.sys.IoError }
-{
-    let instance = bgpu.Instance.from_env()
-    defer instance.close()
-    let adapter = instance.request_adapter_from_env()?
-    defer adapter.close()
-    let d = adapter.request_device()?
-    defer d.close()
-    let format = bgpu_types.TextureFormat.Rgba8Unorm
-    let r = renderer(d, format, source)?
-    let target = d.create_texture(size: .{ width: 1536, height: 1024 }, format: format,
-        usage: bgpu_types.TextureUsages.RENDER_ATTACHMENT | bgpu_types.TextureUsages.COPY_SRC)
-    let pixels = d.create_buffer(size: 1536 * 1024 * 4,
-        usage: bgpu_types.BufferUsages.COPY_DST | bgpu_types.BufferUsages.MAP_READ)
-    let g = Game {}
-    let now = 900_000_000u64
-    for step in 0..4u64 {
-        draw(r, d, d.create_view(target), 1536, 1024, g, now)
-        let encoder = d.create_command_encoder()
-        encoder.copy_texture_to_buffer(.{ texture: target },
-            .{ buffer: pixels, layout: .{ bytes_per_row: .Some(6144) } }, target.size())
-        let _ = d.submit([encoder.finish()])
-        let rgba = d.read_buffer(pixels)?
-        verify_pixels(rgba.view_of(), g, now)
-        std.sys.Fs.write("../../.blood/day09/turn-$step.rgba", rgba)?
-        act(mut g, .Clockwise, 0)
     }
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let mode = std.sys.Env.arg(0) ?? ""
-    if mode != "" && mode != "--capture" && mode != "--smoke" {
-        std.sys.Stdio.eprintln("Usage: run.sh [--capture | --smoke]")
+    if mode != "" && mode != "--capture" && mode != "--smoke" && mode != "--solo" {
+        std.sys.Stdio.eprintln("Usage: run.sh [--solo | --capture | --smoke]")
         return 2
     }
     provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null } {
         try {
             let source = std.sys.Fs.read_text("circuit.wgsl")?
             source.push(std.sys.Fs.read_text("silk.wgsl")?)
-            if mode == "--capture" { capture(source)? } else { play(source, mode == "--smoke")? }
+            if mode == "--capture" { capture(source)? } else { play(source, mode == "--smoke", mode == "--solo")? }
             0u8
         } catch {
             bgpu.Error { message, .. } => { std.sys.Stdio.eprintln(message); 1u8 }

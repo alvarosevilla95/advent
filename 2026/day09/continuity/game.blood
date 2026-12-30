@@ -1,12 +1,13 @@
 namespace advent.day09.continuity
 
 @derive(Copy, Eq)
-priv enum Action { Clockwise, Counterclockwise, Reset }
+priv enum Action { Clockwise, Counterclockwise }
 
 // Positive turns run clockwise in screen space. Preserve the visible angle
 // when a new keypress interrupts the previous move.
 @derive(Copy)
-priv struct Game {
+priv struct Switch {
+    straight: bool = false
     turns: i32 = 0
     from_turn: f32 = 0.0
     changed: u64 = 0
@@ -14,7 +15,7 @@ priv struct Game {
 
 priv const TURN_NS: u64 = 220_000_000
 
-priv fn angle(g: Game, now: u64) -> f32 {
+priv fn angle(g: Switch, now: u64) -> f32 {
     let elapsed = std.num.min(now - g.changed, TURN_NS)
     let t = elapsed.to_f32() / TURN_NS.to_f32()
     let smooth = t * t * (3.0 - 2.0 * t)
@@ -22,19 +23,19 @@ priv fn angle(g: Game, now: u64) -> f32 {
 }
 
 // Use the solver's NESW bit order. The unrotated copper elbow points NE.
-priv fn contacts(g: Game) -> u8 {
+priv fn contacts(g: Switch) -> u8 {
     let quarter = ((g.turns % 4 + 4) % 4).to_u64()
+    if g.straight { return if quarter % 2 == 0 { 0b0101 } else { 0b1010 } }
     let masks: [u8; 4] = [0b0011, 0b0110, 0b1100, 0b1001]
     masks[quarter]
 }
 
-priv fn act(mut g: Game, action: Action, now: u64) {
-    if action == .Reset { g = Game {}; return }
+priv fn act(mut g: Switch, action: Action, now: u64) {
     g.from_turn = angle(g, now)
     g.turns += if action == .Clockwise { 1 } else { -1 }
     g.changed = now
 }
 
-priv fn powered(g: Game, now: u64) -> bool {
+priv fn powered(g: Switch, now: u64) -> bool {
     now - g.changed >= TURN_NS && contacts(g) == 0b1100
 }
