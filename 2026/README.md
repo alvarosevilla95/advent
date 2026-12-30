@@ -940,3 +940,36 @@ The [regression test](day09/part_two_tests.blood) shows how joining paths
 of 79 and 13 tiles forces a tile five steps away, even though its four
 neighbours are unchanged. The benchmark records pass counts separately
 from the timed runs.
+
+### Continuity
+
+Run `./day09/continuity/run.sh` from the 2026 shell. The first run downloads
+[bgpu 0.1.5](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd)
+and builds a separate Blood workspace under `.blood/day09`. Tested on
+macOS with Metal and Blood 0.0.25.
+
+Turn the single copper elbow to connect IN to OUT. Click, Space or Right
+turns clockwise. Right-click or Left turns counterclockwise. R resets
+the switch and Escape closes the window. Try changing direction in the
+middle of a turn. The new turn starts at the angle currently on screen.
+
+- [Game](day09/continuity/game.blood) keeps the contact mask separate from
+  the interpolated angle. Only a settled switch can conduct.
+- [Native host](day09/continuity/native.blood.in) maps events to actions and
+  writes one 32-byte uniform buffer per frame. The launcher stages this
+  file in bgpu's workspace so the ordinary Advent tests need no GPU driver.
+- [Circuit shader](day09/continuity/circuit.wgsl) draws one oversized
+  triangle. Each fragment rotates its coordinates back into the elbow's
+  local space, measures distance to the bend, and shades the copper.
+  [Silkscreen](day09/continuity/silk.wgsl) supplies the lettering.
+  bgpu translates WGSL for Metal. No separate Metal shader is needed.
+
+`blood test day09/continuity` checks the pure game state. Run
+`./day09/continuity/run.sh --smoke` to open a temporary window, exercise
+the mouse and keyboard mappings with synthetic events, resize and present
+the connected state. Run `./day09/continuity/run.sh --capture` for four
+offscreen renders. It checks the contact positions and output lamp against
+the game state and writes 1536 × 1024 RGBA8 frames to
+`.blood/day09/turn-{0,1,2,3}.rgba`. Set `MTL_DEBUG_LAYER=1` for Metal
+validation. The shader files are read at launch, so edits to WGSL only
+need a restart.

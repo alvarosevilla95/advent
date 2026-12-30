@@ -1,0 +1,38 @@
+namespace advent.day09.continuity
+
+test "west and south conduct only when the elbow has settled" {
+    let g = Game {}
+    assert !powered(g, TURN_NS)
+    act(mut g, .Counterclockwise, TURN_NS)
+    assert contacts(g) == 0b1001
+    act(mut g, .Counterclockwise, 2 * TURN_NS)
+    assert !powered(g, 3 * TURN_NS - 1)
+    assert powered(g, 3 * TURN_NS)
+    act(mut g, .Reset, 3 * TURN_NS)
+    assert contacts(g) == 0b0011
+    assert !powered(g, 3 * TURN_NS)
+}
+
+test "an interrupted turn changes the destination without jumping" {
+    let g = Game {}
+    act(mut g, .Clockwise, 0)
+    let halfway = TURN_NS / 2
+    assert angle(g, halfway) == 0.5
+    act(mut g, .Counterclockwise, halfway)
+    assert angle(g, halfway) == 0.5
+    assert angle(g, halfway + TURN_NS) == 0.0
+}
+
+@tag("vm")
+test "switch contacts rotate with the turn history" (seed: u64, mut t: std.Tape) {
+    let g = Game {}
+    let expected = 3u8
+    for i in 0..32u64 {
+        let right = t.bool()
+        act(mut g, if right { .Clockwise } else { .Counterclockwise }, i * TURN_NS)
+        expected = if right { ((expected << 1) & 15) | (expected >> 3) }
+            else { (expected >> 1) | ((expected & 1) << 3) }
+        assert contacts(g) == expected
+        assert powered(g, (i + 1) * TURN_NS) == (expected == 12)
+    }
+}
