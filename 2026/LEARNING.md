@@ -398,6 +398,68 @@ protects a reused handle slot from an old caller.
 retain for the next decision? The answer changed between finding a route,
 proving progress and testing a device with hidden state.
 
+### Day 6 · Obscured Airfield
+
+*[Puzzle](https://adventofcode.com/2026/day/6) · Blood 0.0.25 · [Bloodshot film](README.md#obscured-airfield--a-bloodshot-film)*
+
+**Which distances matter?** [Part 1](day06/solver.blood) starts a single
+BFS at all four corners. Only the centre maximizes the distance to the
+nearest corner, so the last light dequeued wins. [Part 2](day06/part_two.blood)
+keeps two distance tables from adjacent corners. Opposite corners would
+give redundant information. Subtracting the two distances recovers the
+column, then the row. We only need coordinates for four lights.
+
+For each [symmetry of the square](day06/geometry.blood), one anchor fixes
+the translation and two check it. On our input two different locations
+had identical Manhattan distances to all three anchors. Checking their
+distances to the corners independently eliminated one.
+
+**Which incorrect solution still passes?** Every interior light has four
+neighbours, so picking the first one works on the 3×3 example. The
+[5×5 regression and shuffled grids](day06/solver_tests.blood) expose it.
+Making every transform the identity survived 1,000 inverse round trips.
+The [known images of an asymmetric point](day06/part_two_tests.blood)
+caught it. When testing two functions against each other, include an
+expectation that neither function helped produce.
+
+**Follow one load.** `Map.ensure` gives each ID an insertion index.
+`values_view()` borrows the dense buffer. On ARM64 a light occupies
+20 bytes, aligned to four. The allocator aligns the base, the compiler
+lays out fields and the stride keeps every element aligned. The release
+loop used `madd` for `base + 20*i` and a scaled `ldr` for `4*slot`.
+Slot 3 of light index 2 was exactly 52 bytes into the buffer. Blood's
+[buffer allocator](https://github.com/anomalyco/blood/blob/427981f4d5a53da52eaa1f70b75170bd23c2de46/std/rt/buf.blood#L3067-L3091)
+gave a separate `Vec<Light>` capacities of 4, 9, 19 and 38. We saw the
+address change at each growth.
+
+**What did we actually measure?** A typed load promised LLVM four-byte
+alignment. A byte-buffer read promised one. Both became one ordinary load
+on this Mac. Touching one byte per 16 KiB page made an entire 256 MiB
+mapping resident. We distinguished page faults from TLB and data-cache
+misses, followed stack frames through calls and compared field order,
+padding, endianness, tagged integers and IEEE 754 encodings.
+
+- [False sharing](README.md#false-sharing) made adjacent relaxed atomic
+  counters about as slow as one shared counter. Padding cut the median
+  from 5.47 ms to 0.81 ms. Sliding two adjacent counters exposed a 64-byte
+  contention boundary despite the 128-byte line size reported by macOS.
+- [Real input](README.md#measuring-both-parts) on the M5 Max took 32.14 µs
+  to parse, 4.79 µs for Part 1 and 9.87 µs for Part 2. The separately timed
+  combined median was 45.43 µs over 31 samples, excluding file I/O.
+- `Option<Colour>` fit in one byte and a `NonZeroU64` match compiled to
+  the same instructions as a manual zero check. The
+  [compiler follow-ups](COMPILER.md) record where our predictions failed.
+
+**Can we render a simulation backwards?** The [spring model](day06/film/springs.blood.in)
+bakes poses at 120 Hz. Bloodshot's [painter](day06/film/view.blood.in)
+samples them by time, while the [score](day06/film/sound.blood.in) follows
+the same cues. Rendering three frames in reverse order produced identical
+PNGs. Computing seconds in `f64` before narrowing to `f32` fixed a
+one-frame discrepancy at a chapter boundary.
+
+**Question to keep.** For a longer interactive simulation, how often
+should we checkpoint state to balance memory against the cost of seeking?
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
@@ -419,7 +481,7 @@ libraries support when we get there.
 | A worker that can fail mid-job | Try process isolation and supervision. Which jobs are safe to retry after a crash? Explore idempotency and delivery guarantees. |
 | Paths or a changing world | Compare the grove's snapshots with an edit log and periodic checkpoints. Check incremental updates against a full recomputation. |
 | A simulation with many interacting objects | Try a fixed simulation timestep with an accumulator. Explore FFI, physics or GPU shaders. Could the rules become a playable game? |
-| A pattern we can hear or animate | Build on the barcode melody with synthesis in Blood, springs and synchronizing several tracks for a short film. |
+| A pattern we can hear or animate | Compare Day 6’s precomputed motion with real-time playback. Try 3D lighting, sound synthesis or GPU shaders. |
 
 ### One app on native and web
 
@@ -445,42 +507,17 @@ Next time, compare `ui.web` with these separate views. Can sharing more of
 the layout preserve native shortcuts, browser accessibility and narrow-screen
 support? Try another change involving text entry and focus.
 
-### Who aligns the first byte?
+### Memory experiments to revisit
 
-Start with [Day 5's `Button`](day05/solver.blood). On our ARM64 build,
-`std.mem.size_of<Button>()` returned 24 and `std.mem.align_of<Button>()`
-returned 8. An aligned field offset only helps if the base address is
-aligned too. Where does that guarantee come from?
-
-- Separate the alignment a typed value requires from the loads a CPU
-  supports. On Day 6, `std.bytes.load_u32_le(bytes, 1)` compiled to one
-  ARM64 `ldur` for the read. It decoded 1000 even across a boundary between
-  two readable pages. How much work can one instruction entail?
-- Follow one virtual address through the page offset, TLB and page
-  tables to physical memory. Compare an ARM64 word, a register, a cache
-  line and a page. What happens when the next page is unmapped?
-- Explain stack and heap through a call to [Day 6's parser](day06/solver.blood).
-  Where do the map's bookkeeping and its backing buffers live? What
-  survives a return, a move or a reallocation? Check the generated code.
-- Trace a byte address from a stack slot or heap allocation through a
-  vector's element stride to a field. Compare a typed slice with a raw
-  byte buffer sliced one byte off its base. Who enforces alignment at
-  each step, and what changes at an FFI boundary?
-- [Day 6's `Light`](day06/solver.blood) occupies 20 bytes inline in Blood
-  and Rust. In a batch of 100,000 objects with four neighbours each,
-  CPython 3.14.10 traced about 176 bytes per dataclass with cached integers
-  and 304 with four fresh integers. Node 24.22.3 used about 120 bytes per
-  object in both cases. V8 stored these indices as tagged small integers.
-  The heap measurements exclude the outer collection and include each
-  light's own list or array. How close can typed arrays get to the inline
-  layout if we store the entire graph in one buffer?
-- Distinguish type alignment from cache-line placement. Can a correctly
-  aligned element span two cache lines? Vary the starting offset and
-  predict which accesses will cross a boundary before benchmarking.
-- Decode the same buffer in little- and big-endian order. Try narrowing
-  an integer, sorting fixed-width unsigned keys as bytes and reading a
-  network packet. Which conventions come from hardware, which from file
-  formats, and how did little-endian become so common?
+- Day 6's `Light` occupies 20 bytes inline in Blood and Rust. Across
+  100,000 lights, CPython 3.14.10 traced about 176 bytes per dataclass
+  with cached integers and 304 with four fresh ones. Node 24.22.3 used
+  about 120 bytes in both cases with tagged small integers. Each object
+  had its own list or array. How close can typed arrays get to the
+  inline layout if we store the entire graph in one buffer?
+- Compare arrays of structs with separate degrees and neighbours for
+  both the corner scan and BFS. Measure the full solve before changing
+  the representation. Try shared-lifetime allocation with an arena.
 
 ### CPU experiments
 
@@ -508,15 +545,9 @@ the same result. Keep input generation outside the timed loop.
 - **SIMD.** Day 2 covered explicit vectors, partial blocks and a horizontal
   maximum that the compiler recognized. Try a grid next. Can the compiler
   vectorize adjacent cells automatically? How do we handle row boundaries?
-- **Multiple cores.** Day 3 varied worker count and chunk size. In Day 6's
-  [false sharing experiment](README.md#false-sharing), two workers each
-  made 500,000 relaxed atomic increments on an M5 Max. The median fell
-  from 5.47 ms to 0.81 ms with `CachePadded`. Keeping the counters eight
-  bytes apart, offsets 56 and 64 were fast while 64 and 72 were slow.
-  This repeated every 64 bytes even though macOS reported a 128-byte
-  cache line. The timing measures contention for this workload. What
-  would change if each worker only stored a value instead of using
-  `fetch_add`?
+- **Multiple cores.** Repeat [Day 6's counter experiment](README.md#false-sharing)
+  with stores instead of `fetch_add`. Does the same contention boundary
+  appear?
 
 ## Code worth reading
 
@@ -532,8 +563,8 @@ For example, how does the map preserve the order our tie-breaking rule relies on
   with our native apps' message handlers. See how the
   [Blood website](https://github.com/anomalyco/blood/tree/dev/site) shares
   one WASM module across islands and lazy-loads WebGL and audio.
-- **Creative coding** · Explore [Bloodshot](https://github.com/anomalyco/bloodshot)
-  for filmmaking, [Fulcrum](https://github.com/OneNoted/blood-fulcrum) for
+- **Creative coding** · Revisit [Bloodshot](https://github.com/anomalyco/bloodshot)
+  for 3D rendering, [Fulcrum](https://github.com/OneNoted/blood-fulcrum) for
   physics and [Pulse](https://github.com/michidk/pulse) for games.
 - **Discovery** · Revisit [Awesome Blood](https://github.com/neiii/awesome-blood)
   before building a library from scratch. If the same gap keeps coming up,
