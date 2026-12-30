@@ -8,6 +8,11 @@ test "the shortest seed reads right up to the end in steps two and three" {
     assert part_one("ab", 1, 8)? == "abaabbaa"
 }
 
+test "a partial step takes the last letter of the source block first" {
+    // Shrunk from the forward-copy mutation. Step two reverses ab to ba.
+    assert part_one("ba", 1, 4)? == "babb"
+}
+
 test "a password can end inside the seed or inside a reversed block" {
     assert part_one("abcde", 2, 2)? == "bc"
     assert part_one("abcde", 12, 2)? == "ca"
@@ -30,4 +35,49 @@ test "building the prefix uses one allocation across many steps" {
     let allocations = std.perf.heap_allocs() - before
     assert allocations == 1
     assert buf.len() == 10000
+}
+
+priv fn draw_seed(mut t: std.Tape) -> Vec<u8> {
+    let letters = t.vec(10) { mut draw => "abcd".byte(draw.pick(4)) }
+    // Even after shrinking away every optional letter, the seed is valid.
+    for _ in 0..2 { letters.push("abcd".byte(t.pick(4))) }
+    letters
+}
+
+@tag("vm")
+test "asking for more letters preserves every earlier byte" (seed: u64, mut t: std.Tape) {
+    let letters = draw_seed(mut t)
+    let end = t.pick(129)
+    let short = prefix(letters, end)
+    let long = prefix(letters, end + 1 + t.pick(128))
+    assert std.slice.eq(short.view_of(), long[..end])
+}
+
+// Follow the puzzle literally. Finish each reversal before trimming the result.
+priv fn reference(seed: [u8], end: u64) -> Vec<u8> {
+    let buf = seed.to_vec()
+    let n: u64 = 1
+    while buf.len() < end {
+        let start = n - 1
+        let block = buf.slice(start, start + n)
+        block.reverse()
+        buf.push_bytes(block.view_of())
+        n += 1
+    }
+    buf.truncate(end)
+    buf
+}
+
+@tag("vm")
+test "indexed copying agrees with reversing whole blocks" (seed: u64, mut t: std.Tape) {
+    let letters = draw_seed(mut t)
+    let end = t.pick(257)
+    let actual = prefix(letters, end)
+    let expected = reference(letters, end)
+    if actual != expected {
+        let input = std.text.from_utf8_slice(letters.view_of())?
+        let want = std.text.from_utf8_slice(expected.view_of())?
+        let got = std.text.from_utf8_slice(actual.view_of())?
+        std.test.fail_msg("Seed $input, length $end, expected $want, got $got")
+    }
 }
