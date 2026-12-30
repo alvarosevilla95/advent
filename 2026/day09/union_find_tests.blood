@@ -1,0 +1,57 @@
+namespace advent.day09
+
+test "the two gaps in F-7 over LAB already belong to a six-tile path" {
+    // Number the patch in row-major order. A and B are 4 and 5.
+    let sets = union_find(34)
+    for (a, b) in [(4u64, 3u64), (3, 0), (0, 1), (1, 2), (2, 5)] {
+        assert unite(mut sets, a, b)
+    }
+    assert !unite(mut sets, 4, 5)
+    let root = find(mut sets, 4)
+    assert sets.size[root] == 6
+}
+
+test "smaller trees attach to larger ones and find compresses the whole path" {
+    let sets = union_find(9)
+    for width in [1u64, 2, 4] {
+        let i = 0u64
+        while i < 8 {
+            assert unite(mut sets, i, i + width)
+            i += 2 * width
+        }
+    }
+    let root = find(mut sets, 0)
+    assert unite(mut sets, 8, 0)
+    assert sets.parent[8] == root
+    // Before compression the path is 7 -> 6 -> 4 -> 0.
+    assert sets.parent[7] == 6
+    assert sets.parent[6] == 4
+    assert find(mut sets, 7) == root
+    assert sets.parent[7] == root
+    assert sets.parent[6] == root
+}
+
+@tag("vm")
+test "union and find agree with relabelling every member after each merge" (seed: u64, mut t: std.Tape) {
+    let n = 1 + t.pick(12)
+    let sets = union_find(n)
+    let labels = Vec.with_capacity<u64>(n)
+    for i in 0..n { labels.push(i) }
+    for _ in 0..(2 * n) {
+        let a = t.pick(n)
+        let b = t.pick(n)
+        let keep = labels[a]
+        let replace = labels[b]
+        assert unite(mut sets, a, b) == (keep != replace)
+        for i in 0..n {
+            if labels[i] == replace { labels[i] = keep }
+        }
+        let root = find(mut sets, a)
+        let count = 0u64
+        for i in 0..n {
+            assert (find(mut sets, i) == root) == (labels[i] == keep)
+            if labels[i] == keep { count += 1 }
+        }
+        assert sets.size[root] == count
+    }
+}
