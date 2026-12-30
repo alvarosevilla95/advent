@@ -598,8 +598,21 @@ at 81. Resume and check that it reaches 2026.
 
 ## Day 6 · Obscured Airfield
 
-Run `blood run advent.day06.main --release` for Part 1. It uses the example
-until `inputs/day6.txt` exists. Run `blood test day06` for the solver tests.
+Run `blood run advent.day06.main --release` for the centre ID and the
+target's `x,y` coordinates. Without `inputs/day6.txt` the [entry point](day06/main.blood)
+uses the example's anchors and target 7, giving `6` and `12,22`.
+
+[Part 1](day06/solver.blood) starts one BFS from all four corners.
+[Part 2](day06/part_two.blood) keeps the distances from two adjacent
+corners separately. Only the three reference lights and the target
+need local coordinates. For each of the [eight symmetries](day06/geometry.blood),
+light 1 fixes the translation. Lights 2 and 3 must agree on a unique fit.
+
+Run `blood test day06` for the solver tests and
+`blood test day06 --tag vm --seeds 1000` for the two properties.
+An identity implementation passes the inverse round trip. The
+[known images of an asymmetric point](day06/part_two_tests.blood) and
+[shuffled grids](day06/solver_tests.blood) give independent expectations.
 
 ### False sharing
 

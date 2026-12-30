@@ -1,0 +1,75 @@
+namespace advent.day06
+
+@derive(Copy, Eq, Show)
+priv struct Point { x: i64, y: i64 }
+
+priv fn point(x: i64, y: i64) -> Point { Point { x, y } }
+
+priv fn Point.plus(p: Point, q: Point) -> Point { point(p.x + q.x, p.y + q.y) }
+priv fn Point.minus(p: Point, q: Point) -> Point { point(p.x - q.x, p.y - q.y) }
+
+@derive(Copy, Eq, Show)
+priv enum Symmetry {
+    Identity
+    Rotate90
+    Rotate180
+    Rotate270
+    FlipX
+    FlipY
+    Diagonal
+    AntiDiagonal
+}
+
+priv const SYMMETRIES: [Symmetry; 8] = [
+    .Identity, .Rotate90, .Rotate180, .Rotate270,
+    .FlipX, .FlipY, .Diagonal, .AntiDiagonal,
+]
+
+// Positive y points down, so Rotate90 is clockwise on the drawing.
+priv fn Symmetry.apply(s: Symmetry, p: Point) -> Point {
+    match s {
+        .Identity => p
+        .Rotate90 => point(-p.y, p.x)
+        .Rotate180 => point(-p.x, -p.y)
+        .Rotate270 => point(p.y, -p.x)
+        .FlipX => point(-p.x, p.y)
+        .FlipY => point(p.x, -p.y)
+        .Diagonal => point(p.y, p.x)
+        .AntiDiagonal => point(-p.y, -p.x)
+    }
+}
+
+@derive(Copy)
+priv struct Transform {
+    symmetry: Symmetry
+    offset: Point
+}
+
+priv fn apply(t: Transform, p: Point) -> Point {
+    t.symmetry.apply(p).plus(t.offset)
+}
+
+priv fn inverse(t: Transform) -> Transform {
+    let symmetry = match t.symmetry {
+        .Rotate90 => Symmetry.Rotate270
+        .Rotate270 => Symmetry.Rotate90
+        _ => t.symmetry
+    }
+    // Undo the translation before undoing the rotation or reflection.
+    let offset = symmetry.apply(point(-t.offset.x, -t.offset.y))
+    Transform { symmetry, offset }
+}
+
+priv fn orient(local: [Point; 3], world: [Point; 3]) -> Transform fails { InvalidGrid } {
+    let found: Option<Transform> = .None
+    for symmetry in SYMMETRIES {
+        let offset = world[0].minus(symmetry.apply(local[0]))
+        let t = Transform { symmetry, offset }
+        if apply(t, local[1]) == world[1] && apply(t, local[2]) == world[2] {
+            if found is .Some(_) { fail InvalidGrid {} }
+            found = .Some(t)
+        }
+    }
+    let .Some(t) = found else { fail InvalidGrid {} }
+    t
+}

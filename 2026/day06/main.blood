@@ -12,12 +12,23 @@ priv fn example() -> str {
     """
 }
 
+priv fn example_anchors() -> [Point; 3] {
+    [point(11, 20), point(10, 22), point(12, 20)]
+}
+
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, std.Overflow, InvalidGrid }
 {
     let path = "inputs/day6.txt"
-    let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
-    let one = part_one(parse(input)?)?
-    std.sys.Stdio.write_out("$one\n")?
+    let real = std.sys.Fs.exists(path)?
+    let input = if real { std.sys.Fs.read_text(path)? } else { example() }
+    let grid = parse(input)?
+    let one = part_one(grid)?
+    let two = if real {
+        part_two(grid, [point(47, 30), point(29, 59), point(56, 35)], 2026)?
+    } else {
+        part_two(grid, example_anchors(), 7)?
+    }
+    std.sys.Stdio.write_out("$one\n${two.x},${two.y}\n")?
 }

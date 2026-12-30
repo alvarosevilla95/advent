@@ -1,0 +1,59 @@
+namespace advent.day06
+
+priv fn distances(lights: [Light], start: u64) -> Vec<i64> fails { InvalidGrid } {
+    let steps = Vec.filled<i64>(lights.len(), -1)
+    let pending = std.VecDeque.new<u64>()
+    steps[start] = 0
+    pending.push_back(start)
+    let visited = 0u64
+    loop {
+        let .Some(i) = pending.pop_front() else { break }
+        visited += 1
+        for slot in 0..lights[i].degree.to_u64() {
+            let next = lights[i].neighbours[slot].to_u64()
+            if steps[next] != -1 { continue }
+            steps[next] = steps[i] + 1
+            pending.push_back(next)
+        }
+    }
+    if visited != lights.len() { fail InvalidGrid {} }
+    steps
+}
+
+priv struct Axes {
+    left: Vec<i64>
+    right: Vec<i64>
+    span: i64
+}
+
+priv fn axes(lights: [Light]) -> Axes fails { InvalidGrid } {
+    let corners = corners(lights)?
+    let left = distances(lights, corners[0])?
+    // Either of the two nearest corners can define the positive x axis.
+    let other = corners[1]
+    for i in 2..4u64 {
+        if left[corners[i]] < left[other] { other = corners[i] }
+    }
+    let span = left[other]
+    if (span + 1) * (span + 1) != lights.len().to_i64() { fail InvalidGrid {} }
+    let right = distances(lights, other)?
+    Axes { left: move left, right: move right, span }
+}
+
+priv fn position(grid: Map<u64, Light>, axes: Axes, id: u64) -> Point fails { InvalidGrid } {
+    let .Some(i) = grid.index_of_opt(id) else { fail InvalidGrid {} }
+    // left = x + y, right = span - x + y.
+    let twice_x = axes.left[i] - axes.right[i] + axes.span
+    if twice_x % 2 != 0 { fail InvalidGrid {} }
+    let x = twice_x / 2
+    let y = axes.left[i] - x
+    if x < 0 || x > axes.span || y < 0 || y > axes.span { fail InvalidGrid {} }
+    point(x, y)
+}
+
+priv fn part_two(grid: Map<u64, Light>, world: [Point; 3], target: u64) -> Point fails { InvalidGrid } {
+    let frame = axes(grid.values_view())?
+    let local: [Point; 3] = [position(grid, frame, 1)?, position(grid, frame, 2)?, position(grid, frame, 3)?]
+    let transform = orient(local, world)?
+    apply(transform, position(grid, frame, target)?)
+}

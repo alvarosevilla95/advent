@@ -62,15 +62,19 @@ test "an even square has no unique centre" {
 }
 
 @tag("vm")
-test "shuffled wires preserve the centre of a labelled square" (seed: u64, mut t: std.Tape) {
+test "shuffled wires preserve the centre and coordinates of a labelled square" (seed: u64, mut t: std.Tape) {
     let side = 3 + 2 * t.pick(4)
     let ids: Vec<u64> = []
     for i in 0..side * side {
         // Disjoint ranges keep labels unique even when every draw shrinks to zero.
-        ids.push(i * 1000000000 + t.pick(1000000000))
+        ids.push(4 + i * 1000000000 + t.pick(1000000000))
         ids.swap(i, t.pick(i + 1))
     }
-    let centre = ids[ids.len() / 2]
+    // Fix three corners before shuffling the wires. Their world coordinates
+    // and every target position follow directly from the row-major input.
+    ids[0] = 1
+    ids[side - 1] = 2
+    ids[ids.len() - side] = 3
 
     let wires: Vec<(u64, u64)> = []
     for i in 0..ids.len() {
@@ -82,5 +86,13 @@ test "shuffled wires preserve the centre of a labelled square" (seed: u64, mut t
     for (a, b) in wires {
         manual.push(if t.bool() { "$a-$b\n" } else { "$b-$a\n" })
     }
-    assert part_one(parse(manual)?)? == centre
+    let grid = parse(manual)?
+    assert part_one(grid)? == ids[ids.len() / 2]
+    let x = t.int_span(-100, 100)
+    let y = t.int_span(-100, 100)
+    let span = side.to_i64() - 1
+    let anchors: [Point; 3] = [point(x, y), point(x + span, y), point(x, y + span)]
+    let target = t.pick(ids.len())
+    let expected = point(x + (target % side).to_i64(), y + (target / side).to_i64())
+    assert part_two(grid, anchors, ids[target])? == expected
 }

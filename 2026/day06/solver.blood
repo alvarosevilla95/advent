@@ -52,17 +52,29 @@ priv fn parse(input: [u8]) -> Map<u64, Light> fails { std.Malformed, std.Overflo
     grid
 }
 
-priv fn part_one(grid: Map<u64, Light>) -> u64 fails { InvalidGrid } {
-    let lights = grid.values_view()
-    let seen = std.BitSet.with_capacity(lights.len())
-    let pending = std.VecDeque.new<u64>()
+priv fn corners(lights: [Light]) -> [u64; 4] fails { InvalidGrid } {
+    let found: [u64; 4] = [0; 4]
+    let n = 0u64
     for i in 0..lights.len() {
         if lights[i].degree == 2 {
-            let _ = seen.set(i)
-            pending.push_back(i)
+            if n == 4 { fail InvalidGrid {} }
+            found[n] = i
+            n += 1
         }
     }
-    if pending.len() != 4 || lights.len() % 2 == 0 { fail InvalidGrid {} }
+    if n != 4 { fail InvalidGrid {} }
+    found
+}
+
+priv fn part_one(grid: Map<u64, Light>) -> u64 fails { InvalidGrid } {
+    let lights = grid.values_view()
+    if lights.len() % 2 == 0 { fail InvalidGrid {} }
+    let seen = std.BitSet.with_capacity(lights.len())
+    let pending = std.VecDeque.new<u64>()
+    for i in corners(lights)? {
+        let _ = seen.set(i)
+        pending.push_back(i)
+    }
 
     // On an odd square only the centre is farthest from its nearest corner.
     let last = 0u64
