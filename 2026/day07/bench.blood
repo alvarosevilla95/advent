@@ -40,4 +40,19 @@ pub fn compare_input(input: str)
     let constraints = std.perf.Bencher.with_config("part 2", config)
     while constraints.step() { check_answer(part_two(input)?, target) }
     report("part 2 (build + solve)", constraints.finish().stats)?
+
+    try {
+        let graph = equation_graph(input, "X")?
+        let proof = certificate(graph)?
+        check_answer(verify_certificate(graph, proof)?, target)
+        let used = 0u64
+        for w in proof.weights { if w != 0 { used += 1 } }
+        std.sys.Stdio.write_out("Certificate  $used/${graph.rows.len()} rows, scale ${proof.scale}\n")?
+        let sparse = std.perf.Bencher.with_config("part 2 BFS", config)
+        while sparse.step() { check_answer(solve_sparse(input, "X")?, target) }
+        report("part 2 (build + BFS + verify)", sparse.finish().stats)?
+    } catch {
+        NoCertificate {} => std.sys.Stdio.write_out("BFS could not certify this input\n")?
+        _ => ?
+    }
 }

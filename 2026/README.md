@@ -711,3 +711,22 @@ It times Part 1 parsing, evaluation with a fresh memo table, and both together
 in separate batches. Part 2 includes parsing, matrix construction and
 elimination. Each row reports the median over 31 samples, heap
 allocations per iteration and total bytes allocated per iteration.
+
+### Certifying X with BFS
+
+The benchmark also tries a [sparse equation graph](day07/equation_graph.blood).
+Each equation gets a weight. If a name other than `X` occurs in only one
+remaining equation, its coefficient can cancel only if that equation has
+weight zero. Removing those equations repeatedly leaves one occurrence of
+`X` and two occurrences of every other name in its component on our input.
+
+The [BFS](day07/certificate.blood) starts by giving `X` a coefficient of one.
+Along an edge with coefficients `a` and `b`, the next weight must be
+`-w*a/b`. These weights are signed powers of two. Subtracting the smallest
+exponent from every exponent makes all weights integral. The verifier adds
+the weighted original equations, checks that only `X` survives with the
+expected scale, then divides the two coordinates exactly.
+
+This proves the value of `X` in every solution. It does not establish that
+a solution exists. The regular solver still checks the entire system for
+contradictions and works on graphs outside the BFS assumptions.

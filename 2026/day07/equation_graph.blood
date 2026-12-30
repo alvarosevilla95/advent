@@ -1,0 +1,95 @@
+namespace advent.day07
+
+@derive(Copy)
+priv struct Term { id: u64, coeff: i64 }
+
+@derive(Copy)
+priv struct Equation { terms: [Term; 3], rhs: Point }
+
+priv struct EquationGraph { rows: Vec<Equation>, columns: u64 }
+
+// Each original line mentions at most three names. Combine coincident
+// endpoints before counting how many distinct equations use each name.
+priv fn subtract_name(mut row: Equation, id: u64) {
+    for i in 0..3 {
+        if row.terms[i].id == id && row.terms[i].coeff != 0 {
+            row.terms[i].coeff -= 1
+            return
+        }
+    }
+    for i in 0..3 {
+        if row.terms[i].coeff == 0 {
+            row.terms[i] = Term { id, coeff: -1 }
+            return
+        }
+    }
+}
+
+priv fn equation_graph(input: str, target: str) -> EquationGraph
+    fails { std.NotFound, std.Malformed, std.Overflow }
+{
+    let lines = std.text.lines_views(input)
+    let names = Map.with_capacity<str, ()>(lines.len())
+    let _ = names.ensure_str(target, ()) // Column zero is always our target.
+    let rows = Vec.with_capacity<Equation>(lines.len())
+    for line in lines {
+        let (name, rule) = definition(line)?
+        let id = names.ensure_str(name, ())
+        let row = Equation { terms: [Term { id: 0, coeff: 0 }; 3], rhs: Point { x: 0, y: 0 } }
+        row.terms[0] = Term { id, coeff: 1 }
+        match rule {
+            .At(p) => row.rhs = p
+            .From(source, delta) => {
+                row.rhs = delta
+                subtract_name(mut row, names.ensure_str(source, ()))
+            }
+            .Between(left, right) => {
+                row.terms[0].coeff = 2
+                subtract_name(mut row, names.ensure_str(left, ()))
+                subtract_name(mut row, names.ensure_str(right, ()))
+            }
+        }
+        rows.push(row)
+    }
+    EquationGraph { rows: move rows, columns: names.len() }
+}
+
+priv fn coefficient(row: Equation, id: u64) -> i64 fails { NoCertificate } {
+    for term in row.terms {
+        if term.id == id && term.coeff != 0 { return term.coeff }
+    }
+    fail NoCertificate {}
+}
+
+// XOR removes an index as easily as it adds one. At degree one it is
+// the remaining row, and at degree two XOR with one row gives the other.
+@derive(Copy)
+priv struct Link { count: u64, row_xor: u64 }
+
+priv fn prune(graph: EquationGraph) -> Vec<Link> {
+    let links = Vec.filled<Link>(graph.columns, Link { count: 0, row_xor: 0 })
+    for i in 0..graph.rows.len() {
+        for term in graph.rows[i].terms {
+            if term.coeff == 0 { continue }
+            links[term.id].count += 1
+            links[term.id].row_xor ^= i
+        }
+    }
+    // If a non-target name appears once, only a zero weight can cancel it.
+    let pending = std.VecDeque.new<u64>()
+    for id in 1..links.len() {
+        if links[id].count == 1 { pending.push_back(id) }
+    }
+    loop {
+        let .Some(id) = pending.pop_front() else { break }
+        if links[id].count == 0 { continue }
+        let i = links[id].row_xor
+        for term in graph.rows[i].terms {
+            if term.coeff == 0 { continue }
+            links[term.id].count -= 1
+            links[term.id].row_xor ^= i
+            if term.id != 0 && links[term.id].count == 1 { pending.push_back(term.id) }
+        }
+    }
+    links
+}

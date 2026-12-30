@@ -1,0 +1,106 @@
+namespace advent.day07
+
+// A rejected certificate says nothing about consistency of the original system.
+@derive(Copy, Show)
+priv struct NoCertificate {}
+
+@derive(Copy, Eq)
+priv struct Weight {
+    negative: bool
+    exponent: i32
+}
+
+// Solve w*a + next*b = 0. Combining repeated names can also produce -2.
+priv fn cancel(w: Weight, a: i64, b: i64) -> Weight fails { std.Overflow } {
+    let up = if a.unsigned_abs() == 2 { 1i32 } else { 0i32 }
+    let down = if b.unsigned_abs() == 2 { 1i32 } else { 0i32 }
+    Weight {
+        negative: w.negative != ((a < 0) == (b < 0))
+        exponent: w.exponent.checked_add(up - down)?
+    }
+}
+
+priv fn scaled(w: Weight, minimum: i32) -> i64 fails { std.Overflow } {
+    let shift = w.exponent.checked_sub(minimum)?
+    if shift < 0 || shift >= 63 { fail std.Overflow {} }
+    let magnitude = 1i64 << shift.to_i64()
+    if w.negative { -magnitude } else { magnitude }
+}
+
+// One integer multiplier per original equation. Their weighted sum must
+// have coefficient 'scale' on the target and zero on every other column.
+priv struct Certificate {
+    weights: Vec<i64>
+    scale: i64
+}
+
+priv fn certificate(graph: EquationGraph) -> Certificate fails { NoCertificate, std.Overflow } {
+    let links = prune(graph)
+    if links[0].count != 1 { fail NoCertificate {} }
+    let root = links[0].row_xor
+    let weights = Vec.filled<Option<Weight>>(graph.rows.len(), .None)
+    // Normalize the target coefficient to +1, even for a midpoint equation.
+    let one = Weight { negative: false, exponent: 0 }
+    let first = cancel(one, -1, coefficient(graph.rows[root], 0)?)?
+    weights[root] = .Some(first)
+    let minimum = first.exponent
+    let queue = std.VecDeque.new<u64>()
+    queue.push_back(root)
+    loop {
+        let .Some(i) = queue.pop_front() else { break }
+        let .Some(w) = weights[i] else { fail NoCertificate {} }
+        for term in graph.rows[i].terms {
+            if term.coeff == 0 || term.id == 0 { continue }
+            let link = links[term.id]
+            if link.count != 2 { fail NoCertificate {} }
+            let j = link.row_xor ^ i
+            let next = cancel(w, term.coeff, coefficient(graph.rows[j], term.id)?)?
+            if weights[j] is .Some(assigned) {
+                if assigned != next { fail NoCertificate {} }
+            } else {
+                weights[j] = .Some(next)
+                if next.exponent < minimum { minimum = next.exponent }
+                queue.push_back(j)
+            }
+        }
+    }
+    let integers = Vec.filled<i64>(weights.len(), 0)
+    for i in 0..weights.len() {
+        if weights[i] is .Some(w) { integers[i] = scaled(w, minimum)? }
+    }
+    let scale = scaled(one, minimum)?
+    Certificate { weights: move integers, scale }
+}
+
+// Check the original equations without consulting the edges or BFS state.
+priv fn verify_certificate(graph: EquationGraph, proof: Certificate) -> Point
+    fails { NoCertificate, std.Overflow, NonIntegral }
+{
+    if proof.weights.len() != graph.rows.len() || proof.scale <= 0 { fail NoCertificate {} }
+    let totals = Vec.filled<i64>(graph.columns, 0)
+    let x = 0i64
+    let y = 0i64
+    for i in 0..graph.rows.len() {
+        let weight = proof.weights[i]
+        if weight == 0 { continue }
+        let row = graph.rows[i]
+        for term in row.terms {
+            let delta = weight.checked_mul(term.coeff)?
+            totals[term.id] = totals[term.id].checked_add(delta)?
+        }
+        x = x.checked_add(weight.checked_mul(row.rhs.x)?)?
+        y = y.checked_add(weight.checked_mul(row.rhs.y)?)?
+    }
+    if totals[0] != proof.scale { fail NoCertificate {} }
+    for i in 1..totals.len() {
+        if totals[i] != 0 { fail NoCertificate {} }
+    }
+    Point { x: coordinate(x, proof.scale)?, y: coordinate(y, proof.scale)? }
+}
+
+priv fn solve_sparse(input: str, target: str) -> Point
+    fails { std.NotFound, std.Malformed, std.Overflow, NoCertificate, NonIntegral }
+{
+    let graph = equation_graph(input, target)?
+    verify_certificate(graph, certificate(graph)?)?
+}

@@ -1,0 +1,64 @@
+namespace advent.day07
+
+test "the puzzle example also yields a certificate for SHOVEL" {
+    assert solve_sparse(example(), "SHOVEL")? == Point { x: 10185, y: 13797 }
+}
+
+test "two midpoint levels require quarters and a negative reference reverses the sign" {
+    let graph = equation_graph("""
+        X is between A and B
+        A is between C and D
+        B is at 5,8
+        C is at 2,6
+        D is at 4,2
+        """, "X")?
+    let proof = certificate(graph)?
+    assert proof.scale == 4
+    assert proof.weights == [2i64, 1, 2, 1, 1]
+    assert verify_certificate(graph, proof)? == Point { x: 4, y: 6 }
+    assert solve_sparse("A is at 10,20\nA is +3,-5 from X", "X")? == Point { x: 7, y: 25 }
+}
+
+test "pruning cascades and repeated names count as a single incidence" {
+    let graph = equation_graph("""
+        X is between A and A
+        A is at 2,-7
+        B is +1,+1 from A
+        C is +2,+2 from B
+        """, "X")?
+    let proof = certificate(graph)?
+    assert proof.weights == [1i64, 2, 0, 0]
+    assert verify_certificate(graph, proof)? == Point { x: 2, y: -7 }
+}
+
+test "two paths can disagree on weights even when the equations are consistent" {
+    let graph = equation_graph("X is between A and B\nA is +0,+0 from B", "X")?
+    let rejected = try {
+        let _ = certificate(graph)?
+        false
+    } catch {
+        NoCertificate {} => true
+        _ => ?
+    }
+    assert rejected
+}
+
+test "a forged weight fails verification even when the right hand sides are all zero" {
+    let graph = equation_graph("X is +0,+0 from A\nA is at 0,0", "X")?
+    let proof = certificate(graph)?
+    proof.weights[1] = 0
+    let rejected = try {
+        let _ = verify_certificate(graph, proof)?
+        false
+    } catch {
+        NoCertificate {} => true
+        _ => ?
+    }
+    assert rejected
+}
+
+test "scaling checks the signed shift range before shifting" {
+    let w = Weight { negative: true, exponent: 2 }
+    assert scaled(w, -6)? == -256
+    assert (try scaled(w, -61)).is_err()
+}
