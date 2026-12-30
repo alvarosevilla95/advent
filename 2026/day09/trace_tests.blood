@@ -1,0 +1,31 @@
+namespace advent.day09
+
+test "the corner and the gap in F.7 force traces for different reasons" {
+    assert deduce(0, NORTH | WEST) == .Forced(SOUTH | EAST)
+    assert deduce(EAST | WEST, NORTH) == .Forced(EAST | WEST)
+    assert deduce(WEST, NORTH) == .Unknown
+}
+
+// Try every legal shape independently of the solver's counting rule.
+priv fn enumerate(required: u8, blocked: u8) -> Deduction {
+    let shapes: [u8; 6] = [
+        NORTH | SOUTH, EAST | WEST, SOUTH | EAST,
+        SOUTH | WEST, NORTH | EAST, NORTH | WEST,
+    ]
+    let result = Deduction.Contradiction
+    for shape in shapes {
+        if (shape & required) == required && (shape & blocked) == 0 {
+            if result is .Forced(_) { return .Unknown }
+            result = .Forced(shape)
+        }
+    }
+    result
+}
+
+test "every pair of direction masks agrees with trying all six traces" {
+    for required in 0..16u8 {
+        for blocked in 0..16u8 {
+            assert deduce(required, blocked) == enumerate(required, blocked)
+        }
+    }
+}

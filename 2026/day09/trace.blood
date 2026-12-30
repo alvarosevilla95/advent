@@ -1,0 +1,30 @@
+namespace advent.day09
+
+priv const NORTH: u8 = 0b0001
+priv const EAST: u8 = 0b0010
+priv const SOUTH: u8 = 0b0100
+priv const WEST: u8 = 0b1000
+priv const ALL: u8 = NORTH | EAST | SOUTH | WEST
+
+@derive(Copy, Eq, Show)
+priv enum Deduction {
+    Contradiction
+    Unknown
+    Forced(u8)
+}
+
+priv fn deduce(required: u8, blocked: u8) -> Deduction
+    requires required <= ALL && blocked <= ALL
+{
+    let connections = required.popcount()
+    let exclusions = blocked.popcount()
+    if (required & blocked) != 0 || connections > 2 || exclusions > 2 {
+        .Contradiction
+    } else if connections == 2 {
+        .Forced(required)
+    } else if exclusions == 2 {
+        .Forced(ALL ^ blocked)
+    } else {
+        .Unknown
+    }
+}
