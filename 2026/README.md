@@ -874,8 +874,22 @@ small positions against the reference and large positions on both sides
 of step boundaries.
 
 With the real input, `blood run advent.day08.compare.main --release`
-measures parsing, each solver and parsing with Part 1 over 31 samples,
-excluding I/O.
+runs the [benchmark](day08/bench.blood). Each row is timed independently
+and excludes file I/O. These are medians of five release runs with 31
+samples each on the M5 Max using Blood 0.0.25.
+
+| Work per iteration | Median | Heap allocations |
+| --- | ---: | ---: |
+| Parse | 14.4 ns | 0 |
+| Part 1 with a parsed request | 397.0 ns | 1 |
+| Parse and solve Part 1 | 408.6 ns | 1 |
+| Part 2 with a parsed request | 435.9 ns | 0 |
+
+Part 1 built a 1,359-byte prefix. Part 2 skipped ahead by 100 trillion
+positions and traced only the 16 requested letters. The password fit
+inline in `str` on this build. Longer passwords may allocate.
+See the [Day 8 field notes](LEARNING.md#day-8--word-pass) for why the
+number of jumps grows so slowly.
 
 See [Lancet and Pathogen](day08/MUTATIONS.md) for the mutation runs,
 the typo that exposed a test gap and the arithmetic change no test can detect.

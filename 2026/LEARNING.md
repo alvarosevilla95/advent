@@ -539,6 +539,50 @@ a shader to verify that the fallback still drew the graph.
 constructive witness that a solution exists? Try assigning the free
 variables, solving along the tree and checking every original equation.
 
+### Day 8 · Word Pass
+
+*Blood 0.0.25 · [Run both parts and the benchmarks](README.md#day-8--word-pass)*
+
+**What survives a push?** Even after reserving enough capacity, Blood
+rejected a push while a slice of the same vector was still in use.
+The [Part 1 loop](day08/solver.blood) keeps an index and copies one
+`u8` before each push. As on Day 7, appending preserves earlier indices.
+The [parser](day08/request.blood) borrows the seed from the input.
+Its namespace controls construction and mutation of `Request`, so the
+solver can rely on a seed of at least two ASCII letters and a checked
+half-open range.
+
+**Where did this letter come from?** Step `n` ends at the triangular
+number `T(n) = n(n + 1)/2` among appended letters. Its last letter came
+from position `n` in the original one-based numbering. For appended
+position `d`, [Part 2](day08/part_two.blood) jumps to `n + (T(n) - d)`.
+Counting completed steps at `d - 1` lets us use `u64.isqrt` exactly.
+Our [boundary test](day08/part_two_tests.blood) preserves two adjacent
+positions that the floating-point formula assigned to the same step.
+
+Each jump roughly halves the number of significant bits in the position.
+The first real lookup went from 47 bits to 25, 14, 9, 6, 4 and finally 3.
+With fixed-width arithmetic, a lookup takes O(log log p) jumps and constant
+extra space. All 16 letters took five or six jumps each. The result fit
+inline in Blood's `str` and the solver made no heap allocations.
+
+**What can a passing test hide?** Copying forwards still preserved every
+shorter prefix. The [reference](day08/solver_tests.blood) caught it and
+Blood shrank the failure to seed `ba` and length four. When we made both
+implementations truncate before reversing, they agreed on all 1,000 cases.
+The prefix property caught the mistake on its second case.
+
+**What did the community tools add?** [Lancet and Pathogen](day08/MUTATIONS.md)
+showed that our swapped-label test could pass even with label validation
+disabled. Changing `Seed` to `Sled` held the width and payload fixed.
+That one assertion also caught a wrong error line. Pathogen's remaining
+survivor led to a proof. No square is 2 modulo 8, so changing `8k + 1`
+to `8k + 2` cannot change its integer square root.
+
+**Question to keep.** When a test rejects an input, what else could have
+caused the same failure? Try changing just one rule while preserving
+every other part of a valid example.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
