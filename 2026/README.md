@@ -876,3 +876,6 @@ of step boundaries.
 With the real input, `blood run advent.day08.compare.main --release`
 measures parsing, each solver and parsing with Part 1 over 31 samples,
 excluding I/O.
+
+See [Lancet and Pathogen](day08/MUTATIONS.md) for the mutation runs,
+the typo that exposed a test gap and the arithmetic change no test can detect.

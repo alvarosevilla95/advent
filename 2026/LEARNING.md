@@ -650,8 +650,9 @@ Start with a concrete question in the [standard library](https://github.com/anom
 or [compiler](https://github.com/anomalyco/blood/tree/v0.0.25/compiler).
 For example, how does the map preserve the order our tie-breaking rule relies on?
 
-- **Testing** · Compare [Lancet](https://github.com/JRH89/lancet) and
-  [Pathogen](https://github.com/drj613/pathogen) against our hand-written mutations.
+- **Testing** · [Day 8's mutation experiment](day08/MUTATIONS.md) found
+  a parser test that passed for the wrong reason. Try Pathogen's
+  `--audit-tests` on a future day to see which tests catch the same bugs.
 - **Browser UI** · Try a [blood-web](https://github.com/anomalyco/blood-web)
   island for the period inspector while keeping the Day 4 HTTP API. Compare
   [the counter](https://github.com/anomalyco/blood-web/blob/dev/examples/counter/counter.blood)
