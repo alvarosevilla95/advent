@@ -21,8 +21,23 @@ priv fn sweep(mut board: Board) -> u64 fails { InvalidBoard } {
     repaired
 }
 
-priv fn repair(mut board: Board) fails { InvalidBoard } {
+priv fn repair_by_sweeps(mut board: Board) fails { InvalidBoard } {
     while sweep(mut board)? != 0 {}
+}
+
+priv fn repair(mut board: Board) fails { InvalidBoard } {
+    // Queue the source of each change. A tile can become known only once.
+    let pending = std.VecDeque.new<u64>()
+    for i in 0..board.cells.len() {
+        if repair_at(mut board, i)? { pending.push_back(i) }
+    }
+    let stride = board.stride
+    loop {
+        let .Some(i) = pending.pop_front() else { break }
+        for neighbour in [i - stride, i + 1, i + stride, i - 1] {
+            if repair_at(mut board, neighbour)? { pending.push_back(neighbour) }
+        }
+    }
 }
 
 priv const COST: [u64; 16] = print_costs()

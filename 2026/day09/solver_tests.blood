@@ -92,28 +92,54 @@ test "a broken connection is different from an unresolved trace" {
     }
 }
 
+priv fn ring_tile(x: u64, y: u64, width: u64, height: u64) -> u8 {
+    if y == 0 {
+        if x == 0 { 'F' } else if x == width - 1 { '7' } else { '-' }
+    } else if y == height - 1 {
+        if x == 0 { 'L' } else if x == width - 1 { 'J' } else { '-' }
+    } else if x == 0 || x == width - 1 {
+        '|'
+    } else {
+        '#'
+    }
+}
+
 @tag("vm")
-test "damaging closed loops preserves every shape we can recover" (seed: u64, mut t: std.Tape) {
-    let width = 2 * (1 + t.pick(5))
-    let height = 2 * (1 + t.pick(5))
+test "damaged rings reach the same fixed point by queue and both sweep orders" (seed: u64, mut t: std.Tape) {
+    let w = 2 + t.pick(4)
+    let h = 2 + t.pick(4)
+    let width = w * (1 + t.pick(3))
+    let height = h * (1 + t.pick(3))
     let original = ""
     let damaged = ""
     for y in 0..height {
         for x in 0..width {
-            let shape = "F7LJ".byte(2 * (y % 2) + x % 2)
+            let shape = ring_tile(x % w, y % h, w, h)
+            // Always erase the top-left corner. Even the smallest case needs a repair.
+            let erase = (x == 0 && y == 0) || (shape != '#' && t.bool())
             original.push_byte(shape)
-            damaged.push_byte(if t.bool() { '.' } else { shape })
+            damaged.push_byte(if erase { '.' } else { shape })
         }
         original.push_byte('\n')
         damaged.push_byte('\n')
     }
     let target = parse(original)?
+    let board = parse(damaged)?
+    repair(mut board)?
+    assert board.cells[board.stride + 1] == (SOUTH | EAST)
+
     let forward = parse(damaged)?
     let backwards = parse(damaged)?
-    repair(mut forward)?
+    repair_by_sweeps(mut forward)?
     repair_backwards(mut backwards)?
-    assert forward.cells == backwards.cells
-    for i in 0..forward.cells.len() {
-        assert forward.cells[i] == DAMAGED || forward.cells[i] == target.cells[i]
+    assert board.cells == forward.cells
+    assert board.cells == backwards.cells
+    for i in 0..board.cells.len() {
+        if board.cells[i] == DAMAGED {
+            let clues = clues_at(board, i)
+            assert enumerate(clues.required, clues.blocked) == .Unknown
+        } else {
+            assert board.cells[i] == target.cells[i]
+        }
     }
 }
