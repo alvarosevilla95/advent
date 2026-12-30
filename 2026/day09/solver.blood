@@ -1,0 +1,52 @@
+namespace advent.day09
+
+priv fn repair_at(mut board: Board, i: u64) -> bool fails { InvalidBoard } {
+    if board.cells[i] != DAMAGED { return false }
+    let clues = clues_at(board, i)
+    match deduce(clues.required, clues.blocked) {
+        .Unknown => false
+        .Forced(shape) => {
+            board.cells[i] = shape
+            true
+        }
+        .Contradiction => fail InvalidBoard { x: i % board.stride - 1, y: i / board.stride - 1 }
+    }
+}
+
+priv fn sweep(mut board: Board) -> u64 fails { InvalidBoard } {
+    let repaired = 0u64
+    for i in 0..board.cells.len() {
+        if repair_at(mut board, i)? { repaired += 1 }
+    }
+    repaired
+}
+
+priv fn repair(mut board: Board) fails { InvalidBoard } {
+    while sweep(mut board)? != 0 {}
+}
+
+priv const COST: [u64; 16] = print_costs()
+
+priv fn print_costs() -> [u64; 16] {
+    let cost: [u64; 16] = [0; 16]
+    cost[(NORTH | SOUTH).to_u64()] = 2
+    cost[(EAST | WEST).to_u64()] = 3
+    cost[(SOUTH | EAST).to_u64()] = 5
+    cost[(SOUTH | WEST).to_u64()] = 7
+    cost[(NORTH | EAST).to_u64()] = 11
+    cost[(NORTH | WEST).to_u64()] = 13
+    cost
+}
+
+priv fn print_time(board: Board) -> u64 fails { std.Overflow } {
+    let total = 0u64
+    for i in 0..board.cells.len() {
+        let base = COST[board.cells[i].to_u64()]
+        if base == 0 { continue }
+        let x = i % board.stride - 1
+        let y = i / board.stride - 1
+        let factor = x.checked_mul(1000)?.checked_add(1 + y)?
+        total = total.checked_add(base.checked_mul(factor)?)?
+    }
+    total
+}

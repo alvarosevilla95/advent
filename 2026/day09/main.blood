@@ -1,0 +1,24 @@
+namespace advent.day09
+
+priv fn example() -> str {
+    """
+    ...#..
+    ......
+    F...F.
+    L..7..
+    ......
+    ...#..
+    """
+}
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, InvalidBoard }
+{
+    let path = "inputs/day9.txt"
+    let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
+    let board = parse(input)?
+    repair(mut board)?
+    let one = print_time(board)?
+    std.sys.Stdio.write_out("$one\n")?
+}

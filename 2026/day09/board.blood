@@ -1,0 +1,72 @@
+namespace advent.day09
+
+// Neither sentinel has the two set bits of a trace.
+priv const WALL: u8 = 0
+priv const DAMAGED: u8 = ALL
+
+priv struct Board {
+    cells: Vec<u8>
+    stride: u64
+}
+
+@derive(Copy, Show)
+pub struct InvalidBoard { x: u64, y: u64 }
+
+priv struct Clues {
+    required: u8
+    blocked: u8
+}
+
+priv fn Clues.observe(mut clues: Clues, direction: u8, neighbour: u8, back: u8) {
+    if neighbour == DAMAGED { return }
+    if (neighbour & back) != 0 {
+        clues.required = clues.required | direction
+    } else {
+        clues.blocked = clues.blocked | direction
+    }
+}
+
+priv fn clues_at(board: Board, i: u64) -> Clues {
+    let clues = Clues { required: 0, blocked: 0 }
+    clues.observe(NORTH, board.cells[i - board.stride], SOUTH)
+    clues.observe(EAST, board.cells[i + 1], WEST)
+    clues.observe(SOUTH, board.cells[i + board.stride], NORTH)
+    clues.observe(WEST, board.cells[i - 1], EAST)
+    clues
+}
+
+priv fn parse(input: str) -> Board fails { InvalidBoard, std.Overflow } {
+    let rows = std.text.lines_views(input)
+    if rows.len() == 0 || rows[0].len() == 0 { fail InvalidBoard { x: 0, y: 0 } }
+    let width = rows[0].len()
+    // One extra wall on each side makes the edge behave exactly like a '#'.
+    let stride = width + 2
+    let cells = Vec.filled<u8>(stride.checked_mul(rows.len() + 2)?, WALL)
+    for y in 0..rows.len() {
+        let row = rows[y]
+        if row.len() != width { fail InvalidBoard { x: std.num.min(width, row.len()), y } }
+        for x in 0..width {
+            cells[(y + 1) * stride + x + 1] = match row.byte(x) {
+                '#' => WALL
+                '.' => DAMAGED
+                '|' => NORTH | SOUTH
+                '-' => EAST | WEST
+                'F' => SOUTH | EAST
+                '7' => SOUTH | WEST
+                'L' => NORTH | EAST
+                'J' => NORTH | WEST
+                _ => fail InvalidBoard { x, y }
+            }
+        }
+    }
+    let board = Board { cells: move cells, stride }
+    for i in 0..board.cells.len() {
+        let tile = board.cells[i]
+        if tile == WALL || tile == DAMAGED { continue }
+        let clues = clues_at(board, i)
+        if (tile & clues.required) != clues.required || (tile & clues.blocked) != 0 {
+            fail InvalidBoard { x: i % stride - 1, y: i / stride - 1 }
+        }
+    }
+    board
+}

@@ -1,0 +1,119 @@
+namespace advent.day09
+
+priv fn repair_backwards(mut board: Board) fails { InvalidBoard } {
+    loop {
+        let changed = false
+        for offset in 0..board.cells.len() {
+            let i = board.cells.len() - 1 - offset
+            if repair_at(mut board, i)? { changed = true }
+        }
+        if !changed { return }
+    }
+}
+
+priv fn check_example(input: str, expected: str, cost: u64) fails { InvalidBoard, std.Overflow } {
+    let board = parse(input)?
+    let target = parse(expected)?
+    repair(mut board)?
+    assert board.cells == target.cells
+    assert print_time(board)? == cost
+    assert sweep(mut board)? == 0
+
+    let backwards = parse(input)?
+    repair_backwards(mut backwards)?
+    assert backwards.cells == board.cells
+}
+
+test "the first example leaves ambiguous traces unprinted" {
+    let expected = """
+        F-7#F7
+        L.....
+        F..JF.
+        L..7..
+        F.....
+        L-J#LJ
+        """
+    check_example(example(), expected, 290521)?
+}
+
+test "a complete ring needs no repairs and counts all original traces" {
+    let ring = "F-7\r\n|#|\r\nL-J\r\n"
+    check_example(ring, ring, 50104)?
+}
+
+test "the larger example reaches the same board from either direction" {
+    let input = """
+        ..........
+        .|.F..|...
+        ..|....-..
+        ...L.F-..J
+        L...#...-.
+        .....-...|
+        ..7#L..|..
+        |.........
+        ..||..-.-.
+        ..........
+        """
+    let expected = """
+        F7F-.....7
+        |||F..|L..
+        ..||FJL-..
+        ...LJF-..J
+        L..7#L..-7
+        F..JF-.F7|
+        |F7#L..|||
+        |||F...JLJ
+        ||||..---7
+        LJLJL----J
+        """
+    check_example(input, expected, 1853455)?
+}
+
+test "a later deduction can force a tile already visited" {
+    let board = parse(example())?
+    let repaired = sweep(mut board)?
+    assert repaired > 0
+    assert board.cells[board.stride + 2] == DAMAGED
+    assert sweep(mut board)? > 0
+    assert board.cells[board.stride + 2] == (EAST | WEST)
+}
+
+test "a broken connection is different from an unresolved trace" {
+    for input in ["", "##\n#", "#?", "F#", "."] {
+        let rejected = try {
+            let board = parse(input)?
+            repair(mut board)?
+            false
+        } catch {
+            InvalidBoard { .. } => true
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+@tag("vm")
+test "damaging closed loops preserves every shape we can recover" (seed: u64, mut t: std.Tape) {
+    let width = 2 * (1 + t.pick(5))
+    let height = 2 * (1 + t.pick(5))
+    let original = ""
+    let damaged = ""
+    for y in 0..height {
+        for x in 0..width {
+            let shape = "F7LJ".byte(2 * (y % 2) + x % 2)
+            original.push_byte(shape)
+            damaged.push_byte(if t.bool() { '.' } else { shape })
+        }
+        original.push_byte('\n')
+        damaged.push_byte('\n')
+    }
+    let target = parse(original)?
+    let forward = parse(damaged)?
+    let backwards = parse(damaged)?
+    repair(mut forward)?
+    repair_backwards(mut backwards)?
+    assert forward.cells == backwards.cells
+    for i in 0..forward.cells.len() {
+        assert forward.cells[i] == DAMAGED || forward.cells[i] == target.cells[i]
+    }
+}
