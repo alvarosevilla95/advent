@@ -916,18 +916,27 @@ in the two example circuits.
 
 With the real input, `blood run advent.day09.compare.main --release`
 [compares the repaired boards](day09/bench.blood) and times each strategy.
-The first four rows include resetting a preallocated board. These are
+Each repair-only row includes resetting a preallocated board. These are
 medians of five release runs of 31 samples each on the M5 Max using
 Blood 0.0.25, excluding file I/O.
 
 | Work per iteration | Median | Heap allocations |
 | --- | ---: | ---: |
-| Repeated sweeps | 775.58 µs | 0 |
-| Queue (`VecDeque`) | 212.81 µs | 22 |
-| Stack (`Vec`) | 167.64 µs | 12 |
-| Stack reserved for all 19,600 tiles | 158.13 µs | 1 |
-| Parse, repair with growing stack and score | 274.36 µs | 14 |
+| Part 1, repeated sweeps | 802.50 µs | 0 |
+| Part 1, queue (`VecDeque`) | 211.11 µs | 22 |
+| Part 1, stack (`Vec`) | 175.17 µs | 12 |
+| Part 1, stack reserved for all 19,600 tiles | 163.50 µs | 1 |
+| Parse, repair with growing stack and score | 256.10 µs | 14 |
+| Part 2, build union-find and finish the Part 1 board | 150.22 µs | 12 |
+| Parse, solve both parts and compute both scores | 530.07 µs | 26 |
 
 Reserving one index per tile took 156,808 allocated bytes. Growing the
 stack on demand took 131,160 bytes across all allocations and remains
 the default, since many tiles never enter the stack.
+
+Part 2 made 4,067 gap visits across ten passes over a shrinking list of
+1,989 gaps. A merge can force a decision at the far ends of both paths.
+The [regression test](day09/part_two_tests.blood) shows how joining paths
+of 79 and 13 tiles forces a tile five steps away, even though its four
+neighbours are unchanged. The benchmark records pass counts separately
+from the timed runs.

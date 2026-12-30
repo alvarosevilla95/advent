@@ -25,7 +25,7 @@ priv fn measure(label: str, source: Board, expected: Board, solve: (mut Board) -
 
 pub fn compare_input(input: str)
     needs { std.sys.Stdio }
-    fails { std.sys.IoError, InvalidBoard, std.Overflow }
+    fails { std.sys.IoError, InvalidBoard, Unresolved, std.Overflow }
 {
     let source = parse(input)?
     let expected = parse(input)?
@@ -57,4 +57,28 @@ pub fn compare_input(input: str)
         assert print_time(board)?.black_box() == one
     }
     report("parse + stack + score", b.finish().stats)?
+
+    // Record the work once outside the timed loop.
+    let complete = parse(input)?
+    repair(mut complete)?
+    let visits = 0u64
+    let trace = ""
+    finish_circuit_with(mut complete) { before, after =>
+        if visits == 0 { trace.push("$before") }
+        visits += before
+        trace.push(" -> $after")
+    }?
+    let two = print_time(complete)?
+    std.sys.Stdio.write_out("Part 2 $two, $visits gap visits, remaining gaps $trace\n")?
+    measure("complete circuit", expected, complete, { mut board => finish_circuit(mut board)? })?
+
+    let both = std.perf.Bencher.with_config("both parts", .{ samples: 31 })
+    while both.step() {
+        let board = parse(input)?
+        repair(mut board)?
+        assert print_time(board)?.black_box() == one
+        finish_circuit(mut board)?
+        assert print_time(board)?.black_box() == two
+    }
+    report("parse + both parts and scores", both.finish().stats)?
 }

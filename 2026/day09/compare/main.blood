@@ -2,7 +2,7 @@ namespace advent.day09.compare
 
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
-    fails { std.sys.IoError, std.Malformed, std.Overflow, advent.day09.InvalidBoard }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, advent.day09.InvalidBoard, advent.day09.Unresolved }
 {
     advent.day09.compare_input(std.sys.Fs.read_text("inputs/day9.txt")?)?
 }

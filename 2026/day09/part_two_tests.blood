@@ -69,6 +69,34 @@ test "the last edge of a complete circuit is legal, two separate loops are not" 
     assert rejected
 }
 
+test "joining two paths forces a distant endpoint without changing its local clues" {
+    // Intermediate state of the large example. Coordinates are zero-based.
+    let board = parse("""
+        F7F-7F7F-7
+        |||FJ||L7|
+        ||||FJL-J|
+        |LJLJF---J
+        L--7#L..-7
+        F--JF-.F7|
+        |F7#L..|||
+        |||F7..JLJ
+        |||||L---7
+        LJLJL----J
+        """)?
+    let total = 98u64
+    let sets = connections(board, total)?
+    let join_at = 5 * board.stride + 8
+    let endpoint = 8 * board.stride + 6
+    let before = clues_at(board, endpoint)
+    assert !repair_gap(mut board, mut sets, endpoint, total)?
+    assert repair_gap(mut board, mut sets, join_at, total)?
+    assert board.cells[join_at] == (EAST | WEST)
+    let after = clues_at(board, endpoint)
+    assert before.required == after.required && before.blocked == after.blocked
+    assert repair_gap(mut board, mut sets, endpoint, total)?
+    assert board.cells[endpoint] == (NORTH | SOUTH)
+}
+
 test "a stalled board reports the remaining gaps instead of guessing" {
     let board = parse("....\n....\n....\n....")?
     repair(mut board)?
