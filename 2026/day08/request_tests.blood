@@ -1,0 +1,35 @@
+namespace advent.day08.model
+
+priv fn invalid_line(input: str) -> u64 fails { std.Overflow } {
+    try {
+        let _ = parse(input)?
+        0u64
+    } catch {
+        InvalidRequest { line } => line
+        _ => ?
+    }
+}
+
+test "the parsed range is zero-based and excludes its end" {
+    let r = parse("Seed: aB\r\nPassword start: 60\r\nPassword length: 8\r\n")?
+    assert std.slice.eq(r.seed, "aB")
+    assert r.offset == 59 && r.end == 67
+}
+
+test "the seed must contain at least two ASCII letters" {
+    for seed in ["", "a", "é", "ab3"] {
+        assert invalid_line("Seed: $seed\nPassword start: 1\nPassword length: 8")? == 1
+    }
+}
+
+test "reject a zero start or a malformed number on its own line" {
+    assert invalid_line("Seed: ab\nPassword start: 0\nPassword length: 8")? == 2
+    assert invalid_line("Seed: ab\nPassword start: 1\nPassword length: 8x")? == 3
+    assert invalid_line("Seed: ab\nPassword start: 1\nPassword length: ")? == 3
+}
+
+test "require exactly the three labelled lines in order" {
+    assert invalid_line("Seed: ab\nPassword start: 1")? == 3
+    assert invalid_line("Seed: ab\nPassword length: 8\nPassword start: 1")? == 2
+    assert invalid_line("Seed: ab\nPassword start: 1\nPassword length: 8\nextra")? == 4
+}

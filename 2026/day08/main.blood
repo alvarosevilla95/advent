@@ -1,0 +1,20 @@
+namespace advent.day08
+
+priv fn example() -> str {
+    """
+    Seed: abcde
+    Password start: 60
+    Password length: 8
+    """
+}
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, advent.day08.model.InvalidRequest }
+{
+    let path = "inputs/day8.txt"
+    let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
+    let request = advent.day08.model.parse(input)?
+    let password = part_one(request)?
+    std.sys.Stdio.write_out("$password\n")?
+}

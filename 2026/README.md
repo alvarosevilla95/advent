@@ -846,3 +846,21 @@ the active renderer. Repeat with WebGL disabled to exercise Canvas 2D.
 
 On macOS, render a Metal frame without opening a window with
 `blood run advent.day07.caldera.main --release -- --headless-render /tmp/caldera.png --frames 3`.
+
+## Day 8 · Word Pass
+
+`blood run advent.day08.main --release` prints Part 1 using the example
+until you download the input. The [parser](day08/request.blood) borrows
+the ASCII seed and converts the one-based start and length into a checked
+half-open range. Only the model namespace can construct or change a
+`Request`. The [solver](day08/solver.blood) reserves the exact prefix
+length and stops partway through the last reversed block if necessary.
+
+Run `blood test day08` for the examples and parser checks. To exercise
+the [two properties](day08/solver_tests.blood) more thoroughly, run
+`blood test day08 --tag vm --engine vm --seeds 1000`. A forward copy
+preserves prefixes while disagreeing with the reference. If both versions
+truncate before reversing, they agree but can violate prefix consistency.
+
+With the real input, `blood run advent.day08.compare.main --release`
+measures parsing, solving and both together over 31 samples, excluding I/O.

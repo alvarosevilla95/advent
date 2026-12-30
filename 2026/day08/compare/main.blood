@@ -1,0 +1,8 @@
+namespace advent.day08.compare
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, advent.day08.model.InvalidRequest }
+{
+    advent.day08.compare_input(std.sys.Fs.read_text("inputs/day8.txt")?)?
+}

@@ -1,0 +1,37 @@
+namespace advent.day08
+
+priv fn report(label: str, stats: std.perf.BenchStats)
+    needs { std.sys.Stdio } fails { std.sys.IoError }
+{
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter, 1)
+    std.sys.Stdio.write_out("$label  $median ns (median)  ${stats.allocs_per_iter} allocations\n")?
+}
+
+priv fn check_password(actual: str, expected: str) {
+    assert actual.len().black_box() == expected.len() && actual == expected
+}
+
+pub fn compare_input(input: str)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, advent.day08.model.InvalidRequest }
+{
+    let request = advent.day08.model.parse(input)?
+    let expected = part_one(request)?
+    let config = std.perf.BenchConfig { samples: 31 }
+
+    let parsing = std.perf.Bencher.with_config("parse", config)
+    while parsing.step() {
+        assert advent.day08.model.parse(input)?.end.black_box() == request.end
+    }
+    report("parse", parsing.finish().stats)?
+
+    let solve = std.perf.Bencher.with_config("part 1", config)
+    while solve.step() { check_password(part_one(request)?, expected) }
+    report("part 1", solve.finish().stats)?
+
+    let combined = std.perf.Bencher.with_config("parse + part 1", config)
+    while combined.step() {
+        check_password(part_one(advent.day08.model.parse(input)?)?, expected)
+    }
+    report("parse + part 1", combined.finish().stats)?
+}

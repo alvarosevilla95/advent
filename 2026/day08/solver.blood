@@ -20,11 +20,7 @@ priv fn prefix(seed: [u8], end: u64) -> Vec<u8>
     buf
 }
 
-priv fn part_one(seed: [u8], start: u64, length: u64) -> str
-    fails { std.Overflow, std.Malformed }
-    requires seed.len() >= 2 && start >= 1
-{
-    let offset = start - 1
-    let buf = prefix(seed, offset.checked_add(length)?)
-    std.text.from_utf8_slice(buf[offset..])?
+priv fn part_one(request: advent.day08.model.Request) -> str fails { std.Malformed } {
+    let buf = prefix(request.seed, request.end)
+    std.text.from_utf8_slice(buf[request.offset..])?
 }

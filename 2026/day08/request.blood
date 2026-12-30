@@ -1,0 +1,51 @@
+namespace advent.day08.model
+
+@derive(Copy)
+pub struct Request {
+    priv seed: [u8]
+    priv offset: u64
+    priv end: u64
+}
+
+@derive(Copy, Show)
+pub struct InvalidRequest { line: u64 }
+
+priv fn field(input: [u8], mut at: u64, label: [u8], line: u64) -> [u8]
+    from { input } fails { InvalidRequest }
+{
+    if at == input.len() { fail InvalidRequest { line } }
+    let start = at
+    let end = std.bytes.next_line(input, mut at)
+    if !std.bytes.starts_with(input[start..end], label) { fail InvalidRequest { line } }
+    input[start + label.len()..end]
+}
+
+priv fn number(input: [u8], mut cursor: u64, label: [u8], line: u64) -> u64
+    fails { InvalidRequest, std.Overflow }
+{
+    let bytes = field(input, mut cursor, label, line)?
+    let at = 0u64
+    let n = try { std.bytes.parse_u64(bytes, 10, mut at)? } catch {
+        std.Malformed { .. } => fail InvalidRequest { line }
+        _ => ?
+    }
+    if at != bytes.len() { fail InvalidRequest { line } }
+    n
+}
+
+pub fn parse(input: [u8]) -> Request from { input } fails { InvalidRequest, std.Overflow } {
+    let at = 0u64
+    let seed = field(input, mut at, "Seed: ", 1)?
+    if seed.len() < 2 { fail InvalidRequest { line: 1 } }
+    for b in seed {
+        if !std.text.is_ascii_alpha(b) { fail InvalidRequest { line: 1 } }
+    }
+
+    let start = number(input, mut at, "Password start: ", 2)?
+    if start == 0 { fail InvalidRequest { line: 2 } }
+    let length = number(input, mut at, "Password length: ", 3)?
+    if at != input.len() { fail InvalidRequest { line: 4 } }
+
+    let offset = start - 1
+    Request { seed, offset, end: offset.checked_add(length)? }
+}
