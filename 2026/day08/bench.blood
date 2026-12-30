@@ -34,4 +34,9 @@ pub fn compare_input(input: str)
         check_password(part_one(advent.day08.model.parse(input)?)?, expected)
     }
     report("parse + part 1", combined.finish().stats)?
+
+    let shifted = part_two(request)?
+    let lookup = std.perf.Bencher.with_config("part 2", config)
+    while lookup.step() { check_password(part_two(request)?, shifted) }
+    report("part 2", lookup.finish().stats)?
 }

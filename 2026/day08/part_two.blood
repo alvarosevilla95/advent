@@ -1,0 +1,35 @@
+namespace advent.day08
+
+priv const SHIFT: u64 = 100_000_000_000_000
+
+// d is one-based within the appended letters. Count the complete steps
+// in the first d-1 letters, then advance to the step containing d.
+priv fn step_at(d: u64) -> u64 fails { std.Overflow } requires d >= 1 {
+    let discriminant = (d - 1).checked_mul(8)? + 1
+    let completed = (discriminant.isqrt() - 1) / 2
+    completed + 1
+}
+
+priv fn letter_at(seed: [u8], position: u64) -> u8
+    fails { std.Overflow }
+    requires seed.len() >= 2 && position >= 1
+{
+    let p = position
+    while p > seed.len() {
+        let d = p - seed.len()
+        let n = step_at(d)?
+        let last = n * (n + 1) / 2
+        // The last letter of step n came from position n.
+        p = n + (last - d)
+    }
+    seed[p - 1]
+}
+
+priv fn part_two(request: advent.day08.model.Request) -> str fails { std.Overflow } {
+    let end = request.end.checked_add(SHIFT)?
+    let password = ""
+    for offset in (request.offset + SHIFT)..end {
+        password.push_byte(letter_at(request.seed, offset + 1)?)
+    }
+    password
+}

@@ -849,18 +849,30 @@ On macOS, render a Metal frame without opening a window with
 
 ## Day 8 · Word Pass
 
-`blood run advent.day08.main --release` prints Part 1 using the example
+`blood run advent.day08.main --release` prints both parts using the example
 until you download the input. The [parser](day08/request.blood) borrows
 the ASCII seed and converts the one-based start and length into a checked
 half-open range. Only the model namespace can construct or change a
 `Request`. The [solver](day08/solver.blood) reserves the exact prefix
 length and stops partway through the last reversed block if necessary.
 
+[Part 2](day08/part_two.blood) traces each requested position back to
+the seed. Number the appended letters from one. For letter `d`, the number
+of whole steps completed before it is `(isqrt(8 * (d - 1) + 1) - 1) / 2`
+using integer division. Add one to get step `n`. Its last letter came from
+position `n`, so moving left within that block moves right in the source.
+The checked multiplication supports appended positions through `2^61` and
+returns `std.Overflow` beyond that. Only the password needs storage.
+
 Run `blood test day08` for the examples and parser checks. To exercise
-the [two properties](day08/solver_tests.blood) more thoroughly, run
+all four properties more thoroughly, run
 `blood test day08 --tag vm --engine vm --seeds 1000`. A forward copy
-preserves prefixes while disagreeing with the reference. If both versions
-truncate before reversing, they agree but can violate prefix consistency.
+preserves prefixes while disagreeing with the [reference](day08/solver_tests.blood).
+If both versions truncate before reversing, they agree but can violate
+prefix consistency. The [lookup tests](day08/part_two_tests.blood) check
+small positions against the reference and large positions on both sides
+of step boundaries.
 
 With the real input, `blood run advent.day08.compare.main --release`
-measures parsing, solving and both together over 31 samples, excluding I/O.
+measures parsing, each solver and parsing with Part 1 over 31 samples,
+excluding I/O.

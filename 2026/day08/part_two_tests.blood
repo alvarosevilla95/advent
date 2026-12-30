@@ -1,0 +1,40 @@
+namespace advent.day08
+
+test "the example after shifting the password by a hundred trillion letters" {
+    let input = example()
+    assert part_two(advent.day08.model.parse(input)?)? == "edebcaac"
+}
+
+test "adjacent positions stay distinct at the floating-point counterexample" {
+    let last = 9_007_199_321_849_856u64
+    assert step_at(last)? == 134_217_728
+    assert step_at(last + 1)? == 134_217_729
+}
+
+test "the discriminant fits through position 2^61 and fails on the next one" {
+    let limit = 1u64 << 61
+    assert step_at(limit)? == 1u64 << 31
+    assert (try step_at(limit + 1)).is_err()
+}
+
+test "shifting the end of a valid request can overflow" {
+    let input = "Seed: ab\nPassword start: 18446744073709551615\nPassword length: 1"
+    let request = advent.day08.model.parse(input)?
+    assert (try part_two(request)).is_err()
+}
+
+@tag("vm")
+test "working backwards finds the same letter as building complete blocks" (seed: u64, mut t: std.Tape) {
+    let letters = draw_seed(mut t)
+    let p = t.uint_span(1, 256)
+    let expected = reference(letters, p)
+    assert letter_at(letters, p)? == expected[p - 1]
+}
+
+@tag("vm")
+test "each triangular number is the last position of its step" (seed: u64, mut t: std.Tape) {
+    let n = t.uint_span(1, (1u64 << 31) - 1)
+    let last = n * (n + 1) / 2
+    assert step_at(last)? == n
+    assert step_at(last + 1)? == n + 1
+}
