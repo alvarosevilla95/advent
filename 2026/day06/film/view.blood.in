@@ -1,0 +1,133 @@
+namespace bloodshot.airfield
+
+priv const CX: f32 = 651.0
+priv const CY: f32 = 266.0
+priv const INK: ui.Color = ui.Color.from_rgb(0x071323u32, 1.0)
+priv const ICE: ui.Color = ui.Color.from_rgb(0x88e9f3u32, 1.0)
+priv const GOLD: ui.Color = ui.Color.from_rgb(0xffbc55u32, 1.0)
+priv const WHITE: ui.Color = ui.Color.from_rgb(0xfff6e3u32, 1.0)
+priv const MUTED: ui.Color = ui.Color.from_rgb(0xa2c3d6u32, 1.0)
+priv const SEA: ui.Color = ui.Color.from_rgb(0x367994u32, 1.0)
+
+priv fn segment(mut c: ui.canvas.Ctx, a: ui.canvas.Pt, b: ui.canvas.Pt, w: f32, ink: ui.Color, alpha: f32) {
+    if alpha > 0.001 {
+        c.line(a, b, ui.canvas.StrokeStyle { width: w, ink: bloodshot.with_alpha(ink, alpha) })
+    }
+}
+
+priv fn ring(mut c: ui.canvas.Ctx, p: ui.canvas.Pt, radius: f32, w: f32, ink: ui.Color, alpha: f32) {
+    if alpha > 0.001 {
+        c.arc(p, radius, 0.0, 2.0 * PI, ui.canvas.StrokeStyle { width: w, ink: bloodshot.with_alpha(ink, alpha) })
+    }
+}
+
+priv fn glow(mut st: bloodshot.Stage, p: ui.canvas.Pt, size: f32, ink: ui.Color, a: f32) {
+    if a > 0.001 {
+        st.light(ui.engine.glow_quad(p.x, p.y, size, size, ui.Rect.new(0.0, 0.0, 960.0, 540.0), 0u32, ink, 0.34, a))
+    }
+}
+
+priv fn diamond(mut st: bloodshot.Stage, p: ui.canvas.Pt, radius: f32, ink: ui.Color) {
+    st.fill_polygon([xy(p.x, p.y-radius), xy(p.x+radius, p.y), xy(p.x, p.y+radius), xy(p.x-radius, p.y)], ink, 1.0)
+}
+
+priv fn label(mut v: ui.View<bloodshot.PreviewMsg>, mut st: bloodshot.Stage, key: str,
+              text: str, x: f32, y: f32, size: f32, face: u8, ink: ui.Color) {
+    bloodshot.draw_text(mut v, mut st, key, text, bloodshot.TextSpec { x, y, size_pt: size, face, ink, loose: 1.0 })
+}
+
+// Decompose each square symmetry into a turn and an optional flip about y.
+// Turning the plane edge-on realizes a reflection without swapping lamp IDs.
+priv fn turn(s: Symmetry) -> (f32, bool) {
+    match s {
+        .Identity => (0.0, false)
+        .Rotate90 => (PI * 0.5, false)
+        .Rotate180 => (PI, false)
+        .Rotate270 => (-PI * 0.5, false)
+        .FlipX => (0.0, true)
+        .FlipY => (PI, true)
+        .Diagonal => (-PI * 0.5, true)
+        .AntiDiagonal => (PI * 0.5, true)
+    }
+}
+
+priv fn project(r: Airfield, t: f32) -> Vec<ui.canvas.Pt> {
+    let (angle, flip) = turn(r.pose.symmetry)
+    let u = 0.5 - 0.5*std.f32.cos(PI*phase(t, 15.65, 2.1))
+    let early = 1.0 - phase(t, 1.2, 4.8)
+    let tilt = early*early*0.61
+    let sin = std.f32.sin(angle*u - 0.48*early*early)
+    let cos = std.f32.cos(angle*u - 0.48*early*early)
+    let squeeze = if flip { std.f32.cos(PI*u) } else { 1.0f32 }
+    let zoom = 1.0 - 0.23*std.f32.sin(PI*u)
+    let screen = Vec.with_capacity<ui.canvas.Pt>(r.lamps.len())
+    for i in 0..r.lamps.len() {
+        let p = sample_mesh(r, i, t)
+        let x = p.x*squeeze*cos - p.y*sin
+        let y = p.x*squeeze*sin + p.y*cos
+        let scale = zoom * 850.0 / (850.0 - y*std.f32.sin(tilt))
+        screen.push(xy(CX + scale*x, CY + scale*y*std.f32.cos(tilt)))
+    }
+    screen
+}
+
+priv fn band(distance: f32, wave: f32) -> f32 {
+    sat(1.0 - (distance-wave).abs()/2.3)
+}
+
+priv fn mesh(r: Airfield, screen: [ui.canvas.Pt], t: f32, mut st: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    let clear = phase(t, 3.0, 2.5)
+    let alpha = 0.13 + 0.37*clear
+    // ui.canvas retains at most 256 strokes per canvas, so batch the wires.
+    for batch in 0..((r.wires.len()+255)/256) {
+        let start = batch * 256
+        let end = std.num.min(start+256, r.wires.len())
+        v.canvas("nets$batch", ui.Size { w: 960.0, h: 540.0 }) { mut c, _ =>
+            for k in start..end {
+                let edge = r.wires[k]
+                segment(mut c, screen[edge.a], screen[edge.b], 0.55, SEA, alpha)
+            }
+        }
+    }
+    let wave = (t - 6.5) * (40.0 / 3.0)
+    let reach = (t - 11.5) * (80.0 / 2.8)
+    let lock = phase(t, 19.42, 0.16)
+    let goal = r.lamps[r.markers[3]]
+    let night = ui.Color.from_rgb(0x3885a3u32, 1.0)
+    for i in 0..r.lamps.len() {
+        let p = r.lamps[i]
+        let x = p.x.to_f32()
+        let y = p.y.to_f32()
+        let d = std.num.min(x, 40.0-x) + std.num.min(y, 40.0-y)
+        let front = band(d, wave)
+        let left = band(x+y, reach)
+        let right = band(40.0-x+y, reach)
+        let scan = if p.x == goal.x || p.y == goal.y { lock } else { 0.0f32 }
+        let hit = if i == r.markers[3] { phase(t, 19.4, 0.1) } else { 0.0f32 }
+        let shine = std.num.max(front, std.num.max(left, right))
+        let pulse = 0.5 + 0.5*std.f32.sin(2.6*t + i.to_f32()*3.17)
+        let remain = sat(wave - d) * (1.0 - phase(t, 9.6, 1.0))
+        let lit = sat(0.18 + 0.32*pulse*(1.0-clear) + 0.36*remain + left - 0.15*lock)
+        let gold = sat(front + right + scan + hit)
+        let ink = bloodshot.mix_color(bloodshot.mix_color(night, ICE, lit), GOLD, gold)
+        let radius = 1.35 + 0.42*pulse*(1.0-clear) + 1.1*shine + 0.5*scan + 2.1*hit
+        diamond(mut st, screen[i], radius, ink)
+        if shine > 0.03 || scan > 0.0 || (i%7 == 0 && clear < 1.0) {
+            glow(mut st, screen[i], 9.0, ink, 0.46*shine + 0.28*scan + 0.16*(1.0-clear)*pulse)
+        }
+    }
+}
+
+impl bloodshot.Painter for Airfield {
+    fn draw(r: Airfield, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t = (sample.t_ns.to_f64() / 1000000000.0).to_f32()
+        let screen = project(r, t)
+        let style = v.style(ui.Style { bg: .Some(INK) })
+        v.stack("root", ui.Box { style, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            backdrop(t, mut stage, mut v)
+            mesh(r, screen, t, mut stage, mut v)
+            markers(r, screen, t, mut stage, mut v)
+            captions(r, t, mut stage, mut v)
+        }
+    }
+}

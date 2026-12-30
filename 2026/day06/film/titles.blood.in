@@ -1,0 +1,148 @@
+namespace bloodshot.airfield
+
+priv struct Chapter {
+    tag: str
+    first: str
+    second: str
+    line1: str
+    line2: str
+    result: bool = false
+}
+
+priv fn chapter(mut v: ui.View<bloodshot.PreviewMsg>, mut st: bloodshot.Stage, t: f32, start: f32, text: Chapter) {
+    let u = phase(t, start, 0.48)
+    let y = 14.0 * (1.0-u)*(1.0-u)*(1.0-u)
+    let color = if text.result { GOLD } else { WHITE }
+    label(mut v, mut st, "chapter", text.tag, 48.0, 84.0, 11.0, ui.FACE_MONO, ICE)
+    label(mut v, mut st, "title", text.first, 45.0, 107.0+y, 49.0, ui.FACE_BOLD, WHITE)
+    label(mut v, mut st, "title2", text.second, 45.0, 161.0+1.35*y, 49.0, ui.FACE_BOLD, color)
+    label(mut v, mut st, "line1", text.line1, 48.0, 244.0, 16.0, ui.FACE_MEDIUM, MUTED)
+    label(mut v, mut st, "line2", text.line2, 48.0, 267.0, 16.0, ui.FACE_MEDIUM, MUTED)
+}
+
+priv fn captions(r: Airfield, t: f32, mut st: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    label(mut v, mut st, "series", "ADVENT OF BLOOD    /    06", 48.0, 39.0, 12.0, ui.FACE_MONO, GOLD)
+    if t < 2.0 {
+        chapter(mut v, mut st, t, 0.0, Chapter {
+            tag: "00   /   NIGHT SHIFT", first: "Obscured", second: "Airfield"
+            line1: "1,681 lights. 3,280 wires.", line2: "One tangled runway."
+        })
+    } else if t < 6.5 {
+        chapter(mut v, mut st, t, 2.0, Chapter {
+            tag: "01   /   RECONSTRUCTION", first: "Untangle", second: "the wires"
+            line1: "Pull each light into the grid.", line2: "Let the wires settle like springs."
+        })
+    } else if t < 9.5 {
+        chapter(mut v, mut st, t, 6.5, Chapter {
+            tag: "02   /   BREADTH-FIRST SEARCH", first: "Start at", second: "four corners"
+            line1: "Send a pulse along every wire.", line2: "The last light it reaches is the centre."
+        })
+    } else if t < 11.5 {
+        chapter(mut v, mut st, t, 9.5, Chapter {
+            tag: "03   /   PART ONE", first: "Centre", second: "Light ${r.center}", result: true
+            line1: "Forty steps from any corner.", line2: "Now we need a direction."
+        })
+    } else if t < 14.5 {
+        chapter(mut v, mut st, t, 11.5, Chapter {
+            tag: "04   /   LOCAL COORDINATES", first: "Pick two", second: "corners"
+            line1: "Count steps from each end of one edge.", line2: "Two distances give each light a position."
+        })
+    } else if t < 18.0 {
+        chapter(mut v, mut st, t, 14.5, Chapter {
+            tag: "05   /   CALIBRATION", first: "Align three", second: "beacons"
+            line1: "Light 1 sets the offset.", line2: "Lights 2 and 3 confirm the orientation."
+        })
+    } else if t < 19.5 {
+        chapter(mut v, mut st, t, 18.0, Chapter {
+            tag: "06   /   FINAL APPROACH", first: "Locate", second: "light 2026"
+            line1: "Read the column and row", line2: "in the aligned grid."
+        })
+    } else {
+        let p = apply(r.pose, r.lamps[r.markers[3]])
+        chapter(mut v, mut st, t, 19.5, Chapter {
+            tag: "07   /   PART TWO", first: "Light 2026", second: "${p.x}, ${p.y}", result: true
+            line1: "Runway lights online.", line2: "Cleared for landing."
+        })
+    }
+}
+
+priv fn reticle(mut c: ui.canvas.Ctx, p: ui.canvas.Pt, t: f32, ink: ui.Color) {
+    let opening = phase(t, 0.0, 0.36)
+    let radius = 9.0 + 13.0*(1.0-opening)*(1.0-opening)
+    ring(mut c, p, radius, 1.5, ink, 1.0)
+    let pulse = t*0.86 - std.f32.floor(t*0.86)
+    ring(mut c, p, radius + 33.0*pulse, 1.0, ink, 0.8*(1.0-pulse))
+    for i in 0..4u64 {
+        let a = PI*0.5*i.to_f32()
+        let x = std.f32.cos(a)
+        let y = std.f32.sin(a)
+        segment(mut c, xy(p.x+x*radius,p.y+y*radius),xy(p.x+x*(radius+7.0),p.y+y*(radius+7.0)),1.2,ink,1.0)
+    }
+}
+
+priv fn markers(r: Airfield, screen: [ui.canvas.Pt], t: f32, mut st: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    let aim = screen[r.markers[3]]
+    let mid = xy(CX,CY)
+    let left = CX - 20.0*PITCH
+    let top = CY - 20.0*PITCH
+    let right = CX + 20.0*PITCH
+    let bottom = CY + 20.0*PITCH
+    let sweep = phase(t,18.0,1.5)
+    v.canvas("navigation", ui.Size { w: 960.0, h: 540.0 }) { mut c, _ =>
+        segment(mut c,xy(48.0,66.0),xy(341.0,66.0),0.6,MUTED,0.48)
+        for i in 0..4u64 {
+            let sx = if i%2 == 0 { -1.0f32 } else { 1.0f32 }
+            let sy = if i<2 { -1.0f32 } else { 1.0f32 }
+            let p = xy(CX+sx*192.0, CY+sy*192.0)
+            let a = phase(t,5.4,0.85)*(1.0-phase(t,15.5,0.3)) + phase(t,17.7,0.3)
+            let q = xy(p.x+sx*10.0,p.y+sy*10.0)
+            segment(mut c,q,xy(q.x-11.0*sx,q.y),1.2,ICE,a)
+            segment(mut c,q,xy(q.x,q.y-11.0*sy),1.2,ICE,a)
+            if t>=6.5 && t<9.5 { ring(mut c,p,6.0,1.4,GOLD,1.0) }
+            if t>=11.5 && t<14.5 && i<2 {
+                ring(mut c,p,7.0,1.8,if i==0 { ICE } else { GOLD },1.0)
+            }
+        }
+        if t>=9.5 && t<11.5 { reticle(mut c,mid,t-9.5,GOLD) }
+        if t>=14.5 && t<18.0 {
+            for k in 0..3u64 {
+                let a = 0.55 + 0.45*phase(t,14.5+0.5*k.to_f32(),0.15)
+                ring(mut c,screen[r.markers[k]],6.2,1.7,GOLD,a)
+            }
+        }
+        if t>=18.0 {
+            let x = right + (aim.x-right)*sweep
+            let y = bottom + (aim.y-bottom)*sweep
+            segment(mut c,xy(x,top-12.0),xy(x,bottom+12.0),0.95,GOLD,0.95)
+            segment(mut c,xy(left-12.0,y),xy(right+12.0,y),0.95,GOLD,0.95)
+            if t>=19.5 { reticle(mut c,aim,t-19.5,WHITE) }
+        }
+    }
+    if t>=9.5 && t<11.5 { glow(mut st,mid,49.0,GOLD,0.68) }
+    if t>=14.5 && t<18.0 {
+        for k in 0..3u64 {
+            let p = screen[r.markers[k]]
+            let pulse = phase(t,14.5+0.5*k.to_f32(),0.15)
+            glow(mut st,p,22.0,GOLD,0.42*pulse)
+            // The beacons move over bright lamps as the grid turns.
+            let x = p.x+9.0
+            let y = p.y-26.0
+            st.fill_polygon([xy(x,y),xy(x+19.0,y),xy(x+19.0,y+20.0),xy(x,y+20.0)],INK,1.0)
+            label(mut v,mut st,"anchor$k","${k+1}",x+5.0,y,15.0,ui.FACE_BOLD,WHITE)
+        }
+    }
+    if t >= 18.0 {
+        let center = apply(r.pose, point(20, 20))
+        for k in 0..5u64 {
+            let d = k.to_i64()*10 - 20
+            label(mut v,mut st,"col$k","${center.x+d}",left+k.to_f32()*96.0-7.0,top-33.0,11.0,ui.FACE_MONO,MUTED)
+            label(mut v,mut st,"row$k","${center.y+d}",left-33.0,top+k.to_f32()*96.0-7.0,11.0,ui.FACE_MONO,MUTED)
+        }
+    }
+    if t>=19.5 {
+        glow(mut st,aim,44.0,GOLD,0.78)
+        let p = apply(r.pose, r.lamps[r.markers[3]])
+        label(mut v,mut st,"x","${p.x}",aim.x-9.0,top-36.0,15.0,ui.FACE_BOLD,GOLD)
+        label(mut v,mut st,"y","${p.y}",right+18.0,aim.y-9.0,15.0,ui.FACE_BOLD,GOLD)
+    }
+}

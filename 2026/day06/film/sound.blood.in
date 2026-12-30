@@ -1,0 +1,46 @@
+namespace bloodshot.airfield
+
+// Each picture cue lands on the same half-second clock as the score.
+priv fn score(path: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let music = audio.sfx.Track.new(END, 48000u32)
+    let clock = bloodshot.BeatGrid.new(120.0)
+    let chords: [f64; 6] = [146.832, 110.0, 130.813, 97.999, 110.0, 146.832]
+    let intervals: [f64; 8] = [1.0, 2.0, 3.0, 4.0, 2.0, 4.5, 3.0, 2.0]
+    for i in 0..41u64 {
+        let root = chords[i / 8]
+        let at = clock.beat_ns(i)
+        if i % 8 == 0 {
+            music.chime(at, root, 3300.0, 0.32, 0.0, 0.105)
+            music.chime(at, root*1.5, 2700.0, 0.17, -0.25, 0.052)
+        }
+        let pan = if i % 2 == 0 { -0.35f32 } else { 0.35f32 }
+        if i > 3 && i < 39 {
+            music.chime(at, root * intervals[i%8], 920.0, 0.22, pan, 0.037)
+        }
+    }
+    for beat in [4u64, 13, 19, 29, 36, 39] {
+        music.add_anticipation_riser(clock.beat_s(beat), 0.48, -34.0)
+        music.sub_lock(clock.beat_ns(beat), 108.0, 53.0, 460.0, 0.12)
+    }
+    for i in 0..4u64 {
+        music.add_harmonic_tick(6.5 + i.to_f64()*0.125, 440.0 + 110.0*i.to_f64(), 0.32, -25.0)
+    }
+    for i in 0..3u64 {
+        music.chime(clock.beat_ns(29 + i), 440.0 + i.to_f64()*110.0, 740.0, 0.25, 0.2, 0.069)
+    }
+    for beat in [19u64, 39] {
+        music.chime(clock.beat_ns(beat), 587.33, 1850.0, 0.22, -0.2, 0.103)
+        music.chime(clock.beat_ns(beat) + bloodshot.ms(125), 880.0, 1430.0, 0.12, 0.25, 0.058)
+    }
+    // Leave air at the cut points, including the tail of the final chord.
+    let end = music.frames()
+    let rate = music.sample_rate.to_f32()
+    for i in 0..end {
+        let start = phase(i.to_f32()/rate, 0.08, 0.18)
+        let tail = phase((end-i).to_f32()/rate, 0.08, 0.7)
+        let gain = start*tail
+        music.samples[2*i] *= gain
+        music.samples[2*i+1] *= gain
+    }
+    bloodshot.write_wav_i16(path, music.master_clean(-18.0, -2.0))?
+}

@@ -622,6 +622,42 @@ It measures parsing, each part on the same parsed graph, and a complete
 parse followed by both parts. Each row reports the median of 31 samples
 and the allocation count per iteration. The last row is timed independently.
 
+### Obscured Airfield · a Bloodshot film
+
+From `2026/` on Apple Silicon with Xcode Command Line Tools, Git, FFmpeg
+and your `inputs/day6.txt` ready, run
+
+```sh
+./day06/film/run.sh --lint --json
+./day06/film/run.sh
+open .blood/day06/airfield.mp4
+```
+
+The [launcher](day06/film/run.sh) stages a pinned [Bloodshot checkout](https://github.com/anomalyco/bloodshot/tree/96c4383426c12df3f2dc7ea21c915391206dfa78)
+and its own Blood 0.0.23 toolchain in `.blood/day06/`. The solver stays
+on 0.0.25. Edit the `.blood.in` sources here. The launcher places them in
+the studio's film namespace alongside copies of the actual graph and
+geometry functions. The film reads the 41×41 input at startup and shows
+both answers. The input, checkout and renders stay outside Git.
+
+Pass `--preview` for the native scrubber. For a still, try
+`./day06/film/run.sh --still ../turn.png --at f972`. Film paths resolve
+from the Bloodshot checkout, so this writes `.blood/day06/turn.png`.
+
+- [Scene](day06/film/main.blood.in) solves the graph once. The [spring
+  simulation](day06/film/springs.blood.in) samples wire tension and damped
+  attraction to the solved positions at 120 Hz. It stores the first 6.5
+  seconds of poses. The springs animate a known solution.
+- [Painter](day06/film/view.blood.in) samples those poses at the requested
+  time, including fractional frames for motion blur. Two triangles per
+  lamp and batches of 256 wire strokes fit Bloodshot's frame budgets.
+  The corner waves use Manhattan distances on the reconstructed grid.
+- [Titles and sights](day06/film/titles.blood.in), the [control tower](day06/film/tower.blood.in)
+  and [synthesized score](day06/film/sound.blood.in) share the 22-second
+  timeline. The CLI and film host follow Bloodshot's
+  [Copper Relay](https://github.com/anomalyco/bloodshot/blob/96c4383426c12df3f2dc7ea21c915391206dfa78/src/examples/flagship/copper_relay.blood)
+  example ([MIT license](day06/film/LICENSE.bloodshot)).
+
 ### False sharing
 
 Run the [counter experiment](day06/sharing/main.blood) on a native machine

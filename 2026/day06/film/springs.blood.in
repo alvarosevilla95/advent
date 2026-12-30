@@ -1,0 +1,78 @@
+namespace bloodshot.airfield
+
+priv const PITCH: f32 = 9.6
+priv const PI: f32 = 3.14159265
+
+priv fn xy(x: f32, y: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x, y) }
+priv fn sat(t: f32) -> f32 { ui.clamp01(t) }
+priv fn phase(t: f32, start: f32, length: f32) -> f32 { sat((t - start) / length) }
+priv fn flat(p: Point) -> ui.canvas.Pt {
+    xy((p.x.to_f32() - 20.0) * PITCH, (p.y.to_f32() - 20.0) * PITCH)
+}
+
+// The first pose is a twisted mesh, with a small seeded displacement per lamp.
+priv fn knot(p: ui.canvas.Pt, i: u64) -> ui.canvas.Pt {
+    let r = std.f32.sqrt(p.x*p.x + p.y*p.y)
+    let angle = r * 0.046 + std.f32.sin(p.y * 0.044) * 1.6
+    let u = std.f32.cos(angle)
+    let v = std.f32.sin(angle)
+    let dx = ((i * 71 + 9) % 47).to_f32() - 23.0
+    let dy = ((i * 59 + 3) % 41).to_f32() - 20.0
+    xy((p.x*u - p.y*v) * 0.78 + dx, (p.x*v + p.y*u) * 0.78 + dy)
+}
+
+// Semi-implicit Euler at 120 Hz. Wires exert equal and opposite Hooke forces.
+// Damped guide springs gradually bring each lamp to its solved local position.
+priv fn simulate(lamps: [Point], wires: [Wire]) -> Vec<ui.canvas.Pt> {
+    let dt = 1.0 / RATE.to_f32()
+    let n = lamps.len()
+    let history = Vec.with_capacity<ui.canvas.Pt>((STEPS + 1) * n)
+    let pos: Vec<ui.canvas.Pt> = []
+    let vel = Vec.filled<ui.canvas.Pt>(n, xy(0.0, 0.0))
+    let force = Vec.filled<ui.canvas.Pt>(n, xy(0.0, 0.0))
+    for i in 0..n { pos.push(knot(flat(lamps[i]), i)) }
+    for step in 0..=STEPS {
+        let t = step.to_f32() * dt
+        let tension = 1.3 + 25.0 * phase(t, 1.6, 3.0)
+        for i in 0..n {
+            history.push(pos[i])
+            let goal = flat(lamps[i])
+            let start = 1.8 + (goal.x + 192.0) * 0.003 + 0.32 * std.f32.sin(goal.y * 0.024)
+            let u = phase(t, start, 1.6)
+            let k = u * u * 62.0
+            let drag = 1.9 + 9.0 * u
+            force[i] = xy(k * (goal.x - pos[i].x) - drag * vel[i].x,
+                          k * (goal.y - pos[i].y) - drag * vel[i].y)
+        }
+        for wire in wires {
+            let a = wire.a
+            let b = wire.b
+            let x = pos[b].x - pos[a].x
+            let y = pos[b].y - pos[a].y
+            let k = tension * (1.0 - PITCH / std.f32.sqrt(x*x + y*y + 0.0001))
+            force[a].x += x*k
+            force[a].y += y*k
+            force[b].x -= x*k
+            force[b].y -= y*k
+        }
+        for i in 0..n {
+            vel[i].x += dt * force[i].x
+            vel[i].y += dt * force[i].y
+            pos[i].x += dt * vel[i].x
+            pos[i].y += dt * vel[i].y
+        }
+    }
+    history
+}
+
+// A shutter sample can arrive in any order, including backwards.
+priv fn sample_mesh(r: Airfield, i: u64, t: f32) -> ui.canvas.Pt {
+    let frame = t * RATE.to_f32()
+    if frame >= STEPS.to_f32() { return flat(r.lamps[i]) }
+    let step = frame.to_u64()
+    let u = frame - step.to_f32()
+    let n = r.lamps.len()
+    let a = r.track[step * n + i]
+    let b = r.track[(step + 1) * n + i]
+    xy(a.x + u*(b.x - a.x), a.y + u*(b.y - a.y))
+}

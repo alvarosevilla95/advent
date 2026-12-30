@@ -1,0 +1,108 @@
+/// Obscured Airfield. A winter night approach through a tangled square of lights.
+namespace bloodshot.airfield
+
+priv const END: u64 = 22000000000
+priv const RATE: u64 = 120
+priv const STEPS: u64 = 780
+
+@derive(Copy)
+priv struct Wire { a: u64, b: u64 }
+
+pub struct Airfield {
+    lamps: Vec<Point>
+    wires: Vec<Wire>
+    markers: [u64; 4]
+    center: u64
+    pose: Transform
+    track: Vec<ui.canvas.Pt>
+}
+
+priv fn rig_from(input: str) -> Airfield fails { std.Malformed, std.Overflow, InvalidGrid } {
+    let grid = parse(input)?
+    let values = grid.values_view()
+    let keys = grid.keys_view()
+    let frame = axes(values)?
+    let lamps: Vec<Point> = []
+    let wires: Vec<Wire> = []
+    let markers: [u64; 4] = [0; 4]
+    for i in 0..values.len() {
+        let id = keys[i]
+        lamps.push(position(grid, frame, id)?)
+        if id >= 1 && id <= 3 { markers[id - 1] = i }
+        if id == 2026 { markers[3] = i }
+        for slot in 0..values[i].degree.to_u64() {
+            let j = values[i].neighbours[slot].to_u64()
+            if i < j { wires.push(Wire { a: i, b: j }) }
+        }
+    }
+    let pose = orient([lamps[markers[0]], lamps[markers[1]], lamps[markers[2]]], real_anchors())?
+    let center = part_one(grid)?
+    let target = part_two(grid, real_anchors(), 2026)?
+    if frame.span != 40 || wires.len() != 3280 || target != apply(pose, lamps[markers[3]]) {
+        fail InvalidGrid {}
+    }
+    let track = simulate(lamps, wires)
+    Airfield { lamps: move lamps, wires: move wires, pose, center, markers, track: move track }
+}
+
+priv fn film(sound: Option<str>) -> bloodshot.Scene<Airfield> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let rig = try {
+        rig_from(std.sys.Fs.read_text("../../../inputs/day6.txt")?)?
+    } catch {
+        _ => fail bloodshot.Error { kind: .InvalidInput, detail: "Expected the 41 by 41 Day 6 airfield manual" }
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Obscured Airfield")
+    seq.seek(bloodshot.ms(2000))
+    let _ = seq.beat("Release the wires")
+    seq.seek(bloodshot.ms(6500))
+    let _ = seq.beat("Four corners")
+    seq.seek(bloodshot.ms(9500))
+    let _ = seq.beat("Centre")
+    seq.seek(bloodshot.ms(11500))
+    let _ = seq.beat("Two distances")
+    seq.seek(bloodshot.ms(14500))
+    let _ = seq.beat("Three references")
+    seq.seek(bloodshot.ms(18000))
+    let _ = seq.beat("Final approach")
+    seq.seek(bloodshot.ms(19500))
+    let _ = seq.beat("Contact")
+    seq.seek(END)
+    let clips: Vec<bloodshot.AudioClip> = match sound {
+        .Some(path) => {
+            score(path)?
+            [bloodshot.AudioClip.single(path)]
+        }
+        .None => []
+    }
+    bloodshot.Scene<Airfield> {
+        title: "Obscured Airfield", duration_ns: END, tl: seq.compile_timeline()?
+        spec: bloodshot.CanvasSpec.hd1080p60()
+        rig: move rig, audio: move clips
+        // Chapter titles cut on beats. The mesh itself stays continuous.
+        cuts: [bloodshot.ms(2000), bloodshot.ms(6500), bloodshot.ms(9500),
+               bloodshot.ms(11500), bloodshot.ms(14500), bloodshot.ms(18000), bloodshot.ms(19500)]
+    }
+}
+
+priv fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        if !opts.uses_audio() { return bloodshot.run_scene_cli(film(.None)?, opts) }
+        let (pid, nonce) = std.sys.Fs.temp_seed("airfield")
+        let wav = std.path.join_in(std.path.host_flavor(), std.sys.temp_dir(), "airfield-${pid}-${nonce}.wav")
+        defer { std.sys.Fs.remove(wav) ?? () }
+        bloodshot.run_scene_cli(film(.Some(wav.clone()))?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln(e.detail); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } { run(std.os.args()) }
+}
