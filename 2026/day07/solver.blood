@@ -22,7 +22,9 @@ priv fn midpoint(a: i64, b: i64) -> i64 fails { HalfStep } {
     a / 2 + b / 2 + remainder / 2
 }
 
-priv fn resolve(rules: Map<str, Instruction>, name: view str, mut memo: Map<str, Visit>) -> Point
+priv fn resolve(
+    rules: Map<str, Instruction>, name: view str, mut memo: Map<str, Visit>, on_evaluate: |view str| -> (),
+) -> Point
     fails { UndefinedLocation, Cycle, HalfStep, std.Overflow }
 {
     if memo.get_view(name) is .Some(visit) {
@@ -35,15 +37,16 @@ priv fn resolve(rules: Map<str, Instruction>, name: view str, mut memo: Map<str,
 
     // Recursive calls only append entries. The index survives a buffer growth.
     let index = memo.put(name.to_owned(), .Visiting)
+    on_evaluate(name)
     let point = match rule {
         .At(p) => p
         .From(source, delta) => {
-            let p = resolve(rules, source, mut memo)?
+            let p = resolve(rules, source, mut memo, on_evaluate)?
             Point { x: p.x.checked_add(delta.x)?, y: p.y.checked_add(delta.y)? }
         }
         .Between(left, right) => {
-            let a = resolve(rules, left, mut memo)?
-            let b = resolve(rules, right, mut memo)?
+            let a = resolve(rules, left, mut memo, on_evaluate)?
+            let b = resolve(rules, right, mut memo, on_evaluate)?
             Point { x: midpoint(a.x, b.x)?, y: midpoint(a.y, b.y)? }
         }
     }
@@ -55,5 +58,5 @@ priv fn part_one(rules: Map<str, Instruction>) -> Point
     fails { UndefinedLocation, Cycle, HalfStep, std.Overflow }
 {
     let memo = Map.new<str, Visit>()
-    resolve(rules, "SHOVEL", mut memo)?
+    resolve(rules, "SHOVEL", mut memo, { _ => () })?
 }
