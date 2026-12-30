@@ -1,0 +1,30 @@
+namespace advent.day06
+
+priv fn report(name: str, measure: () -> u64 fails E)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, E }
+{
+    let expected = measure()?
+    let b = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    while b.step() { assert measure()?.black_box() == expected }
+    let stats = b.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
+    std.sys.Stdio.write_out("$name  $median µs (median)  ${stats.allocs_per_iter} allocations\n")?
+}
+
+priv fn checksum(p: Point) -> u64 { (p.x.to_u64() << 32) | p.y.to_u64() }
+
+pub fn compare_input(input: str)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, InvalidGrid }
+{
+    let grid = parse(input)?
+    let anchors = real_anchors()
+    report("parse", { => parse(input)?.len() })?
+    report("part 1", { => part_one(grid)? })?
+    report("part 2", { => checksum(part_two(grid, anchors, 2026)?) })?
+    report("parse + both", { =>
+        let fresh = parse(input)?
+        part_one(fresh)? ^ checksum(part_two(fresh, anchors, 2026)?)
+    })?
+}

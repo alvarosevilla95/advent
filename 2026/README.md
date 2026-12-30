@@ -614,6 +614,14 @@ An identity implementation passes the inverse round trip. The
 [known images of an asymmetric point](day06/part_two_tests.blood) and
 [shuffled grids](day06/solver_tests.blood) give independent expectations.
 
+### Measuring both parts
+
+Run `blood run advent.day06.compare.main --release` with your input saved.
+The [benchmark](day06/bench.blood) reads the file once before timing.
+It measures parsing, each part on the same parsed graph, and a complete
+parse followed by both parts. Each row reports the median of 31 samples
+and the allocation count per iteration. The last row is timed independently.
+
 ### False sharing
 
 Run the [counter experiment](day06/sharing/main.blood) on a native machine

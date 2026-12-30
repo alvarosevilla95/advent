@@ -26,7 +26,7 @@ pub fn main()
     let grid = parse(input)?
     let one = part_one(grid)?
     let two = if real {
-        part_two(grid, [point(47, 30), point(29, 59), point(56, 35)], 2026)?
+        part_two(grid, real_anchors(), 2026)?
     } else {
         part_two(grid, example_anchors(), 7)?
     }

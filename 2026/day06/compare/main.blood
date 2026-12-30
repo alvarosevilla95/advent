@@ -1,0 +1,8 @@
+namespace advent.day06.compare
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, advent.day06.InvalidGrid }
+{
+    advent.day06.compare_input(std.sys.Fs.read_text("inputs/day6.txt")?)?
+}

@@ -51,6 +51,10 @@ priv fn position(grid: Map<u64, Light>, axes: Axes, id: u64) -> Point fails { In
     point(x, y)
 }
 
+priv fn real_anchors() -> [Point; 3] {
+    [point(47, 30), point(29, 59), point(56, 35)]
+}
+
 priv fn part_two(grid: Map<u64, Light>, world: [Point; 3], target: u64) -> Point fails { InvalidGrid } {
     let frame = axes(grid.values_view())?
     let local: [Point; 3] = [position(grid, frame, 1)?, position(grid, frame, 2)?, position(grid, frame, 3)?]
