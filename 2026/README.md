@@ -1040,3 +1040,28 @@ Reported times are the median of five 31-sample release medians divided by
 On 5 × 3, adding BFS to degree pruning saved 182 recursive calls across
 128 seeds but took 1,860 floods. Forced moves reduced the 2,463 calls
 to 2,063 without improving elapsed time. The game keeps degree pruning.
+
+## Day 10 · Icy Expanse
+
+```sh
+blood run advent.day10.main --release
+blood test day10 --skip-tag vm --engine native --release
+blood test day10 --tag vm --engine vm --seeds 1000
+```
+
+[Part 1](day10/solver.blood) adds shortest paths within a region and
+multiplies the region totals. The [entry point](day10/main.blood) uses the
+example (48,384) until you run `./get_input 10`. Each robot can reach
+exactly one shelter and no other robot on the real input. BFS continues
+past the first shelter to check this assumption. A shared maze or an
+unpaired robot or shelter raises `NotIsolated`.
+
+Each region gets one `provide { std.mem.Arena }` block. Its padded grid
+and queue are temporary slices. Marking a tile on discovery guarantees
+that the queue fits even without wrapping. A snapshot of its tail marks
+the end of each BFS layer.
+
+The [property test](day10/solver_tests.blood) puts a single gap in a
+vertical wall. Crossing costs the horizontal distance plus twice the gap
+depth. Using the live tail as the layer boundary made every distance one.
+Blood shrank the failure from a 10 × 5 maze to `@.S`.

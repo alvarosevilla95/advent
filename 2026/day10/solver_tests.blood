@@ -1,0 +1,63 @@
+namespace advent.day10
+
+test "the three example regions multiply to 48384" {
+    assert part_one(example())? == 48384
+}
+
+test "a shelter two steps away belongs to the second layer" {
+    assert part_one("@.S")? == 2
+}
+
+test "sum within a region and multiply across regions" {
+    assert part_one("@S#S..@\r\n\r\nS\r\n.\r\n@\r\n")? == 8
+}
+
+test "a shelter can be reached from two directions on the same layer" {
+    assert part_one("@.\n.S")? == 2
+}
+
+test "a robot must be isolated even beyond its first shelter" {
+    for input in ["@S.@S", "@S.S", "@.@.S.S", "@#S", "@S#S", "S", "@"] {
+        let rejected = try {
+            let _ = part_one(input)?
+            false
+        } catch {
+            NotIsolated {} => true
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+test "reject empty, ragged and unknown tiles" {
+    for input in ["", "\n@S", "@S\n.", "@?S"] {
+        let rejected = try {
+            let _ = part_one(input)?
+            false
+        } catch {
+            InvalidRegion {} => true
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+@tag("vm")
+test "crossing a wall costs twice the depth of its only gap" (seed: u64, mut t: std.Tape) {
+    let width = 3 + t.pick(8)
+    let height = 1 + t.pick(8)
+    let wall = 1 + t.pick(width - 2)
+    let gap = t.pick(height)
+    let maze = ""
+    for y in 0..height {
+        for x in 0..width {
+            let tile: u8 = if y == 0 && x == 0 { '@' }
+                else if y == 0 && x == width - 1 { 'S' }
+                else if x == wall && y != gap { '#' }
+                else { '.' }
+            maze.push_byte(tile)
+        }
+        maze.push_byte('\n')
+    }
+    assert part_one(maze)? == width - 1 + 2 * gap
+}
