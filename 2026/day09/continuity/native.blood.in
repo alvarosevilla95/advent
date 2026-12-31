@@ -36,7 +36,7 @@ priv fn renderer(d: bgpu.Device, format: bgpu_types.TextureFormat, source: str) 
         fragment: .Some(.{ module, entry_point: "tile_fragment", targets: [.Some(.{ format })] })
     )
     if validation.pop(d) is .Some(error) { fail error }
-    let uniforms = d.create_buffer(size: 32, usage: bgpu_types.BufferUsages.UNIFORM | bgpu_types.BufferUsages.COPY_DST)
+    let uniforms = d.create_buffer(size: 40, usage: bgpu_types.BufferUsages.UNIFORM | bgpu_types.BufferUsages.COPY_DST)
     let tiles = d.create_buffer(size: COUNT * RECORD_BYTES,
         usage: bgpu_types.BufferUsages.STORAGE | bgpu_types.BufferUsages.COPY_DST)
     let panel_group = d.create_bind_group(layout: d.get_bind_group_layout(background, 0),
@@ -71,7 +71,7 @@ priv fn draw(r: Renderer, d: bgpu.Device, view: bgpu.TextureView, w: u32, h: u32
     let path = trace(p, now)
     let values = [w.to_f32(), h.to_f32(), seconds(now), seconds(now - p.changed),
         if path.linked { 1.0f32 } else { 0.0f32 }, path.lit.to_f32(), p.selected.to_f32(),
-        if p.solo { 0.0f32 } else { PITCH }]
+        if p.solo { 0.0f32 } else { PITCH }, p.moves.to_f32(), par_for(p.level).to_f32()]
     d.write_buffer(r.uniforms, 0, bgpu.bytes_of(values))
     let encoder = d.create_command_encoder()
     let pass = encoder.begin_render_pass(color_attachments: [.Some(.{
@@ -97,10 +97,19 @@ priv fn handle(r: Renderer, d: bgpu.Device, mut p: Panel, e: bgpu_window.Event, 
             .Right | .Space | .Enter => Action.Clockwise
             .Left => Action.Counterclockwise
             .Tab => { p.selected = (p.selected + 1) % count(p); return }
+            .Char(78) => {
+                if !p.solo {
+                    let next = p.level + 1
+                    p = level(next)
+                    upload_all(r, d, p)
+                }
+                return
+            }
             .Char(82) => {
                 let solo = p.solo
                 let selected = p.selected
-                p = panel(solo)
+                let current = p.level
+                p = if solo { panel(true) } else { level(current) }
                 p.selected = selected
                 upload_all(r, d, p)
                 return

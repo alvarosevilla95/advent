@@ -1,0 +1,34 @@
+namespace advent.day09.continuity
+
+priv const SEEDS: u64 = 128
+
+priv fn time_routes(width: u64, height: u64, mode: Pruning) -> str {
+    let b = std.perf.Bencher.with_config("routes", .{ samples: 31 })
+    while b.step() {
+        for seed in 0..SEEDS {
+            let search = search_route(grid(width, height, seed), mode)
+            let _ = (search.calls ^ search.route[width * height / 2]).black_box()
+        }
+    }
+    std.text.fmt_f64_fixed(b.finish().stats.median_ns_per_iter / SEEDS.to_f64(), 1)
+}
+
+pub fn compare_routes() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for (width, height) in [(1u64,15u64), (3,3), (5,3), (5,4), (5,5), (6,5)] {
+        let dfs_calls = 0u64
+        let bfs_calls = 0u64
+        let cuts = 0u64
+        for seed in 0..SEEDS {
+            let g = grid(width, height, seed)
+            let dfs = search_route(g, .None)
+            let bfs = search_route(g, .Connectivity)
+            assert dfs.route == bfs.route
+            dfs_calls += dfs.calls
+            bfs_calls += bfs.calls
+            cuts += bfs.cuts
+        }
+        let plain = time_routes(width, height, .None)
+        let pruned = time_routes(width, height, .Connectivity)
+        std.sys.Stdio.write_out("${width}x$height ($SEEDS seeds)  calls $dfs_calls -> $bfs_calls, cuts $cuts, ns/route $plain -> $pruned\n")?
+    }
+}

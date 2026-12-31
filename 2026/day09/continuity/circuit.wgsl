@@ -7,6 +7,8 @@ struct Frame {
     lit: f32,
     selected: f32,
     pitch: f32, // Zero selects the single-switch panel.
+    moves: f32,
+    par: f32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 

@@ -1,0 +1,5 @@
+namespace advent.day09.continuity.compare
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    advent.day09.continuity.compare_routes()?
+}

@@ -26,7 +26,15 @@ const TYPE = array(
     C,L,I,C,K,GAP,T,O,GAP,R,O,T,A,T,E, // 25
     R,E,S,E,T,                 // 40
     E,S,C,                     // 45
-    E,X,I,T                    // 48
+    E,X,I,T,                   // 48
+    N,E,X,T,                   // 52
+    T,U,R,N,S,                 // 56
+    P,A,R,                     // 61
+    vec2u(0x0e111315u,0x19110e00u), vec2u(0x040c0404u,0x04040e00u), // 0, 1
+    vec2u(0x0e110102u,0x04081f00u), vec2u(0x1e01010eu,0x01011e00u),
+    vec2u(0x02060a12u,0x1f020200u), vec2u(0x1f10101eu,0x01011e00u),
+    vec2u(0x0e10101eu,0x11110e00u), vec2u(0x1f010204u,0x08080800u),
+    vec2u(0x0e11110eu,0x11110e00u), vec2u(0x0e11110fu,0x01010e00u),
 );
 
 fn text(p: vec2f, x: f32, y: f32, size: f32, first: u32, count: u32) -> f32 {
@@ -38,6 +46,14 @@ fn text(p: vec2f, x: f32, y: f32, size: f32, first: u32, count: u32) -> f32 {
     let word = select(pair.x, pair.y, row >= 4u);
     let shift = (3u - row%4u) * 8u + (4u - min(col,4u));
     return select(0.0, f32((word >> shift) & 1u), col < 5u);
+}
+
+fn number(p: vec2f, x: f32, value: f32) -> f32 {
+    let n = u32(min(value, 999.0));
+    let hundreds = text(p,x-14.0,-276.0,2.0,64u+n/100u,1u);
+    return select(0.0,hundreds,n>=100u)
+        + text(p,x,-276.0,2.0,64u+(n/10u)%10u,1u)
+        + text(p,x+14.0,-276.0,2.0,64u+n%10u,1u);
 }
 
 fn lettering(p: vec2f, live: f32) -> vec3f {
@@ -53,6 +69,13 @@ fn lettering(p: vec2f, live: f32) -> vec3f {
     ink += tint * (mask(led-5.2) + 0.4*exp(-0.12*led));
     ink += tint * mix(text(p,332.0,-276.0,2.3,10u,4u),text(p,332.0,-276.0,2.3,14u,6u),live);
     let solo = frame.pitch == 0.0;
+    if (!solo) {
+        ink += gray * (text(p,-98.0,-276.0,2.0,56u,5u) + text(p,67.0,-276.0,2.0,61u,3u));
+        ink += PAPER * number(p,0.0,frame.moves) + tint * number(p,126.0,frame.par);
+        ink += 0.63*gray*mask(abs(box(p-vec2f(31,276),vec2f(15,15),5.0))-0.85);
+        ink += PAPER * text(p,26.0,276.0,2.0,52u,1u);
+        ink += gray * text(p,61.0,276.0,2.0,52u,4u);
+    }
     let socket = select(vec2f(412,140),vec2f(334,0),solo);
     ink += select(MINT,tint,solo) * text(p+socket,-12.0,-51.0,2.0,20u,2u);
     ink += mix(gray,MINT,live) * text(p-socket,-19.0,-51.0,2.0,22u,3u);

@@ -8,6 +8,8 @@ priv const PITCH: f32 = 140.0
 priv struct Panel {
     tiles: [Switch; 15] = [Switch {}; 15]
     solo: bool
+    level: u64 = 0
+    moves: u64 = 0
     selected: u64 = 0
     changed: u64 = 0
 }
@@ -36,6 +38,7 @@ priv fn rotate(mut p: Panel, action: Action, now: u64) {
     act(mut tile, action, now)
     p.tiles[p.selected] = tile
     p.changed = now
+    p.moves += 1
 }
 
 // Match the centred, aspect-preserving transform in the vertex shader.

@@ -92,4 +92,17 @@ priv fn capture(source: str)
     std.sys.Fs.write("../../.blood/day09/linked.rgba", solved)?
     assert trace(p, 2 * now).linked
     verify_grid(solved.view_of(), p, 2 * now)
+
+    // Exercise the real next-level, turn and reset handlers and GPU writes.
+    handle(r, d, mut p, .Key { key: .Char(78), pressed: true }, 3 * now)
+    assert p.level == 1 && p.moves == 0
+    let generated = readback(r, d, target, pixels, p, 4 * now)?
+    verify_grid(generated.view_of(), p, 4 * now)
+    std.sys.Fs.write("../../.blood/day09/next.rgba", generated)?
+    handle(r, d, mut p, .Key { key: .Right, pressed: true }, 4 * now)
+    assert p.moves == 1
+    handle(r, d, mut p, .Key { key: .Char(82), pressed: true }, 5 * now)
+    assert p.level == 1 && p.moves == 0
+    let reset = readback(r, d, target, pixels, p, 4 * now)?
+    assert reset == generated
 }

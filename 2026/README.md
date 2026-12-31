@@ -951,7 +951,8 @@ macOS with Metal and Blood 0.0.25.
 Route power from IN to OUT through all 15 tiles. Mint shows the path
 reachable from IN, and LINKED means every switch is part of that path.
 Hover or Tab to select. Click, Space or Right turns clockwise. Right-click
-or Left turns counterclockwise. R resets the board and Escape closes the
+or Left turns counterclockwise. N generates the next board, R restores
+the current scramble and clears the turn count, and Escape closes the
 window. Run `./day09/continuity/run.sh --solo` for the original single elbow.
 
 - [Switch](day09/continuity/game.blood) keeps a contact mask separate from
@@ -963,10 +964,10 @@ window. Run `./day09/continuity/run.sh --solo` for the original single elbow.
 - [Native host](day09/continuity/native.blood.in) issues two draws in one
   render pass. A fullscreen triangle draws the panel and labels. One
   instanced triangle strip draws all the tiles with four vertices each.
-  The 32-byte frame uniform includes time, selection and a bit mask of
-  powered tiles. Each rotation writes one 16-byte storage record at
+  The 40-byte frame uniform includes time, selection, turns, par and a bit
+  mask of powered tiles. Each rotation writes one 16-byte storage record at
   `index * 16` with the starting angle, target angle (both in quarter turns),
-  start time and shape flag. Startup and reset populate the whole buffer.
+  start time and shape flag. Loading a level populates the whole buffer.
 - [Circuit shader](day09/continuity/circuit.wgsl) uses the instance index
   to look up a tile. The vertex shader eases its angle and rotates the
   local coordinates. The rasterizer interpolates those coordinates across
@@ -985,5 +986,42 @@ the mouse and keyboard mappings with synthetic events, resize and present.
 Run `./day09/continuity/run.sh --capture` to [check GPU pixels](day09/continuity/capture.blood.in)
 for all four solo orientations, the initial board, a turn sampled halfway
 through at 110 ms and the completed board. The 1536 × 1024 RGBA8 captures
-are saved in `.blood/day09` as `turn-{0,1,2,3}.rgba`, `grid.rgba` and
-`linked.rgba`. Set `MTL_DEBUG_LAYER=1` for Metal validation.
+are saved in `.blood/day09` as `turn-{0,1,2,3}.rgba`, `grid.rgba`,
+`linked.rgba` and `next.rgba`. The last capture checks that resetting a
+generated board restores the same pixels at a fixed time.
+Set `MTL_DEBUG_LAYER=1` for Metal validation.
+
+#### Generating routes
+
+The first board is handcrafted. Each press of N advances a deterministic
+sequence of 5 × 3 puzzles. The [generator](day09/continuity/generator.blood)
+uses randomized depth-first search to visit every tile exactly once from
+IN to OUT. After each step a breadth-first flood from OUT checks that
+all unvisited cells still connect. The flood represents a whole layer in
+one `u64`, so the search supports up to 64 cells. At least one dimension
+must be odd for opposite corners to admit a path.
+
+There are only eight such routes on this board, so routes can repeat.
+The scramble rotates distinct tiles by one quarter turn each. Par cycles
+from 6 to 15 and counts the fewest turns needed to solve the puzzle.
+It doesn't predict how hard the solution is to see. The [tests](day09/continuity/generator_tests.blood)
+reconstruct the unique solution from shapes alone. In row-major order,
+the north and west contacts force the orientation of each straight or
+elbow, up to a half turn for straights.
+
+Run `blood run advent.day09.continuity.compare.main --release` to
+[compare the searches](day09/continuity/route_bench.blood). Each seed
+shuffles the neighbour order once per cell before recursion. The two
+searches must return the same route. Times include shuffling and exclude
+scrambling and rendering. Each sample generates 128 routes (seeds 0–127).
+Reported times are the median of five 31-sample release medians divided by
+128, on the M5 Max with Blood 0.0.25.
+
+| Board | DFS | DFS with connectivity check | Recursive calls across all seeds, before → after |
+| --- | ---: | ---: | ---: |
+| 1 × 15 | 154.9 ns | 197.4 ns | 1,920 → 1,920 |
+| 3 × 3 | 152.1 ns | 152.7 ns | 2,280 → 1,744 |
+| 5 × 3 | 382.4 ns | 261.2 ns | 12,130 → 3,912 |
+| 5 × 4 | 2.041 µs | 0.528 µs | 79,941 → 10,854 |
+| 5 × 5 | 18.361 µs | 1.705 µs | 623,736 → 27,926 |
+| 6 × 5 | 154.904 µs | 9.425 µs | 6,399,835 → 110,353 |

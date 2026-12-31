@@ -1,0 +1,126 @@
+namespace advent.day09.continuity
+
+priv enum Pruning { None, Connectivity }
+
+priv struct Grid {
+    width: u64
+    count: u64
+    // Each nonzero entry is a single neighbour bit. Shuffle once before
+    // searching so pruning never changes the random choices of later calls.
+    moves: [[u64; 4]; 64] = [[0; 4]; 64]
+    first_col: u64 = 0
+    last_col: u64 = 0
+}
+
+priv struct Search {
+    route: [u64; 64] = [0; 64]
+    calls: u64 = 0
+    cuts: u64 = 0
+}
+
+priv fn grid(width: u64, height: u64, seed: u64) -> Grid
+    requires width > 0 && height > 0 && height <= 64 / width
+    requires width % 2 == 1 || height % 2 == 1
+{
+    let g = Grid { width, count: width * height }
+    let rng = std.rand.seeded(seed)
+    for i in 0..g.count {
+        let moves: [u64; 4] = [0; 4]
+        if i >= width { moves[0] = 1u64 << (i - width) }
+        if i + width < g.count { moves[1] = 1u64 << (i + width) }
+        if i % width > 0 { moves[2] = 1u64 << (i - 1) }
+        else { g.first_col |= 1u64 << i }
+        if i % width < width - 1 { moves[3] = 1u64 << (i + 1) }
+        else { g.last_col |= 1u64 << i }
+        rng.shuffle(mut moves)
+        g.moves[i] = moves
+    }
+    g
+}
+
+// A BFS layer fits in a single word. Grow out from OUT through the cells
+// still available to the path. Mask horizontal steps that would wrap rows.
+priv fn connected(g: Grid, remaining: u64) -> bool {
+    let frontier = 1u64 << (g.count - 1)
+    let unseen = remaining ^ frontier
+    while unseen != 0 {
+        let east = (frontier << 1) & ~g.first_col
+        let west = (frontier >> 1) & ~g.last_col
+        let vertical = if g.width == 64 { 0u64 } else { (frontier << g.width) | (frontier >> g.width) }
+        frontier = (east | west | vertical) & unseen
+        if frontier == 0 { return false }
+        unseen ^= frontier
+    }
+    true
+}
+
+priv fn visit(g: Grid, mode: Pruning, mut search: Search, depth: u64, i: u64, remaining: u64) -> bool {
+    search.calls += 1
+    search.route[depth] = i
+    if remaining == 0 { return i == g.count - 1 }
+    if i == g.count - 1 { return false }
+    if mode is .Connectivity && !connected(g, remaining) {
+        search.cuts += 1
+        return false
+    }
+    for step in g.moves[i] {
+        if (step & remaining) == 0 { continue }
+        if visit(g, mode, mut search, depth + 1, step.trailing_zeros(), remaining ^ step) { return true }
+    }
+    false
+}
+
+priv fn search_route(g: Grid, mode: Pruning) -> Search {
+    let search = Search {}
+    let all = std.u64.MAX >> (64 - g.count)
+    // With at least one odd dimension a snake always exists.
+    let found = visit(g, mode, mut search, 0, 0, all ^ 1)
+    assert found
+    search
+}
+
+// Convert a solved route to contacts. IN enters from the west, OUT exits east.
+priv fn direction(i: u64, j: u64) -> u8 {
+    if j == i + 1 { return 2 }
+    if i == j + 1 { return 8 }
+    if j > i { 4 } else { 1 }
+}
+
+priv fn par_for(number: u64) -> u64 {
+    // The original hand-built puzzle is nine turns from its solution.
+    if number == 0 { 9 } else { 6 + (number - 1) % 10 }
+}
+
+priv fn level(number: u64) -> Panel {
+    if number == 0 { return panel(false) }
+    let path = search_route(grid(COLS, ROWS, number), .Connectivity)
+    let p = Panel { solo: false, level: number }
+    let order: [u64; 15] = [0; 15]
+    for k in 0..COUNT {
+        order[k] = k
+        let i = path.route[k]
+        let entry = if k == 0 { 8u8 } else { direction(i, path.route[k - 1]) }
+        let exit = if k + 1 == COUNT { 2u8 } else { direction(i, path.route[k + 1]) }
+        let mask = entry | exit
+        let turns: i32 = match mask {
+            3 | 5 => 0
+            6 | 10 => 1
+            12 => 2
+            _ => { assert mask == 9; 3 }
+        }
+        p.tiles[i] = Switch { straight: mask == 5 || mask == 10, turns, from_turn: turns.to_f32() }
+    }
+
+    // Every chosen position needs exactly one turn to undo. A separate
+    // stream keeps the scramble independent of the search's random draws.
+    let rng = std.rand.seeded(number ^ 0x9e3779b97f4a7c15)
+    rng.shuffle(mut order)
+    let par = par_for(number)
+    for k in 0..par {
+        let i = order[k]
+        let turns = p.tiles[i].turns + (if rng.below(2) == 0 { 1i32 } else { -1i32 })
+        p.tiles[i].turns = turns
+        p.tiles[i].from_turn = turns.to_f32()
+    }
+    p
+}

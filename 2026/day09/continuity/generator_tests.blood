@@ -1,0 +1,92 @@
+namespace advent.day09.continuity
+
+// Check adjacency with coordinates, independently of the generator's bit masks.
+priv fn check_route(g: Grid, path: Search) {
+    assert path.route[0] == 0
+    assert path.route[g.count - 1] == g.count - 1
+    let seen: [bool; 64] = [false; 64]
+    for k in 0..g.count {
+        let i = path.route[k]
+        assert i < g.count && !seen[i]
+        seen[i] = true
+        if k == 0 { continue }
+        let j = path.route[k - 1]
+        let dx = (i % g.width).to_i64() - (j % g.width).to_i64()
+        let dy = (i / g.width).to_i64() - (j / g.width).to_i64()
+        assert dx * dx + dy * dy == 1
+    }
+}
+
+test "a single cell and a full word work along either axis" {
+    for (w, h) in [(1u64,1u64), (1,64), (64,1)] {
+        let g = grid(w, h, 42)
+        check_route(g, search_route(g, .Connectivity))
+    }
+}
+
+test "the flood cannot cross from the right edge to the next row" {
+    let g = grid(3, 3, 0)
+    assert !connected(g, 0b111_000_100)
+    assert !connected(g, 0b111_001_100)
+    assert connected(g, 0b111_100_100)
+}
+
+@tag("vm")
+test "pruning preserves the first path for the same neighbour order" (seed: u64, mut t: std.Tape) {
+    let w = 1 + 2 * t.pick(3)
+    let h = 1 + t.pick(4)
+    let g = grid(w, h, t.pick(100000))
+    let plain = search_route(g, .None)
+    let pruned = search_route(g, .Connectivity)
+    check_route(g, pruned)
+    assert plain.route == pruned.route
+    assert pruned.calls <= plain.calls
+}
+
+// Solve from shapes alone. Ignore the generator's witness and scramble order.
+// The north and west neighbours force both remaining contacts in every cell.
+@tag("vm")
+test "every generated level has its advertised minimum number of turns" (seed: u64, mut t: std.Tape) {
+    let number = 1 + t.pick(100000)
+    let p = level(number)
+    assert !trace(p, TURN_NS).linked
+    let cost = 0u64
+    for i in 0..COUNT {
+        let north = i >= COLS && (contacts(p.tiles[i-COLS]) & 4) != 0
+        let west = i == 0 || (i % COLS > 0 && (contacts(p.tiles[i-1]) & 2) != 0)
+        let tile = p.tiles[i]
+        let start = tile.turns
+        let matched = false
+        for delta in [0i32, 1, -1, 2] {
+            tile.turns = start + delta
+            let m = contacts(tile)
+            if ((m & 1) != 0) == north && ((m & 8) != 0) == west {
+                cost += if delta == -1 { 1u64 } else { delta.to_u64() }
+                p.tiles[i] = tile
+                matched = true
+                break
+            }
+        }
+        assert matched
+    }
+    assert trace(p, TURN_NS).linked
+    assert cost == 6 + (number - 1) % 10
+}
+
+test "the 5 by 3 seed corpus exercises pruning and reaches all eight routes" {
+    let routes = Set.new<u64>()
+    let saved = 0u64
+    for seed in 0..128u64 {
+        let g = grid(COLS, ROWS, seed)
+        let plain = search_route(g, .None)
+        let pruned = search_route(g, .Connectivity)
+        assert plain.route == pruned.route
+        saved += plain.calls - pruned.calls
+        // Four bits per index give a collision-free key for these 15 tiles.
+        let key = 0u64
+        for i in 0..COUNT { key = (key << 4) | pruned.route[i] }
+        let _ = routes.insert(key)
+    }
+    assert saved > 0
+    assert routes.len() == 8
+}
