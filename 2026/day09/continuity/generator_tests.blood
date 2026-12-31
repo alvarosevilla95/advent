@@ -21,7 +21,24 @@ test "a single cell and a full word work along either axis" {
     for (w, h) in [(1u64,1u64), (1,64), (64,1)] {
         let g = grid(w, h, 42)
         check_route(g, search_route(g, .Both))
+        check_route(g, search_route(g, .Forced))
     }
+}
+
+test "the corner needs the next move even though we could turn south" {
+    // 0 -> 1 leaves tile 2 with just one other neighbour, tile 5.
+    let g = grid(3, 3, 0)
+    assert next_steps(g, 1, 0b111_111_100) == 1u64 << 2
+}
+
+test "two forced neighbours conflict even when degree and connectivity pass" {
+    // Visit 0,1,2,8,14,20,21,22,16,15,9,3,4 on a 6x5 grid.
+    // Tiles 5 and 10 both need the edge to head 4.
+    let g = grid(6, 5, 0)
+    let remaining = 0b111111_100011_100011_110011_100000u64
+    assert enough_neighbours(g, 4, remaining)
+    assert connected(g, remaining)
+    assert next_steps(g, 4, remaining) == 0
 }
 
 test "the last interior cell can use the head and OUT as its two neighbours" {
@@ -48,7 +65,23 @@ priv fn degrees_3x3(head: u64, available: u64) -> bool {
     true
 }
 
-test "bit-parallel degrees agree with all 1024 head and gap choices on 3x3" {
+// Try moving onto each neighbour, then check the degrees from scratch.
+priv fn next_steps_3x3(head: u64, remaining: u64) -> u64 {
+    let choices = 0u64
+    for i in 0..9u64 {
+        let bit = 1u64 << i
+        if (remaining & bit) == 0 { continue }
+        let dx = (head % 3).to_i64() - (i % 3).to_i64()
+        let dy = (head / 3).to_i64() - (i / 3).to_i64()
+        if dx * dx + dy * dy != 1 { continue }
+        if i == 8 {
+            if remaining == bit { choices |= bit }
+        } else if degrees_3x3(i, remaining) { choices |= bit }
+    }
+    choices
+}
+
+test "bit-parallel degrees and moves agree with all 1024 head and gap choices on 3x3" {
     let g = grid(3, 3, 0)
     for head in 0..8u64 {
         let bit = 1u64 << head
@@ -56,6 +89,7 @@ test "bit-parallel degrees agree with all 1024 head and gap choices on 3x3" {
             // Bit 8 (OUT) is set throughout this range.
             if (available & bit) == 0 { continue }
             assert enough_neighbours(g, head, available ^ bit) == degrees_3x3(head, available)
+            assert next_steps(g, head, available ^ bit) == next_steps_3x3(head, available ^ bit)
         }
     }
 }
@@ -89,7 +123,7 @@ test "pruning preserves the first path for the same neighbour order" (seed: u64,
     let g = grid(w, h, t.pick(100000))
     let plain = search_route(g, .None)
     check_route(g, plain)
-    for mode in [Pruning.Connectivity, .Degree, .Both] {
+    for mode in [Pruning.Connectivity, .Degree, .Both, .Forced] {
         let pruned = search_route(g, mode)
         assert plain.route == pruned.route
         assert pruned.calls <= plain.calls

@@ -1013,23 +1013,26 @@ elbow, up to a half turn for straights.
 
 Run `blood run advent.day09.continuity.compare.main --release` to
 [compare the searches](day09/continuity/route_bench.blood). Each seed
-shuffles the neighbour order once per cell before recursion. The four
+shuffles the neighbour order once per cell before recursion. The five
 searches must return the same route. BFS checks connectivity among
 unvisited cells, excluding the head because it cannot be revisited.
-The combined version checks degree first. Times include shuffling and exclude
+The combined version checks degree first. Forced moves look one step
+ahead by computing degrees without the head. If an interior tile has only
+one neighbour left, it must be the next tile. Two such tiles conflict.
+Times include shuffling and exclude
 scrambling and rendering. Each sample generates 128 routes (seeds 0–127).
 Reported times are the median of five 31-sample release medians divided by
 128, on the M5 Max with Blood 0.0.25.
 
-| Board | Plain DFS | BFS | Degree | Degree then BFS |
-| --- | ---: | ---: | ---: | ---: |
-| 1 × 15 | 167.0 ns | 215.3 ns | 174.7 ns | 221.7 ns |
-| 3 × 3 | 160.5 ns | 162.8 ns | 142.8 ns | 153.1 ns |
-| 5 × 3 | 418.1 ns | 282.4 ns | 202.2 ns | 226.3 ns |
-| 5 × 4 | 2,250.1 ns | 589.5 ns | 254.8 ns | 294.8 ns |
-| 5 × 5 | 20,032.7 ns | 1,670.1 ns | 336.6 ns | 377.6 ns |
-| 6 × 5 | 174,202.5 ns | 9,949.1 ns | 426.5 ns | 466.6 ns |
+| Board | Plain DFS | BFS | Degree | Degree then BFS | Forced moves |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 × 15 | 161.1 ns | 209.7 ns | 166.9 ns | 213.8 ns | 173.1 ns |
+| 3 × 3 | 156.7 ns | 159.0 ns | 138.6 ns | 148.9 ns | 137.1 ns |
+| 5 × 3 | 404.0 ns | 273.3 ns | 196.8 ns | 220.8 ns | 198.1 ns |
+| 5 × 4 | 2,145.2 ns | 555.3 ns | 248.5 ns | 287.6 ns | 247.5 ns |
+| 5 × 5 | 19,647.1 ns | 1,536.4 ns | 314.7 ns | 359.0 ns | 310.7 ns |
+| 6 × 5 | 169,016.3 ns | 9,252.8 ns | 409.9 ns | 443.7 ns | 402.1 ns |
 
 On 5 × 3, adding BFS to degree pruning saved 182 recursive calls across
-128 seeds but took 1,860 floods. Degree alone was faster on this board.
-Neither check detects every dead end, so DFS still backtracks.
+128 seeds but took 1,860 floods. Forced moves reduced the 2,463 calls
+to 2,063 without improving elapsed time. The game keeps degree pruning.

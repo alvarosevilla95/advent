@@ -15,7 +15,8 @@ priv fn time_routes(width: u64, height: u64, mode: Pruning) -> str {
 
 pub fn compare_routes() needs { std.sys.Stdio } fails { std.sys.IoError } {
     for (width, height) in [(1u64,15u64), (3,3), (5,3), (5,4), (5,5), (6,5)] {
-        for (name, mode) in [("plain", Pruning.None), ("BFS", .Connectivity), ("degree", .Degree), ("both", .Both)] {
+        for (name, mode) in [("plain", Pruning.None), ("BFS", .Connectivity),
+            ("degree", .Degree), ("both", .Both), ("forced", .Forced)] {
             let calls = 0u64
             let floods = 0u64
             for seed in 0..SEEDS {
