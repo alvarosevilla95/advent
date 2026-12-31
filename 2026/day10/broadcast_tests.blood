@@ -46,9 +46,7 @@ priv fn forward(rooms: [str]) -> u32 {
     std.u32.MAX
 }
 
-priv fn check_three(rooms: [str; 3]) -> (u32, u32)
-    fails { InvalidRegion, NotIsolated, std.Overflow }
-{
+priv fn tiny_input(rooms: [str]) -> str {
     let input = ""
     for y in 0..2 {
         for room in rooms {
@@ -58,6 +56,13 @@ priv fn check_three(rooms: [str; 3]) -> (u32, u32)
         }
         input.push_byte('\n')
     }
+    input
+}
+
+priv fn check_three(rooms: [str; 3]) -> (u32, u32)
+    fails { InvalidRegion, NotIsolated, std.Overflow }
+{
+    let input = tiny_input(rooms)
     let rows = std.text.lines_views(input)
     let robots = robots_for(rows.view_of())?
     // Robots are numbered in scan order. All fixtures start in the top row.
@@ -185,4 +190,83 @@ test "all 64 state bits can be used and an extra bit fails before packing" {
         _ => ?
     }
     assert overflow
+}
+
+// Every connected subset of a 2 × 2 room with distinct start and goal.
+// The two diagonals are the only disconnected nonempty subsets.
+priv fn tiny_rooms() -> Vec<str> {
+    let rooms: Vec<str> = []
+    for mask in 1u64..16u64 {
+        if mask == 6 || mask == 9 { continue }
+        for start in 0..4 {
+            if !mask.bit(start) { continue }
+            for goal in 0..4 {
+                if start == goal || !mask.bit(goal) { continue }
+                let room = ""
+                for i in 0..4 {
+                    let tile: u8 = if i == start { '@' } else if i == goal { 'S' }
+                        else if mask.bit(i) { '.' } else { '#' }
+                    room.push_byte(tile)
+                }
+                rooms.push(move room)
+            }
+        }
+    }
+    rooms
+}
+
+priv fn check_pair(rooms: [str; 2]) fails { InvalidRegion, NotIsolated, std.Overflow } {
+    let exact = forward(rooms)
+    let input = tiny_input(rooms)
+    let rows = std.text.lines_views(input)
+    let robots = robots_for(rows.view_of())?
+    let table = pair_table(robots[0], robots[1])?
+    assert pair_distance(table, 0, 0) == exact
+    for policy in [Expansion.Forward, Expansion.Backward, Expansion.Smaller] {
+        let cost = try {
+            pair_bfs(robots[0], robots[1], policy)?.steps
+        } catch {
+            NoBroadcast {} => std.u32.MAX_U64
+            _ => ?
+        }
+        assert cost == exact.to_u64()
+    }
+    let cost = try {
+        pair_astar(robots.view_of())?.steps
+    } catch {
+        NoBroadcast {} => std.u32.MAX_U64
+        _ => ?
+    }
+    assert cost == exact.to_u64()
+}
+
+test "pair searches agree with independent BFS on all 1936 tiny pairs" {
+    let rooms = tiny_rooms()
+    assert rooms.len() == 44
+    for a in rooms {
+        for b in rooms {
+            check_pair([a.clone(), b.clone()])?
+        }
+    }
+}
+
+test "switching sides after individual pops can give five moves instead of four" {
+    // LDRU solves this tiny pair. Keep growing the chosen side through
+    // the whole layer unless the searches have already met.
+    assert part_two("S@#.S\n.##@.")? == 4
+}
+
+test "two bottom-right corners have eight incoming edges from seven states" {
+    let rows = std.text.lines_views("@.#@.\n.S#.S")
+    let robots = robots_for(rows.view_of())?
+    let goal = robots[0].goal * 4 + robots[1].goal
+    let edges = 0u64
+    let states = std.BitSet.with_capacity(16)
+    let _ = any_predecessor(robots[0], robots[1], goal) { id =>
+        edges += 1
+        let _ = states.set(id)
+        false
+    }
+    assert edges == 8
+    assert states.count_ones() == 7
 }

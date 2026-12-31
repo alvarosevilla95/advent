@@ -1,0 +1,97 @@
+namespace advent.day10
+
+// A one-way search leaves the opposite frontier at its initial tile pair.
+@derive(Copy)
+priv enum Expansion { Forward, Backward, Smaller }
+
+priv struct PairResult { steps: u64, expanded: u64, forward_layers: u64 }
+
+priv const START_SIDE: u8 = 1
+priv const GOAL_SIDE: u8 = 2
+
+priv fn discover(mut seen: [u8], mut next: Vec<u32>, id: u64, side: u8) -> bool {
+    if seen[id] != 0 { return seen[id] != side }
+    seen[id] = side
+    next.push(id.to_u32())
+    false
+}
+
+// At a layer boundary the two visited balls are disjoint. A path with
+// length <= the sum of their radii would have a vertex in both balls.
+// The first crossing therefore gives the optimum, even within a layer.
+priv fn pair_bfs(a: Robot, b: Robot, policy: Expansion) -> PairResult
+    fails { NoBroadcast, std.Overflow }
+{
+    let columns = b.steps.len()
+    let labels = Vec.filled<u8>(pair_size(a, b)?, 0)
+    let seen = labels.view_of_mut()
+    let goal = a.goal * columns + b.goal
+    let front: Vec<u32> = [0]
+    let back: Vec<u32> = [goal.to_u32()]
+    let next: Vec<u32> = []
+    seen[0] = START_SIDE
+    seen[goal] = GOAL_SIDE
+    let steps = 0u64
+    let forward_layers = 0u64
+    let expanded = 0u64
+    while front.len() != 0 && back.len() != 0 {
+        let from_start = match policy {
+            .Forward => true
+            .Backward => false
+            .Smaller => front.len() <= back.len()
+        }
+        next.clear()
+        steps += 1
+        if from_start {
+            forward_layers += 1
+            for id in front {
+                expanded += 1
+                let left = a.steps[id.to_u64() / columns]
+                let right = b.steps[id.to_u64() % columns]
+                for d in 0..4 {
+                    let dest = left[d] * columns + right[d]
+                    if discover(mut seen, mut next, dest, START_SIDE) {
+                        return PairResult { steps, expanded, forward_layers }
+                    }
+                }
+            }
+            std.mem.swap(mut front, mut next)
+        } else {
+            for id in back {
+                expanded += 1
+                let met = any_predecessor(a, b, id.to_u64()) { prev =>
+                    discover(mut seen, mut next, prev, GOAL_SIDE)
+                }
+                if met { return PairResult { steps, expanded, forward_layers } }
+            }
+            std.mem.swap(mut back, mut next)
+        }
+    }
+    fail NoBroadcast {}
+}
+
+// Each robot's own walkable edges are symmetric. The joint edges are not.
+priv fn individual_distances(robot: Robot) -> Vec<u32> {
+    let distances = Vec.filled<u32>(robot.steps.len(), std.u32.MAX)
+    let pending = std.VecDeque.new<u64>()
+    distances[robot.goal] = 0
+    pending.push_back(robot.goal)
+    loop {
+        let .Some(i) = pending.pop_front() else { break }
+        for dest in robot.steps[i] {
+            if distances[dest] != std.u32.MAX { continue }
+            distances[dest] = distances[i] + 1
+            pending.push_back(dest)
+        }
+    }
+    distances
+}
+
+priv fn pair_astar(robots: [Robot]) -> SearchResult fails { NoBroadcast, std.Overflow } {
+    let (fields, goal) = layout(robots)?
+    let a = individual_distances(robots[0])
+    let b = individual_distances(robots[1])
+    astar_with(robots, fields.view_of(), goal, .Deeper) { state =>
+        std.num.max(a[position(state, fields[0])], b[position(state, fields[1])])
+    }?
+}

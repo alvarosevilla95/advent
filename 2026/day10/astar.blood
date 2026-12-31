@@ -17,8 +17,7 @@ priv struct Patterns {
 }
 
 // Assign just enough bits for each robot's local tile IDs.
-// The tables follow the same (i, j) order as the lookup in estimate.
-priv fn patterns(robots: [Robot]) -> Patterns fails { std.Overflow } {
+priv fn layout(robots: [Robot]) -> (Vec<Field>, u64) fails { std.Overflow } {
     let fields = Vec.with_capacity<Field>(robots.len())
     let shift = 0u64
     let goal = 0u64
@@ -29,6 +28,12 @@ priv fn patterns(robots: [Robot]) -> Patterns fails { std.Overflow } {
         goal = goal | (robot.goal << shift)
         shift += bits
     }
+    (move fields, goal)
+}
+
+// The tables follow the same (i, j) order as the lookup in estimate.
+priv fn patterns(robots: [Robot]) -> Patterns fails { std.Overflow } {
+    let (fields, goal) = layout(robots)?
     let tables: Vec<PairTable> = []
     for i in 0..robots.len() {
         for j in (i + 1)..robots.len() {
@@ -91,10 +96,20 @@ priv struct SearchResult { steps: u64, expanded: u64, stale: u64 }
 priv fn astar(robots: [Robot], p: Patterns, tie: Tie) -> SearchResult
     fails { NoBroadcast, std.Overflow }
 {
-    let h = estimate(p, 0)
-    if h == std.u32.MAX { fail NoBroadcast {} }
     // With two robots the single projection is the entire problem.
-    if robots.len() == 2 { return SearchResult { steps: h.to_u64(), expanded: 0, stale: 0 } }
+    if robots.len() == 2 {
+        let h = estimate(p, 0)
+        if h == std.u32.MAX { fail NoBroadcast {} }
+        return SearchResult { steps: h.to_u64(), expanded: 0, stale: 0 }
+    }
+    astar_with(robots, p.fields.view_of(), p.goal, tie, { state => estimate(p, state) })?
+}
+
+priv fn astar_with(robots: [Robot], fields: [Field], goal: u64, tie: Tie,
+    heuristic: (u64) -> u32) -> SearchResult fails { NoBroadcast, std.Overflow }
+{
+    let h = heuristic(0)
+    if h == std.u32.MAX { fail NoBroadcast {} }
 
     let best = Map.new<u64, u64>()
     let open = std.BinaryHeap.new<Entry>()
@@ -108,12 +123,12 @@ priv fn astar(robots: [Robot], p: Patterns, tie: Tie) -> SearchResult
             stale += 1
             continue
         }
-        if node.state == p.goal { return SearchResult { steps: node.g, expanded, stale } }
+        if node.state == goal { return SearchResult { steps: node.g, expanded, stale } }
         expanded += 1
         let g = node.g.checked_add(1)?
-        for state in neighbours(robots, p.fields.view_of(), node.state) {
+        for state in neighbours(robots, fields, node.state) {
             if g >= (best.get(state) ?? std.u64.MAX) { continue }
-            let remaining = estimate(p, state)
+            let remaining = heuristic(state)
             if remaining == std.u32.MAX { continue }
             best.insert(state, g)
             open.push(entry(state, g, remaining, tie)?)
@@ -121,13 +136,23 @@ priv fn astar(robots: [Robot], p: Patterns, tie: Tie) -> SearchResult
     }
 }
 
-priv fn part_two(input: str) -> u64
-    fails { InvalidRegion, NotIsolated, NoBroadcast, std.Overflow }
+priv fn part_two_with(input: str, solve_pair: (Robot, Robot) -> u64 fails E) -> u64
+    fails { InvalidRegion, NotIsolated, NoBroadcast, std.Overflow, E }
 {
     let rows = std.text.lines_views(input)
     region_product(rows.view_of()) { maze =>
         let robots = robots_for(maze)?
-        let p = patterns(robots.view_of())?
-        astar(robots.view_of(), p, .Deeper)?.steps
+        if robots.len() == 2 {
+            solve_pair(robots[0], robots[1])?
+        } else {
+            let p = patterns(robots.view_of())?
+            astar(robots.view_of(), p, .Deeper)?.steps
+        }
     }?
+}
+
+priv fn part_two(input: str) -> u64
+    fails { InvalidRegion, NotIsolated, NoBroadcast, std.Overflow }
+{
+    part_two_with(input) { a, b => pair_bfs(a, b, .Smaller)?.steps }?
 }

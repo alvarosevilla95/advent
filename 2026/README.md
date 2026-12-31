@@ -1152,6 +1152,48 @@ exclude stale entries and the goal.
 | 4 | 1,592 | 2,789 | 79.43 µs | 128.92 µs |
 
 Larger `g` wins all four searches. The fifth region has two robots, so
-its pair distance is already exact. Building that table and reading the
-initial bound took 27.52 ms. All of Part 2 took 29.00 ms with larger
-`g`, including parsing and table construction, excluding file I/O.
+its pair distance is already exact. In the original implementation,
+building that table and reading the initial bound took 27.52 ms out
+of 29.00 ms for Part 2. That prompted a separate experiment.
+
+### Two robots · Bidirectional BFS
+
+For two robots, [Part 2](day10/astar.blood) now uses
+[bidirectional BFS](day10/pair_search.blood). We only need one distance.
+Each joint state gets one byte indicating unseen, reached from the start,
+or reached from the goal. The smaller frontier grows one layer at a time.
+A forward step uses the robots' move tables. A backward step enumerates
+the actual predecessors, including robots that stayed put.
+
+If the two visited sets are disjoint after depths 7 and 5, a path of
+length 12 or less is impossible. Splitting it after at most 7 steps would
+put a vertex in both sets. The first crossing in the next layer therefore
+proves the answer is 13. Switching sides partway through a layer breaks
+that argument. The [tiny maze tests](day10/broadcast_tests.blood) include
+a four-step solution where switching after each pop can give five.
+
+There are at most eight incoming moves for a joint state. For one robot,
+each of the four sides of its tile contributes exactly one incoming edge.
+An open side gives an arrival from a neighbour. A wall gives a blocked
+move from the tile itself. Each edge can pair with at most two edges of
+the other robot bearing the same command. At two matching corners, two
+commands give the same self-loop, leaving seven distinct predecessors.
+
+Run `blood run advent.day10.compare.main --release` to reproduce the
+comparison. The searches start with the same robot move tables and
+include their own setup. Times are medians of five 31-sample release
+runs on the M5 Max, Blood 0.0.25.
+
+| Region 5 strategy | States expanded | Time |
+| --- | ---: | ---: |
+| Full reverse table | 1,324,801 | 28.12 ms |
+| Reverse BFS with early exit | 1,271,181 | 21.95 ms |
+| Forward BFS with early exit | 898,215 | 11.70 ms |
+| A* using the maximum individual distance | 149,231 | 15.97 ms |
+| Bidirectional BFS | 529,982 | 7.66 ms |
+
+All returned 454. Bidirectional BFS advanced 285 layers from the start
+and 169 from the shelters. In this same run, Part 2 including parsing
+and excluding file I/O went from 32.51 ms to 10.55 ms. The tests compare
+all five strategies against an independent forward BFS on all 1,936
+ordered pairs of connected 2 × 2 rooms with distinct starts and goals.

@@ -102,12 +102,43 @@ pub fn compare_broadcasts(input: str)
             let tables = patterns(robots.view_of())?
             estimate(tables, 0).to_u64()
         })?
-        if robots.len() > 2 {
+        if robots.len() == 2 {
+            let reached = 0u64
+            for distance in p.tables[0].distances {
+                if distance != std.u32.MAX { reached += 1 }
+            }
+            std.sys.Stdio.write_out("full reverse BFS  ${reached} expanded\n")?
+            compare_pair(robots.view_of(), deep.steps)?
+        } else if robots.len() > 2 {
             std.sys.Stdio.write_out("expanded / stale   deep ${deep.expanded} / ${deep.stale}   shallow ${shallow.expanded} / ${shallow.stale}\n")?
             report("larger g", deep.steps, { => astar(robots.view_of(), p, .Deeper)?.steps })?
             report("smaller g", deep.steps, { => astar(robots.view_of(), p, .Shallower)?.steps })?
         }
         start = end + 1
     }
-    report("part 2 including pair tables", product, { => part_two(input)? })?
+    report("part 2 with full tables", product, { =>
+        part_two_with(input) { a, b =>
+            let table = pair_table(a, b)?
+            pair_distance(table, 0, 0).to_u64()
+        }?
+    })?
+    report("part 2 with bidirectional BFS", product, { => part_two(input)? })?
+}
+
+priv fn compare_pair(robots: [Robot], expected: u64)
+    needs { std.sys.Stdio } fails { std.sys.IoError, NoBroadcast, std.Overflow }
+{
+    for policy in [Expansion.Backward, Expansion.Forward, Expansion.Smaller] {
+        let label = match policy {
+            .Backward => "reverse BFS"
+            .Forward => "forward BFS"
+            .Smaller => "bidirectional BFS"
+        }
+        let s = pair_bfs(robots[0], robots[1], policy)?
+        std.sys.Stdio.write_out("$label  ${s.expanded} expanded  ${s.forward_layers} forward layers  ${s.steps - s.forward_layers} backward layers\n")?
+        report(label, expected, { => pair_bfs(robots[0], robots[1], policy)?.steps })?
+    }
+    let result = pair_astar(robots)?
+    std.sys.Stdio.write_out("A*  ${result.expanded} expanded  ${result.stale} stale\n")?
+    report("A* with individual distances", expected, { => pair_astar(robots)?.steps })?
 }

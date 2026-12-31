@@ -77,12 +77,34 @@ priv fn pair_distance(table: PairTable, a: u64, b: u64) -> u32 {
     table.distances[a * table.columns + b]
 }
 
-// The longest shortest path can have cells - 1 edges. Reserve MAX for
-// pairs that can never reach their shelters under a common broadcast.
+// Stop the Cartesian product as soon as the caller finds a meeting point.
+@inline
+priv fn any_predecessor(a: Robot, b: Robot, here: u64, visit: (u64) -> bool) -> bool {
+    let columns = b.steps.len()
+    for d in 0..4 {
+        let left = predecessors(a, here / columns, d)
+        let right = predecessors(b, here % columns, d)
+        for x in left {
+            let .Some(i) = x else { continue }
+            for y in right {
+                let .Some(j) = y else { continue }
+                if visit(i * columns + j) { return true }
+            }
+        }
+    }
+    false
+}
+
+// A shortest path has at most cells - 1 edges. Reserve MAX for unreachable.
+priv fn pair_size(a: Robot, b: Robot) -> u64 fails { std.Overflow } {
+    let cells = a.steps.len().checked_mul(b.steps.len())?
+    if cells > std.u32.MAX_U64 { fail std.Overflow {} }
+    cells
+}
+
 priv fn pair_table(a: Robot, b: Robot) -> PairTable fails { std.Overflow } {
     let columns = b.steps.len()
-    let cells = a.steps.len().checked_mul(columns)?
-    if cells > std.u32.MAX_U64 { fail std.Overflow {} }
+    let cells = pair_size(a, b)?
     let distances = Vec.filled<u32>(cells, std.u32.MAX)
     let goal = a.goal * columns + b.goal
     distances[goal] = 0
@@ -92,19 +114,12 @@ priv fn pair_table(a: Robot, b: Robot) -> PairTable fails { std.Overflow } {
         let .Some(id) = pending.pop_front() else { break }
         let here = id.to_u64()
         let next_distance = distances[here] + 1
-        for d in 0..4 {
-            let left = predecessors(a, here / columns, d)
-            let right = predecessors(b, here % columns, d)
-            for x in left {
-                let .Some(i) = x else { continue }
-                for y in right {
-                    let .Some(j) = y else { continue }
-                    let prev = i * columns + j
-                    if distances[prev] != std.u32.MAX { continue }
-                    distances[prev] = next_distance
-                    pending.push_back(prev.to_u32())
-                }
+        let _ = any_predecessor(a, b, here) { prev =>
+            if distances[prev] == std.u32.MAX {
+                distances[prev] = next_distance
+                pending.push_back(prev.to_u32())
             }
+            false
         }
     }
     PairTable { columns, distances: move distances }
