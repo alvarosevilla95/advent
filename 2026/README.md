@@ -1043,6 +1043,11 @@ to 2,063 without improving elapsed time. The game keeps degree pruning.
 
 ## Day 10 · Icy Expanse
 
+The [Day 10 retrospective](LEARNING.md#day-10--icy-expanse) follows one
+broadcast from a shortest path search to a 3D replay. The
+[end-of-Advent performance notes](LEARNING.md#after-advent--one-millisecond-for-all-twelve-days)
+keep the experimental tree search separate from the solver below.
+
 ```sh
 blood run advent.day10.main --release
 blood test day10 --skip-tag vm --engine native --release

@@ -649,6 +649,99 @@ what makes one harder to solve?
 procedural generation techniques, hints that explain a deduction, and
 progression that teaches players to spot it themselves.
 
+### Day 10 · Icy Expanse
+
+*Blood 0.0.25 · [Maze solvers and benchmarks](README.md#day-10--icy-expanse) · [Run Polar Relay](README.md#polar-relay)*
+
+**When can we forget a whole maze?** In [Part 1](day10/solver.blood),
+each robot gets its own commands. We kept exploring after finding its
+shelter to check that the maze contained no other robot or shelter.
+Once a region contributes its total, we can release its padded grid and
+BFS queue together. Blood rejects a slice that escapes its `std.mem.Arena`.
+The [storage benchmarks](README.md#how-often-should-we-reset-the-arena)
+gave us no clear speed winner, so we chose the shortest useful lifetime.
+
+**What does a pair tell us about twelve robots?** In Part 2, everyone
+hears the same command. A wall lets a robot stay still, and a robot can
+leave its shelter again. Any winning broadcast also solves every pair.
+Reverse BFS gives [exact distances for each pair](day10/broadcast.blood).
+Their maximum gives [A*](day10/astar.blood) a lower bound. In Region 2,
+the hardest of 66 pairs needed 19 commands. The group needed 25.
+Out of `17^12` possible position tuples, A* expanded just 664. In one
+tiny counterexample every pair can finish, yet no single broadcast
+solves the triple.
+
+**How small can a failing maze get?** Using the live queue tail as a
+BFS layer boundary gave every reachable shelter distance one. Blood
+shrank a [generated wall maze](day10/solver_tests.blood) to `@.S`.
+Closing an A* state on first insertion also looked plausible. It gave 15
+commands on a [13-command maze](day10/broadcast_tests.blood). We now keep
+the best cost and skip stale heap entries on pop. Independent forward BFS
+checked 1,936 tiny pairs and 512 triples. The [replay tests](day10/replay_tests.blood)
+also check every move of each solvable triple, including blocked robots.
+
+**Why did two robots take longer than twelve?** Region 5 had 1,151
+positions per robot. Building an entire table to read one distance meant
+visiting 1,324,801 states. [Bidirectional BFS](day10/pair_search.blood)
+grew the smaller frontier one complete layer at a time and met after
+285 forward and 169 backward layers. A* with individual distances expanded
+fewer states but took twice as long. Packing four BFS labels per byte cut
+storage by 75%, but the byte version won all eight paired timings.
+
+**How do we watch a shortest path?** The [replay](day10/replay.blood)
+records the parent and command whenever A* improves a path. It walks
+back from the goal, reverses the commands and plays them on the original
+grid. A robot turning green can still leave its shelter. Try stepping
+backwards from the finish to see which wall lets a teammate wait.
+
+**Where did the triangles come from?** [Polar Relay](day10/relay/scene.blood.in)
+builds a rover, a pine tree and an ice wall from the same bevelled solid.
+Blood supplies 64 bytes per instance. The [vertex shader](day10/relay/world.wgsl)
+generates 40 triangles per solid, projects them onto the camera axes and
+puts depth in `w` for perspective division. The [overview markers](day10/relay/hud.wgsl)
+multiply their offsets by that same `w` so they stay legible as we zoom out.
+
+**Who can see this point?** The [renderer](day10/relay/gpu.blood.in)
+asks twice. The sun's depth map tells us whether a point receives direct
+light. The camera's depth buffer tells us whether we see it. The fragment
+shader takes the cross product of world-position derivatives to recover
+a face normal. It combines Lambert diffuse light, Blinn–Phong highlights,
+ambient light and a bright rim. Filtering shadow comparisons softens shadow edges.
+Four-sample MSAA smooths triangle edges. We worked through reversed-Z
+on paper and kept conventional depth in the renderer.
+
+**Question to keep.** How much can we afford to spend computing a
+lower bound before it costs more than the search it saves?
+
+#### After Advent · One millisecond for all twelve days
+
+Aim to finish both parts of all twelve days in under 1 ms on one thread.
+Load the inputs before timing, include parsing, share work between parts
+and check every answer against the original solvers. Measure the entire
+sequence together. The following experiments ran separately on the M5 Max.
+
+- Days 1–8 took 463 µs together in the local prototypes. Start with
+  Day 3's bit-parallel square counting and Day 7's sparse certificate.
+  Those two changes alone brought the sequence below a millisecond.
+- In a separate three-run comparison, the tree experiment reduced Day 10
+  from 9.89 ms to 2.49 ms for both parts, including parsing.
+  Every real robot maze was a tree. Its unique route must occur as a
+  subsequence of any successful broadcast. For two routes of lengths
+  `a` and `b`, subtract their longest common subsequence length from
+  `a + b`. That gives a lower bound of 444 commands in Region 5. The
+  actual 454 shows the cost of commands that move a robot trying to wait.
+- The prototype projects branches onto their route junctions and uses
+  bit-parallel LCS on reversed routes for suffix queries. Combining the
+  bound with individual distances keeps successor priorities in
+  `{f, f+1, f+2}`, so three rotating buckets suffice. Region 5 took
+  127 µs including route extraction and LCS setup. It agreed with the
+  exact searches on all 86 real pairs and 1,024 tiny tree pairs.
+- Next, can we avoid building all of Region 4's pair tables? Before
+  adopting the prototype, handle cycles with the existing solver, preserve
+  typed failures and test longer random routes across 64-bit word boundaries.
+  The local experiment notes and runners remain under
+  `.blood/optimisation-95ef6dc/` and `.blood/day10/sub-ms-88c2dd0/`.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
@@ -670,7 +763,7 @@ libraries support when we get there.
 | A worker that can fail mid-job | Try process isolation and supervision. Which jobs are safe to retry after a crash? Explore idempotency and delivery guarantees. |
 | Paths or a changing world | Compare the grove's snapshots with an edit log and periodic checkpoints. Check incremental updates against a full recomputation. |
 | A simulation with many interacting objects | Try a fixed simulation timestep with an accumulator. Explore FFI, physics or GPU shaders. Could the rules become a playable game? |
-| A pattern we can hear or animate | Compare Day 6’s precomputed motion with real-time playback. Try 3D lighting or GPU shaders. For live sound synthesis, explore `audio` and `audio.sfx` here or in the post-Advent game. |
+| A pattern we can hear or animate | Compare Day 6's precomputed motion with Day 10's seekable replay. Try live sound synthesis with `audio` and `audio.sfx` here or in the post-Advent game. |
 
 ### GPU experiments after Caldera
 
@@ -686,8 +779,11 @@ libraries support when we get there.
   We also compared an offscreen frame through Metal and Deno's WebGPU.
   A browser host would still need input, presentation and its own tests.
   Ray marching remains open.
-- Move into 3D with a camera, perspective projection, a depth buffer,
-  normals and lighting. Compare the interactive pipeline with Bloodshot.
+- [Polar Relay](#day-10--icy-expanse) gave us a 3D camera, lighting and
+  shadows. Profile a close-up and an overview. How much work goes to
+  helper invocations when a triangle covers less than one pixel?
+  Try textures and mipmaps, physically based materials or deferred shading.
+  Compare interactive rendering with Bloodshot's offline pipeline.
 
 ### One app on native and web
 
@@ -723,7 +819,8 @@ support? Try another change involving text entry and focus.
   inline layout if we store the entire graph in one buffer?
 - Compare arrays of structs with separate degrees and neighbours for
   both the corner scan and BFS. Measure the full solve before changing
-  the representation. Try shared-lifetime allocation with an arena.
+  the representation. Reuse [Day 10's arena experiment](README.md#how-often-should-we-reset-the-arena)
+  to separate allocation cost from traversal cost.
 
 ### CPU experiments
 
