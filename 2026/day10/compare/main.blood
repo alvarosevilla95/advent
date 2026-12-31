@@ -1,0 +1,8 @@
+namespace advent.day10.compare
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, advent.day10.InvalidRegion, advent.day10.NotIsolated }
+{
+    advent.day10.compare_input(std.sys.Fs.read_text("inputs/day10.txt")?)?
+}

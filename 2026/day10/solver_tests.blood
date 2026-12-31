@@ -61,3 +61,27 @@ test "crossing a wall costs twice the depth of its only gap" (seed: u64, mut t: 
     }
     assert part_one(maze)? == width - 1 + 2 * gap
 }
+
+test "scratch buffers can be reused across changes of stride and size" {
+    let input = "@...S\n.....\n\n@\n.\nS\n\n@.S#@S"
+    let rows = std.text.lines_views(input)
+    let buffers = scratch(rows.view_of())?
+    assert fresh(input)? == 24
+    assert reuse(rows.view_of(), mut buffers)? == 24
+    assert reuse(rows.view_of(), mut buffers)? == 24
+    assert outer_arena(input)? == 24
+    assert part_one(input)? == 24
+}
+
+test "the example's arena searches add no heap allocations beyond the line views" {
+    let input = example()
+    let before = std.perf.heap_allocs()
+    let lines = std.text.lines_views(input)
+    let split = std.perf.heap_allocs() - before
+    assert lines.len() > 0
+    let start = std.perf.heap_allocs()
+    let answer = part_one(input)?
+    let allocations = std.perf.heap_allocs() - start
+    assert answer == 48384
+    assert allocations == split
+}

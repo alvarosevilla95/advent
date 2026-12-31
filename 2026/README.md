@@ -1065,3 +1065,37 @@ The [property test](day10/solver_tests.blood) puts a single gap in a
 vertical wall. Crossing costs the horizontal distance plus twice the gap
 depth. Using the live tail as the layer boundary made every distance one.
 Blood shrank the failure from a 10 × 5 maze to `@.S`.
+
+### How often should we reset the arena?
+
+Run `blood run advent.day10.compare.main --release` for the
+[storage comparison](day10/bench.blood). Every variant splits the same
+input into borrowed lines, checks the same mazes and runs the same BFS.
+Every timed answer must match Part 1. These are medians of seven runs
+of 31 samples on the M5 Max with Blood 0.0.25, excluding file I/O.
+
+| Storage for grid and queue | Time | Heap allocations | Cumulative heap bytes |
+| --- | ---: | ---: | ---: |
+| Fresh vectors per region | 20.576 µs | 11 | 63,279 |
+| Size and allocate one pair per solve | 21.072 µs | 3 | 44,633 |
+| Arena per region | 20.675 µs | 1 | 1,544 |
+| Arena per solve | 20.566 µs | 1 | 1,544 |
+| Reuse a pair prepared before timing | 19.919 µs | 1 | 1,544 |
+
+The prepared pair skips the sizing pass and both vector allocations.
+All five ranges overlap. The line views alone cost one allocation of
+1,544 bytes. The warmed arena adds no counted heap allocations here.
+
+Blood's runtime lazily acquires a backing block for the thread. The
+generated IR sets its capacity to 1 MiB. Each `provide` saves the cursor
+and restores it on exit. With the 8-byte alignment in this build, the
+grid and queue together advance the cursor by at most 43,080 bytes per
+region. Keeping all five pairs until the end takes 61,688 bytes. These
+are calculated offsets within the block, separate from resident memory
+and the heap counters above. We kept the shorter lifetime.
+
+The outer arena also explains the `@inline` on
+[region_product](day10/solver.blood). Its callback type lists failures
+but has no `needs` clause. Blood can expand the block where the arena
+is available. Removing the annotation makes the outer version fail
+with `service_wiring`.

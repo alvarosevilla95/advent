@@ -1,0 +1,80 @@
+namespace advent.day10
+
+priv fn fresh(input: str) -> u64 fails { InvalidRegion, NotIsolated, std.Overflow } {
+    let rows = std.text.lines_views(input)
+    region_product(rows.view_of()) { maze =>
+        let (cells, tiles) = sizes(maze)?
+        let grid = Vec.filled<u8>(cells, '#')
+        let queue = Vec.filled<u64>(tiles, 0)
+        solve_region(maze, mut grid.view_of_mut(), mut queue.view_of_mut())?
+    }?
+}
+
+priv struct Scratch {
+    grid: Vec<u8>
+    queue: Vec<u64>
+}
+
+priv fn scratch(rows: [view str]) -> Scratch fails { InvalidRegion, std.Overflow } {
+    let max_cells = 0u64
+    let max_tiles = 0u64
+    let start = 0u64
+    while start < rows.len() {
+        let end = region_end(rows, start)?
+        let (cells, tiles) = sizes(rows[start..end])?
+        max_cells = std.num.max(max_cells, cells)
+        max_tiles = std.num.max(max_tiles, tiles)
+        start = end + 1
+    }
+    Scratch { grid: Vec.filled<u8>(max_cells, '#'), queue: Vec.filled<u64>(max_tiles, 0) }
+}
+
+priv fn reuse(rows: [view str], mut buffers: Scratch) -> u64
+    fails { InvalidRegion, NotIsolated, std.Overflow }
+{
+    region_product(rows) { maze =>
+        let (cells, tiles) = sizes(maze)?
+        let active = buffers.grid.slice_mut(0, cells)
+        std.slice.fill(mut active, '#')
+        // Each queue slot is written before it is read.
+        solve_region(maze, mut active, mut buffers.queue.slice_mut(0, tiles))?
+    }?
+}
+
+priv fn outer_arena(input: str) -> u64 fails { InvalidRegion, NotIsolated, std.Overflow } {
+    let rows = std.text.lines_views(input)
+    provide { std.mem.Arena } {
+        region_product(rows.view_of()) { maze => region_cost(maze)? }?
+    }
+}
+
+priv fn report(label: str, expected: u64, run: () -> u64 fails E)
+    needs { std.sys.Stdio } fails { std.sys.IoError, E }
+{
+    let b = std.perf.Bencher.with_config(label, .{ samples: 31 })
+    while b.step() { assert run()?.black_box() == expected }
+    let stats = b.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 3)
+    std.sys.Stdio.write_out("$label  $median µs  ${stats.allocs_per_iter} allocations  ${stats.heap_bytes_per_iter} bytes\n")?
+}
+
+pub fn compare_input(input: str)
+    needs { std.sys.Stdio } fails { std.sys.IoError, InvalidRegion, NotIsolated, std.Overflow }
+{
+    let expected = part_one(input)?
+    report("fresh", expected, { => fresh(input)? })?
+    report("reusable", expected, { =>
+        let lines = std.text.lines_views(input)
+        let buffers = scratch(lines.view_of())?
+        reuse(lines.view_of(), mut buffers)?
+    })?
+    report("per region", expected, { => part_one(input)? })?
+    report("outer", expected, { => outer_arena(input)? })?
+    let rows = std.text.lines_views(input)
+    let prepared = scratch(rows.view_of())?
+    report("preallocated", expected, { =>
+        let lines = std.text.lines_views(input)
+        reuse(lines.view_of(), mut prepared)?
+    })?
+    report("line views only", rows.len(), { => std.text.lines_views(input).len() })?
+}
