@@ -583,6 +583,27 @@ to `8k + 2` cannot change its integer square root.
 caused the same failure? Try changing just one rule while preserving
 every other part of a valid example.
 
+### Day 9 · Peaceful Parlor
+
+*Blood 0.0.25 · [Circuit repair](README.md#day-9--peaceful-parlor) · [Play Continuity](README.md#continuity)*
+
+In [Part 2](day09/part_two.blood), joining two paths can force a move
+at their far ends. In [Continuity](day09/continuity/panel.blood), we
+gave the player one more clue. Each tile keeps its shape when rotated.
+That makes a row-by-row uniqueness proof possible. The north and west
+contacts determine at most one orientation for each shape.
+
+Our [generator](day09/continuity/generator.blood) uses that proof to set
+an exact par. On the 5 × 3 board, forcing moves saved 400 recursive calls
+across 128 seeds but took about the same time as degree pruning alone.
+
+**Question to keep.** If two levels take the same minimum number of turns,
+what makes one harder to solve?
+
+**After Advent.** Explore that question in an original game. Try more
+procedural generation techniques, hints that explain a deduction, and
+progression that teaches players to spot it themselves.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
@@ -604,7 +625,7 @@ libraries support when we get there.
 | A worker that can fail mid-job | Try process isolation and supervision. Which jobs are safe to retry after a crash? Explore idempotency and delivery guarantees. |
 | Paths or a changing world | Compare the grove's snapshots with an edit log and periodic checkpoints. Check incremental updates against a full recomputation. |
 | A simulation with many interacting objects | Try a fixed simulation timestep with an accumulator. Explore FFI, physics or GPU shaders. Could the rules become a playable game? |
-| A pattern we can hear or animate | Compare Day 6’s precomputed motion with real-time playback. Try 3D lighting, sound synthesis or GPU shaders. |
+| A pattern we can hear or animate | Compare Day 6’s precomputed motion with real-time playback. Try 3D lighting or GPU shaders. For live sound synthesis, explore `audio` and `audio.sfx` here or in the post-Advent game. |
 
 ### GPU experiments after Caldera
 
