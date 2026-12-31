@@ -42,10 +42,8 @@ priv fn search(mut grid: [u8], stride: u64, mut queue: [u64], start: u64) -> u64
     shelter
 }
 
-// The caller supplies a grid filled with '#' and one queue slot per tile.
-priv fn solve_region(rows: [view str], mut grid: [u8], mut queue: [u64]) -> u64
-    fails { InvalidRegion, NotIsolated }
-{
+// The caller supplies a grid filled with '#' for the border.
+priv fn fill_grid(rows: [view str], mut grid: [u8]) -> u64 fails { InvalidRegion } {
     let width = rows[0].len()
     let stride = width + 2
     let shelters = 0u64
@@ -63,6 +61,14 @@ priv fn solve_region(rows: [view str], mut grid: [u8], mut queue: [u64]) -> u64
         }
     }
 
+    shelters
+}
+
+priv fn solve_region(rows: [view str], mut grid: [u8], mut queue: [u64]) -> u64
+    fails { InvalidRegion, NotIsolated }
+{
+    let stride = rows[0].len() + 2
+    let shelters = fill_grid(rows, mut grid)?
     let total = 0u64
     for i in 0..grid.len() {
         if grid[i] == '@' {

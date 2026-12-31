@@ -1,0 +1,111 @@
+namespace advent.day10
+
+// Each robot has its own dense numbering, with the start at zero.
+// Directions are north, east, south, west. A wall makes a self-loop.
+priv struct Robot {
+    steps: Vec<[u64; 4]>
+    goal: u64
+}
+
+priv fn map_robot(grid: [u8], stride: u64, start: u64, mut ids: [u64]) -> Robot
+    fails { NotIsolated }
+{
+    let cells: Vec<u64> = [start]
+    let steps: Vec<[u64; 4]> = []
+    let goal = 0u64
+    ids[start] = 0
+    let i = 0u64
+    while i < cells.len() {
+        let at = cells[i]
+        let neighbours = [at - stride, at + 1, at + stride, at - 1]
+        let row = [i; 4]
+        for d in 0..4 {
+            let next = neighbours[d]
+            if grid[next] == '#' { continue }
+            if ids[next] == std.u64.MAX {
+                if grid[next] == '@' { fail NotIsolated {} }
+                if grid[next] == 'S' {
+                    if goal != 0 { fail NotIsolated {} }
+                    goal = cells.len()
+                }
+                ids[next] = cells.len()
+                cells.push(next)
+            }
+            row[d] = ids[next]
+        }
+        steps.push(row)
+        i += 1
+    }
+    if goal == 0 { fail NotIsolated {} }
+    Robot { steps: move steps, goal }
+}
+
+priv fn robots_for(rows: [view str]) -> Vec<Robot>
+    fails { InvalidRegion, NotIsolated, std.Overflow }
+{
+    let (cells, _) = sizes(rows)?
+    let robots: Vec<Robot> = []
+    provide { std.mem.Arena } {
+        let grid = std.slice.new<u8>(cells, '#')
+        let shelters = fill_grid(rows, mut grid)?
+        let ids = std.slice.new<u64>(cells, std.u64.MAX)
+        for i in 0..cells {
+            if grid[i] == '@' {
+                robots.push(map_robot(grid, rows[0].len() + 2, i, mut ids)?)
+            }
+        }
+        if robots.len() == 0 || robots.len() != shelters { fail NotIsolated {} }
+    }
+    robots
+}
+
+// A broadcast can arrive from behind or leave a blocked robot in place.
+// Looking backwards across a wall is not itself a valid arrival.
+priv fn predecessors(robot: Robot, at: u64, d: u64) -> [Option<u64>; 2] {
+    let behind = robot.steps[at][d ^ 2]
+    let from_neighbour: Option<u64> = if behind != at { .Some(behind) } else { .None }
+    let stayed: Option<u64> = if robot.steps[at][d] == at { .Some(at) } else { .None }
+    [from_neighbour, stayed]
+}
+
+priv struct PairTable {
+    columns: u64
+    distances: Vec<u32>
+}
+
+priv fn pair_distance(table: PairTable, a: u64, b: u64) -> u32 {
+    table.distances[a * table.columns + b]
+}
+
+// The longest shortest path can have cells - 1 edges. Reserve MAX for
+// pairs that can never reach their shelters under a common broadcast.
+priv fn pair_table(a: Robot, b: Robot) -> PairTable fails { std.Overflow } {
+    let columns = b.steps.len()
+    let cells = a.steps.len().checked_mul(columns)?
+    if cells > std.u32.MAX_U64 { fail std.Overflow {} }
+    let distances = Vec.filled<u32>(cells, std.u32.MAX)
+    let goal = a.goal * columns + b.goal
+    distances[goal] = 0
+    let pending = std.VecDeque.new<u32>()
+    pending.push_back(goal.to_u32())
+    loop {
+        let .Some(id) = pending.pop_front() else { break }
+        let here = id.to_u64()
+        let next_distance = distances[here] + 1
+        for d in 0..4 {
+            let left = predecessors(a, here / columns, d)
+            let right = predecessors(b, here % columns, d)
+            for x in left {
+                let .Some(i) = x else { continue }
+                for y in right {
+                    let .Some(j) = y else { continue }
+                    let prev = i * columns + j
+                    if distances[prev] != std.u32.MAX { continue }
+                    distances[prev] = next_distance
+                    pending.push_back(prev.to_u32())
+                }
+            }
+        }
+    }
+    PairTable { columns, distances: move distances }
+}

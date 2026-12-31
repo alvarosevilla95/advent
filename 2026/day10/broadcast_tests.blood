@@ -1,0 +1,122 @@
+namespace advent.day10
+
+// Tiny rooms are four ASCII tiles in reading order. The oracle uses their
+// coordinates directly, independent of Robot's numbering and reverse edges.
+priv fn tiny_step(room: str, pos: u64, d: u64) -> u64 {
+    let next = match d {
+        0 => pos & 1
+        1 => pos | 1
+        2 => pos | 2
+        _ => pos & 2
+    }
+    if room.byte(next) == '#' { pos } else { next }
+}
+
+priv fn forward(rooms: [str]) -> u32 {
+    let start = 0u64
+    let goal = 0u64
+    for room in rooms {
+        for i in 0..4 {
+            if room.byte(i) == '@' { start = start * 4 + i }
+            if room.byte(i) == 'S' { goal = goal * 4 + i }
+        }
+    }
+    let depth = [std.u32.MAX; 64]
+    let queue = [0u64; 64]
+    depth[start] = 0
+    queue[0] = start
+    let head = 0u64
+    let tail = 1u64
+    while head < tail {
+        let state = queue[head]
+        head += 1
+        if state == goal { return depth[state] }
+        for d in 0..4 {
+            let next = 0u64
+            for i in 0..rooms.len() {
+                let pos = (state >> (2 * (rooms.len() - i - 1))) & 3
+                next = next * 4 + tiny_step(rooms[i], pos, d)
+            }
+            if depth[next] != std.u32.MAX { continue }
+            depth[next] = depth[state] + 1
+            queue[tail] = next
+            tail += 1
+        }
+    }
+    std.u32.MAX
+}
+
+priv fn check_three(rooms: [str; 3]) -> (u32, u32)
+    fails { InvalidRegion, NotIsolated, std.Overflow }
+{
+    let input = ""
+    for y in 0..2 {
+        for room in rooms {
+            input.push_byte(room.byte(y * 2))
+            input.push_byte(room.byte(y * 2 + 1))
+            input.push_byte('#')
+        }
+        input.push_byte('\n')
+    }
+    let rows = std.text.lines_views(input)
+    let robots = robots_for(rows.view_of())?
+    // Robots are numbered in scan order. All fixtures start in the top row.
+    let bound = 0u32
+    for i in 0..3 {
+        for j in (i + 1)..3 {
+            let table = pair_table(robots[i], robots[j])?
+            let cost = pair_distance(table, 0, 0)
+            assert cost == forward([rooms[i].clone(), rooms[j].clone()])
+            if cost > bound { bound = cost }
+        }
+    }
+    let exact = forward(rooms)
+    assert bound <= exact
+    (bound, exact)
+}
+
+test "the hardest pair can underestimate the whole group" {
+    let (bound, exact) = check_three(["@S##", ".@S#", ".@#S"])?
+    assert bound == 3
+    assert exact == 4
+}
+
+test "all pairs can finish even when the triple cannot" {
+    let (bound, exact) = check_three(["@S##", "@#S#", "S@.#"])?
+    assert bound == 4
+    assert exact == std.u32.MAX
+}
+
+test "pair distances agree with forward search and never overestimate 512 triples" {
+    let rooms = ["@S##", "@#S#", ".@S#", ".@#S", "S@.#", "@..S", "S@##", "@S.#"]
+    for a in rooms {
+        for b in rooms {
+            for c in rooms {
+                let _ = check_three([a.clone(), b.clone(), c.clone()])?
+            }
+        }
+    }
+}
+
+test "one right broadcast can move one robot and leave its partner sheltered" {
+    let rows = std.text.lines_views("@.S#@S")
+    let robots = robots_for(rows.view_of())?
+    let table = pair_table(robots[0], robots[1])?
+    assert pair_distance(table, 0, 0) == 2
+    assert pair_distance(table, 1, 1) == 1
+    assert pair_distance(table, 2, 1) == 0
+}
+
+test "a broadcast map rejects shared or unpaired shelters" {
+    for input in ["@S.@S", "@S.S", "@#S", "@S#S"] {
+        let lines = std.text.lines_views(input)
+        let rejected = try {
+            let _ = robots_for(lines.view_of())?
+            false
+        } catch {
+            NotIsolated {} => true
+            _ => ?
+        }
+        assert rejected
+    }
+}

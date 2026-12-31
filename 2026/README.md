@@ -1099,3 +1099,21 @@ The outer arena also explains the `@inline` on
 but has no `needs` clause. Blood can expand the block where the arena
 is available. Removing the annotation makes the outer version fail
 with `service_wiring`.
+
+### Broadcast mode · Pair distances
+
+The [broadcast model](day10/broadcast.blood) numbers each robot's tiles
+from zero at its start. A move into a wall leaves the robot in place.
+For a given command there are at most two ways to arrive at a tile.
+A robot steps in from behind, or it was already there and stayed put.
+Both can be true, and sometimes neither is.
+
+Reverse BFS from a pair of shelters gives the exact remaining distance
+for each pair of positions. The table reserves `u32.MAX` for unreachable
+pairs. The maximum over all pairs is a lower bound for the whole group
+because any successful broadcast also solves each pair.
+
+The [forward BFS tests](day10/broadcast_tests.blood) use raw coordinates
+on eight tiny rooms, checking all 512 ordered triples. One triple takes
+four broadcasts even though three suffice for each pair. Another has
+no solution even though every pair can finish.
