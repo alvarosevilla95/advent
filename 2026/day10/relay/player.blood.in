@@ -1,0 +1,117 @@
+namespace advent.day10
+
+priv struct Player {
+    sector: u64 = 0
+    bot: u64 = 0
+    t: f32 = 0.0
+    speed: f32 = 3.0
+    paused: bool = false
+    wide: bool = false
+    yaw: f32 = -0.55
+    pitch: f32 = 0.83
+    zoom: f32 = 1.0
+    held: [bool; 3] = [false; 3]
+    anchored: bool = false
+    dragging: bool = false
+    x: f32 = 0.0
+    y: f32 = 0.0
+}
+
+priv fn camera(a: Replay, p: Player, w: u32, h: u32, time: f32) -> [f32; 12] {
+    let aspect = w.to_f32()/h.to_f32()
+    let (x,z) = centre(a,p.bot,p.t)
+    // A symmetric window softens the stops between steps. Sampling by
+    // playhead keeps the camera identical after a backward seek.
+    let (ax,az) = centre(a,p.bot,std.num.max(0.0,p.t-0.45))
+    let (bx,bz) = centre(a,p.bot,std.num.min(a.commands.len().to_f32(),p.t+0.45))
+    x = (ax+2.0*x+bx)*0.25
+    z = (az+2.0*z+bz)*0.25
+    let width = a.width.to_f32()
+    let height = a.height.to_f32()
+    let dist = 6.9f32
+    let focal = 2.0f32
+    if p.wide {
+        x = (width-1.0)*0.5
+        z = (height-1.0)*0.5
+        let c = std.f32.abs(std.f32.cos(p.yaw))
+        let s = std.f32.abs(std.f32.sin(p.yaw))
+        let across = width*c + height*s
+        let deep = height*c + width*s
+        dist = std.num.max(across/aspect, (deep+2.0)*1.24)*0.58*focal + deep*0.5*std.f32.cos(p.pitch) + 1.8
+    }
+    dist *= p.zoom
+    [w.to_f32(), h.to_f32(), time, aspect, x, 0.32, z, dist,
+        p.yaw, p.pitch, dist*std.num.max(1.25, aspect), focal]
+}
+
+priv fn advance(mut p: Player, a: Replay, dt: f32) {
+    if p.paused { return }
+    let end = a.commands.len().to_f32()
+    p.t = std.num.min(end,p.t+dt*p.speed)
+    if p.t >= end { p.paused = true }
+}
+
+priv fn set_view(mut p: Player, wide: bool) {
+    p.wide = wide
+    p.yaw = if wide { 0.0 } else { -0.55 }
+    p.pitch = if wide { 1.31 } else { 0.83 }
+    p.zoom = 1.0
+}
+
+priv fn handle(mut p: Player, all: [Replay], e: bgpu_window.Event) {
+    if e is .Key { key, pressed } {
+        let slot: u64 = match key { .Space => 0, .Tab => 1, .Char(86) => 2, _ => 3 }
+        if slot < 3 {
+            if pressed && p.held[slot] { return }
+            p.held[slot] = pressed
+        }
+    }
+    let a = all[p.sector]
+    let end = a.commands.len().to_f32()
+    match e {
+        .MouseButton { button: .Left, pressed } => { p.dragging = pressed; p.anchored = false }
+        .MouseMoved { x, y } => {
+            if p.dragging && p.anchored {
+                p.yaw -= (x-p.x)*0.006
+                p.pitch = std.num.clamp(p.pitch+(y-p.y)*0.005,0.28,1.56)
+            }
+            p.anchored = p.dragging
+            p.x = x
+            p.y = y
+        }
+        .Scrolled(lines) => { p.zoom = std.num.clamp(p.zoom*(1.0-lines*0.055),0.32,2.8) }
+        .Key { key, pressed: true } => match key {
+            .Space => {
+                if p.t == end { p.t = 0.0; p.paused = false }
+                else { p.paused = !p.paused }
+            }
+            .Left => {
+                p.paused = true
+                p.t = std.num.max(0.0,std.f32.ceil(p.t)-1.0)
+            }
+            .Right => {
+                p.paused = true
+                p.t = std.num.min(end,std.f32.floor(p.t)+1.0)
+            }
+            .Up => { p.speed = std.num.min(24.0,p.speed*2.0) }
+            .Down => { p.speed = std.num.max(0.75,p.speed*0.5) }
+            .Tab => {
+                p.bot = (p.bot+1)%a.count
+                if p.wide { set_view(mut p, false) }
+            }
+            .Char(82) => { p.t = 0.0; p.paused = false }
+            .Char(86) => {
+                let wide = !p.wide
+                set_view(mut p, wide)
+            }
+            .Char(digit) if digit >= 49 && digit.to_u64() <= 48+all.len() => {
+                p.sector = digit.to_u64()-49
+                p.bot = 0
+                p.t = 0.0
+                p.paused = false
+            }
+            _ => {}
+        }
+        _ => {}
+    }
+}

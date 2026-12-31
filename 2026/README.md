@@ -1227,3 +1227,61 @@ counts gave 205,889 for bytes and 162,079 for packed labels. That models
 the access pattern, excluding initialization. Hardware misses depend on
 reuse, eviction, alignment and the other data competing for space.
 The packed ARM64 code also needs shifts and masking to extract a label.
+
+### Polar Relay
+
+[Polar Relay](day10/relay/run.sh) replays an optimal Part 2 broadcast in a
+native 3D window. Run from `2026` in the Blood development shell. The launcher
+stages the pinned [bgpu 0.1.5](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd)
+workspace under `.blood/day10/relay`. Tested on macOS with Metal.
+
+```sh
+day10/relay/run.sh            # Use inputs/day10.txt when present
+day10/relay/run.sh --sample   # Always use the three example regions
+day10/relay/run.sh --smoke    # Present, resize and exercise the input handlers
+day10/relay/run.sh --capture  # Render all regions offscreen and check rover colours
+```
+
+| Control | Action |
+| --- | --- |
+| Number keys | Select a region and start its replay |
+| Space / R | Pause or resume / restart |
+| Left / Right | Pause and step one command backward or forward |
+| Down / Up | Halve or double playback speed |
+| V / Tab | Toggle overview / follow the next rover |
+| Drag / scroll | Orbit / zoom |
+| Esc | Close the window |
+
+The orange arrow marks the command being applied. The counter shows completed
+commands. Directions stay relative to the grid as you orbit the camera.
+A rover turns mint when it reaches a shelter. It can still leave on the
+next broadcast. Try stepping through the last few commands in overview.
+
+1. [Replay](day10/replay.blood) records a parent and direction on every
+   improvement in A*. It walks back from the goal, reverses the commands
+   and simulates them on the ASCII grid. Two robots use the full pair table
+   for the replay. The timed solver keeps bidirectional BFS. The
+   [replay tests](day10/replay_tests.blood) check optimal lengths and every
+   move against independent tiny-room simulations.
+2. [The scene](day10/relay/scene.blood.in) places one tile per unit in the
+   XZ plane. A rover consists of small bevelled solids. Each instance takes
+   four `vec4f` values. The terrain stays on the GPU between region changes.
+   [Playback](day10/relay/player.blood.in) samples positions by command time
+   so stepping backwards reconstructs the same poses.
+3. [The renderer](day10/relay/gpu.blood.in) draws the solids into a shadow
+   map and then through a perspective camera. The [vertex shader](day10/relay/world.wgsl)
+   builds eight sides, each with two wall triangles, two bevel triangles and
+   one lid triangle. The same 120 vertices per instance serve both passes.
+   A depth test picks the nearest visible surface. Four samples per pixel
+   smooth the edges. [Overview markers](day10/relay/hud.wgsl) share the
+   camera projection and keep their diameter in screen units.
+
+The capture command writes 1536 × 960 RGBA8 frames under
+`.blood/day10/relay`. Frames 0–3 show the first region at the start, during
+a move, from above and at the finish. Subsequent frames show each remaining
+region. To inspect one with FFmpeg, run
+
+```sh
+ffmpeg -f rawvideo -pixel_format rgba -video_size 1536x960 \
+  -i .blood/day10/relay/frame-0.rgba -frames:v 1 .blood/day10/relay/start.png
+```

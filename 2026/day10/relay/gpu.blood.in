@@ -1,0 +1,136 @@
+namespace advent.day10
+
+priv bundle Graphics = { bgpu.Gpu, std.Log, std.sys.Env }
+
+priv struct Renderer {
+    hud: bgpu.RenderPipeline
+    hud_group: bgpu.BindGroup
+    quads: bgpu.Buffer
+    sky: bgpu.RenderPipeline
+    light: bgpu.RenderPipeline
+    world: bgpu.RenderPipeline
+    sky_group: bgpu.BindGroup
+    light_group: bgpu.BindGroup
+    world_group: bgpu.BindGroup
+    uniforms: bgpu.Buffer
+    pieces: bgpu.Buffer
+    shade: bgpu.TextureView
+}
+
+priv struct Targets { depth: bgpu.TextureView, color: bgpu.TextureView }
+
+priv fn targets(d: bgpu.Device, format: bgpu_types.TextureFormat, w: u32, h: u32) -> Targets needs { Graphics } {
+    let usage = bgpu_types.TextureUsages.RENDER_ATTACHMENT
+    let depth = d.create_texture(size: .{ width: w, height: h }, sample_count: 4, format: .Depth32Float, usage: usage)
+    let color = d.create_texture(size: .{ width: w, height: h }, sample_count: 4, format: format, usage: usage)
+    let views = Targets { depth: d.create_view(depth), color: d.create_view(color) }
+    d.drop(depth)
+    d.drop(color)
+    views
+}
+
+priv fn renderer(d: bgpu.Device, format: bgpu_types.TextureFormat, source: str, capacity: u64) -> Renderer
+    needs { Graphics } fails { bgpu.Error }
+{
+    let scope = d.push_error_scope(.Validation)
+    let module = d.create_shader_module(source: .Wgsl(source.clone()))
+    if scope.pop(d) is .Some(error) {
+        let details = d.get_compilation_info(module)
+        if details.messages.len() > 0 {
+            let first = details.messages[0]
+            if first.location is .Some(loc) {
+                error.message = "WGSL line ${loc.line_number}: ${first.message}"
+            } else { error.message = first.message.clone() }
+        }
+        fail error
+    }
+    let validation = d.push_error_scope(.Validation)
+    let light = d.create_render_pipeline(
+        vertex: .{ module, entry_point: "shadow_vertex" },
+        depth_stencil: .Some(.{ format: .Depth32Float, depth_write_enabled: .Some(true), depth_compare: .Some(.Less) }))
+    let sky = d.create_render_pipeline(
+        vertex: .{ module, entry_point: "sky_vertex" },
+        fragment: .Some(.{ module, entry_point: "sky", targets: [.Some(.{ format })] }),
+        multisample: .{ count: 4 },
+        depth_stencil: .Some(.{ format: .Depth32Float, depth_write_enabled: .Some(false), depth_compare: .Some(.Always) }))
+    let world = d.create_render_pipeline(
+        vertex: .{ module, entry_point: "vertex" },
+        fragment: .Some(.{ module, entry_point: "fragment", targets: [.Some(.{ format })] }),
+        multisample: .{ count: 4 },
+        depth_stencil: .Some(.{ format: .Depth32Float, depth_write_enabled: .Some(true), depth_compare: .Some(.Less) }))
+    let hud = d.create_render_pipeline(
+        primitive: .{ topology: .TriangleStrip },
+        vertex: .{ module, entry_point: "hud_vertex" },
+        fragment: .Some(.{ module, entry_point: "hud", targets: [.Some(.{ format, blend: .Some(bgpu_types.BlendState.ALPHA_BLENDING) })] }),
+        multisample: .{ count: 4 },
+        depth_stencil: .Some(.{ format: .Depth32Float, depth_write_enabled: .Some(false), depth_compare: .Some(.Always) }))
+    if validation.pop(d) is .Some(error) { fail error }
+    let uniforms = d.create_buffer(size: 48, usage: bgpu_types.BufferUsages.UNIFORM | bgpu_types.BufferUsages.COPY_DST)
+    let pieces = d.create_buffer(size: capacity*64, usage: bgpu_types.BufferUsages.STORAGE | bgpu_types.BufferUsages.COPY_DST)
+    let shade = d.create_view(d.create_texture(size: .{ width: 2048, height: 2048 }, format: .Depth32Float,
+        usage: bgpu_types.TextureUsages.RENDER_ATTACHMENT | bgpu_types.TextureUsages.TEXTURE_BINDING))
+    let sampler = d.create_sampler(mag_filter: .Linear, min_filter: .Linear, compare: .Some(.LessEqual))
+    let sky_group = d.create_bind_group(layout: d.get_bind_group_layout(sky, 0),
+        entries: [.{ binding: 0, resource: uniforms.as_entire_binding() }])
+    let light_group = d.create_bind_group(layout: d.get_bind_group_layout(light, 0),
+        entries: [.{ binding: 0, resource: uniforms.as_entire_binding() },
+                  .{ binding: 1, resource: pieces.as_entire_binding() }])
+    let world_group = d.create_bind_group(layout: d.get_bind_group_layout(world, 0),
+        entries: [.{ binding: 0, resource: uniforms.as_entire_binding() },
+                  .{ binding: 1, resource: pieces.as_entire_binding() },
+                  .{ binding: 2, resource: .TextureView(shade) },
+                  .{ binding: 3, resource: .Sampler(sampler) }])
+    let quads = d.create_buffer(size: 48*256, usage: bgpu_types.BufferUsages.STORAGE | bgpu_types.BufferUsages.COPY_DST)
+    let hud_group = d.create_bind_group(layout: d.get_bind_group_layout(hud, 0),
+        entries: [.{ binding: 0, resource: uniforms.as_entire_binding() },
+                  .{ binding: 4, resource: quads.as_entire_binding() }])
+    Renderer { hud, hud_group, quads, sky, light, world, sky_group, light_group, world_group, uniforms, pieces, shade }
+}
+
+priv fn capacity(regions: [Replay]) -> u64 {
+    // The busiest tile is a wall with a seven-piece pine. Each rover
+    // needs at most 25 parts plus up to seven trail markers.
+    let n = 0u64
+    for a in regions { n = std.num.max(n, a.grid.len()*9 + a.count*32) }
+    n
+}
+
+priv fn stage(d: bgpu.Device, r: Renderer, a: Replay) -> u64 needs { Graphics } {
+    let land = landscape(a)
+    d.write_buffer(r.pieces, 0, bgpu.bytes_of(land.data.view_of()))
+    land.data.len()/16
+}
+
+priv fn draw(d: bgpu.Device, r: Renderer, targets: Targets, output: bgpu.TextureView,
+    w: u32, h: u32, a: Replay, p: Player, base: u64, now: f32) needs { Graphics }
+{
+    let actors = moving(a, p.t)
+    let count = base + actors.data.len()/16
+    d.write_buffer(r.pieces, base*64, bgpu.bytes_of(actors.data.view_of()))
+    d.write_buffer(r.uniforms, 0, bgpu.bytes_of(camera(a, p, w, h, now)))
+    let panel = overlay(a,p,w,h)
+    d.write_buffer(r.quads, 0, bgpu.bytes_of(panel.view_of()))
+    let encoder = d.create_command_encoder()
+    let shadow = encoder.begin_render_pass(color_attachments: [],
+        depth_stencil_attachment: .Some(.{ view: r.shade, depth_ops: .Some(.{ load: .Clear(1.0) }) }))
+    shadow.set_pipeline(r.light)
+    shadow.set_bind_group(0, r.light_group)
+    shadow.draw(0..120, 0..count)
+    shadow.end(mut encoder)
+
+    let pass = encoder.begin_render_pass(
+        color_attachments: [.Some(.{ view: targets.color, resolve_target: .Some(output),
+            ops: .{ load: .Clear(.{ a: 1.0 }), store: .Discard } })],
+        depth_stencil_attachment: .Some(.{ view: targets.depth, depth_ops: .Some(.{ load: .Clear(1.0), store: .Discard }) }))
+    pass.set_pipeline(r.sky)
+    pass.set_bind_group(0, r.sky_group)
+    pass.draw(0..3)
+    pass.set_pipeline(r.world)
+    pass.set_bind_group(0, r.world_group)
+    pass.draw(0..120, 0..count)
+    pass.set_pipeline(r.hud)
+    pass.set_bind_group(0, r.hud_group)
+    pass.draw(0..4, 0..(panel.len()/12))
+    pass.end(mut encoder)
+    let _ = d.submit([encoder.finish()])
+}

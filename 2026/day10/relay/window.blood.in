@@ -1,0 +1,92 @@
+namespace advent.day10
+
+priv fn play(source: str, all: [Replay], smoke: bool)
+    needs { Graphics, bgpu_window.System, std.sys.Clock } fails { bgpu.Error, bgpu_window.Error }
+{
+    let window = bgpu_window.Window.open(title: "Polar Relay", width: 1440, height: 900, takes_focus: !smoke)?
+    defer window.close()
+    let instance = bgpu.Instance.from_env(window.handle().display)
+    defer instance.close()
+    let surface = instance.create_surface(window.handle())?
+    defer surface.close()
+    let adapter = instance.request_adapter(compatible_surface: .Some(surface))?
+    defer adapter.close()
+    let device = adapter.request_device()?
+    defer device.close()
+    let (width, height) = window.size()
+    let .Some(config) = surface.get_default_config(adapter, width, height) else {
+        fail bgpu_window.Error { message: "No compatible window surface" }
+    }
+    let format = config.format.remove_srgb_suffix()
+    config.view_formats = [format]
+    surface.configure(device, config)
+    let r = renderer(device, format, source, capacity(all))?
+    let views = targets(device,format,width,height)
+    let p = Player {}
+    let base = stage(device,r,all[0])
+    let start = std.sys.Clock.now()
+    let last = start
+    let frames = 0u64
+    while window.is_open() {
+        let now = std.sys.Clock.now()
+        let dt = (now-last).to_f32()*1.0e-9
+        last = now
+        let previous = p.sector
+        while window.next_event() is .Some(e) {
+            if e is .CloseRequested || e is .Key { key: .Escape, pressed: true } {
+                if smoke { fail bgpu_window.Error { message: "Test window closed early" } }
+                return
+            }
+            if e is .Resized { width, height } {
+                config.width = std.num.max(width,1)
+                config.height = std.num.max(height,1)
+                surface.configure(device,config)
+                device.drop(views.depth)
+                device.drop(views.color)
+                views = targets(device,format,config.width,config.height)
+            }
+            handle(mut p, all, e)
+        }
+        if previous != p.sector { base = stage(device,r,all[p.sector]) }
+        if smoke && now-start > 10_000_000_000 { fail bgpu_window.Error { message: "Presentation timed out" } }
+        let (w, h) = window.size()
+        if w == 0 || h == 0 {
+            std.sys.Clock.sleep(std.time.millis(50))
+            last = std.sys.Clock.now()
+            continue
+        }
+        let frame = try { surface.get_current_texture(device)? } catch { why => {
+            if why is .Lost | .Validation { fail bgpu_window.Error { message: "Frame error: $why" } }
+            if why is .Outdated { surface.configure(device, config) }
+            if why is .Occluded | .Timeout { std.sys.Clock.sleep(std.time.millis(50)) }
+            last = std.sys.Clock.now()
+            continue
+        } }
+        if previous == p.sector { advance(mut p, all[p.sector], std.num.min(dt,0.1)) }
+        let target = device.create_view(frame.texture(), .{ format: .Some(format) })
+        draw(device,r,views,target,config.width,config.height,all[p.sector],p,base,(now-start).to_f32()*1.0e-9)
+        frame.present(surface,device)
+        frames += 1
+        if smoke {
+            if frames == 1 {
+                handle(mut p, all, .Key { key: .Char(86), pressed: true })
+                handle(mut p, all, .Key { key: .Char(86), pressed: true })
+                handle(mut p, all, .Key { key: .Char(86), pressed: false })
+                assert p.wide
+                window.resize(960,640)
+            }
+            if frames == 3 {
+                handle(mut p, all, .Key { key: .Right, pressed: true })
+                assert p.paused && p.t >= 1.0
+                handle(mut p, all, .Key { key: .Tab, pressed: true })
+                assert !p.wide && p.bot == 1 && p.pitch == 0.83 && p.yaw == -0.55
+                handle(mut p, all, .MouseButton { button: .Left, pressed: true })
+                handle(mut p, all, .MouseMoved { x: 900.0, y: 350.0 })
+                assert p.yaw == -0.55
+                handle(mut p, all, .MouseMoved { x: 850.0, y: 350.0 })
+                assert p.yaw > -0.55
+            }
+            if frames > 4 && config.width == 960 && config.height == 640 { return }
+        }
+    }
+}

@@ -1,0 +1,78 @@
+namespace advent.day10
+
+priv fn capture(source: str, regions: [Replay])
+    needs { Graphics, std.sys.Fs } fails { bgpu.Error, std.sys.IoError }
+{
+    let instance = bgpu.Instance.from_env()
+    defer instance.close()
+    let adapter = instance.request_adapter_from_env()?
+    defer adapter.close()
+    let d = adapter.request_device()?
+    defer d.close()
+    let format = bgpu_types.TextureFormat.Rgba8Unorm
+    let r = renderer(d, format, source, capacity(regions))?
+    let target = d.create_texture(size: .{ width: 1536, height: 960 }, format: format,
+        usage: bgpu_types.TextureUsages.RENDER_ATTACHMENT | bgpu_types.TextureUsages.COPY_SRC)
+    let views = targets(d, format, 1536, 960)
+    let pixels = d.create_buffer(size: 1536 * 960 * 4,
+        usage: bgpu_types.BufferUsages.COPY_DST | bgpu_types.BufferUsages.MAP_READ)
+    let output = d.create_view(target)
+    let base = stage(d, r, regions[0])
+    let p = Player {}
+    for n in 0..(regions.len()+3) {
+        if n == 1 { p.t = std.num.min(6.4,regions[0].commands.len().to_f32()); p.zoom = 0.54 }
+        if n == 2 { p.wide = true; p.zoom = 1.0; p.yaw = 0.0; p.pitch = 1.22 }
+        if n == 3 { p.t = regions[0].commands.len().to_f32(); p.wide = false; p.zoom = 0.65; p.yaw = 0.55; p.pitch = 0.65 }
+        if n >= 4 {
+            let digit = (49+n-3).to_u8()
+            handle(mut p, regions, .Key { key: .Char(digit), pressed: true })
+            assert p.sector == n-3 && p.t == 0.0
+            set_view(mut p,true)
+            base = stage(d,r,regions[p.sector])
+            advance(mut p,regions[p.sector],1.0)
+        }
+        draw(d,r,views,output,1536,960,regions[p.sector],p,base,2.0)
+        let encoder = d.create_command_encoder()
+        encoder.copy_texture_to_buffer(.{ texture: target },
+            .{ buffer: pixels, layout: .{ bytes_per_row: .Some(6144) } }, target.size())
+        let _ = d.submit([encoder.finish()])
+        let rgba = d.read_buffer(pixels)?
+        // Check for orange paint or a green docked rover near the camera target.
+        if n == 0 || n == 3 {
+            let hits = 0u64
+            for y in 330..565u64 {
+                for x in 680..856u64 {
+                    let i = (y*1536+x)*4
+                    if n == 0 && rgba[i] > 185 && rgba[i+2] < 80 { hits += 1 }
+                    if n == 3 && rgba[i] < 100 && rgba[i+1] > 170 && rgba[i+2] > 95 { hits += 1 }
+                }
+            }
+            assert hits > 100
+        }
+        std.sys.Fs.write(".blood/day10/relay/frame-$n.rgba", rgba)?
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    let mode = std.sys.Env.arg(0) ?? ""
+    if mode != "" && mode != "--capture" && mode != "--smoke" && mode != "--sample" {
+        std.sys.Stdio.eprintln("Usage: run.sh [--sample | --smoke | --capture]")
+        return 2
+    }
+    provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null } {
+        try {
+            let source = std.sys.Fs.read_text("day10/relay/world.wgsl")?
+            source.push(std.sys.Fs.read_text("day10/relay/hud.wgsl")?)
+            let path = "inputs/day10.txt"
+            let input = if mode != "--sample" && std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
+            let regions = replays(input)?
+            if mode == "--capture" { capture(source, regions.view_of())? }
+            else { play(source, regions.view_of(), mode == "--smoke")? }
+            0u8
+        } catch {
+            bgpu_window.Error { message } => { std.sys.Stdio.eprintln(message); 1u8 }
+            bgpu.Error { message, .. } => { std.sys.Stdio.eprintln(message); 1u8 }
+            _ => { std.sys.Stdio.eprintln("Cannot read input, solve the broadcast, or write the capture"); 1u8 }
+        }
+    } }
+}

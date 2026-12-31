@@ -1,0 +1,125 @@
+namespace advent.day10
+
+// Five bits per row, top to bottom. Four extra glyphs are the compass arrows.
+priv fn glyph(ch: u8) -> [u32; 7] {
+    match ch {
+        'A' => [14,17,17,31,17,17,17]
+        'B' => [30,17,17,30,17,17,30]
+        'C' => [15,16,16,16,16,16,15]
+        'D' => [30,17,17,17,17,17,30]
+        'E' => [31,16,16,30,16,16,31]
+        'F' => [31,16,16,30,16,16,16]
+        'G' => [15,16,16,23,17,17,15]
+        'H' => [17,17,17,31,17,17,17]
+        'I' => [31,4,4,4,4,4,31]
+        'J' => [7,2,2,2,2,18,12]
+        'K' => [17,18,20,24,20,18,17]
+        'L' => [16,16,16,16,16,16,31]
+        'M' => [17,27,21,21,17,17,17]
+        'N' => [17,25,25,21,19,19,17]
+        'O' => [14,17,17,17,17,17,14]
+        'P' => [30,17,17,30,16,16,16]
+        'Q' => [14,17,17,17,21,18,13]
+        'R' => [30,17,17,30,20,18,17]
+        'S' => [15,16,16,14,1,1,30]
+        'T' => [31,4,4,4,4,4,4]
+        'U' => [17,17,17,17,17,17,14]
+        'V' => [17,17,17,17,17,10,4]
+        'W' => [17,17,17,21,21,21,10]
+        'X' => [17,17,10,4,10,17,17]
+        'Y' => [17,17,10,4,4,4,4]
+        'Z' => [31,1,2,4,8,16,31]
+        '0' => [14,17,19,21,25,17,14]
+        '1' => [4,12,4,4,4,4,14]
+        '2' => [30,1,1,14,16,16,31]
+        '3' => [30,1,1,14,1,1,30]
+        '4' => [2,6,10,18,31,2,2]
+        '5' => [31,16,16,30,1,1,30]
+        '6' => [14,16,16,30,17,17,14]
+        '7' => [31,1,2,4,8,8,8]
+        '8' => [14,17,17,14,17,17,14]
+        '9' => [14,17,17,15,1,1,14]
+        '/' => [1,1,2,4,8,16,16]
+        '.' => [0,0,0,0,0,6,6]
+        '-' => [0,0,0,31,0,0,0]
+        0 => [4,14,31,4,4,4,4]
+        1 => [0,4,2,31,2,4,0]
+        2 => [4,4,4,4,31,14,4]
+        3 => [0,4,8,31,8,4,0]
+        _ => [0; 7]
+    }
+}
+
+priv const INK: u32 = 0x07152b
+priv const MINT: u32 = 0x6afbd6
+priv const PAPER: u32 = 0xf1faff
+priv const GOLD: u32 = 0xffad42
+priv const MUTED: u32 = 0xa6c4e4
+
+priv fn rect(mut out: Vec<f32>, x: f32, y: f32, w: f32, h: f32, rgb: u32, alpha: f32,
+    ch: u8 = 255)
+{
+    let rows = glyph(ch)
+    let top = rows[0] | rows[1]<<5 | rows[2]<<10 | rows[3]<<15
+    let bottom = rows[4] | rows[5]<<5 | rows[6]<<10
+    for n in [x,y,w,h,(rgb>>16).to_f32()/255.0,((rgb>>8)&255).to_f32()/255.0,(rgb&255).to_f32()/255.0,
+        alpha,top.to_f32(),bottom.to_f32(),0.0,0.0] { out.push(n) }
+}
+
+priv fn label(mut out: Vec<f32>, x: f32, y: f32, scale: f32, rgb: u32, text: str) {
+    for i in 0..text.len() {
+        if text.byte(i) != ' ' {
+            rect(mut out,x+i.to_f32()*6.0*scale,y,5.0*scale,7.0*scale,rgb,1.0,text.byte(i))
+        }
+    }
+}
+
+priv fn overlay(a: Replay, p: Player, w: u32, h: u32) -> Vec<f32> {
+    let out: Vec<f32> = []
+    let scale = std.num.min(w.to_f32()/1280.0,h.to_f32()/800.0)
+    let right = w.to_f32()/scale
+    let bottom = h.to_f32()/scale
+    let step = p.t.to_u64()
+    let total = a.commands.len()
+    let docked = 0u64
+    for i in 0..a.count {
+        let home = a.grid[a.positions[step*a.count+i]] == 'S'
+        if home { docked += 1 }
+        if p.wide {
+            // World-space centre, screen-space diameter. Keep markers behind the text.
+            let (x,z) = centre(a,i,p.t)
+            let green = if home { 1.0f32 } else { 0.0f32 }
+            for value in [x,z,28.0,28.0,1.0,0.55,0.05,1.0,0.0,0.0,1.0,green] { out.push(value) }
+        }
+    }
+    let status = if step == total { "ALL HOME" } else if p.paused { "PAUSED" } else { "LIVE" }
+    let camera_name = if p.wide { "OVERVIEW" } else { "ROVER ${p.bot+1}" }
+    let rate = if p.speed == 0.75 { "0.25X" } else if p.speed == 1.5 { "0.5X" } else { "${(p.speed/3.0).to_u64()}X" }
+
+    rect(mut out,28.0,28.0,318.0,86.0,INK,0.9)
+    rect(mut out,28.0,28.0,5.0,86.0,GOLD,1.0)
+    label(mut out,51.0,44.0,4.0,PAPER,"POLAR RELAY")
+    label(mut out,52.0,86.0,2.0,MINT,"SECTOR 0${p.sector+1} / $camera_name")
+    rect(mut out,right-269.0,28.0,241.0,86.0,INK,0.9)
+    label(mut out,right-249.0,45.0,2.0,MINT,"$docked / ${a.count} HOME")
+    label(mut out,right-249.0,81.0,2.0,PAPER,"$status  $rate")
+
+    let y = bottom-133.0
+    let x = right*0.5-488.0
+    rect(mut out,x,y,976.0,107.0,INK,0.93)
+    label(mut out,x+22.0,y+22.0,2.0,MUTED,"BROADCAST")
+    label(mut out,x+22.0,y+48.0,2.0,PAPER,"$step / $total")
+    for i in 0..17u64 {
+        let tx = x+174.0+i.to_f32()*46.0
+        if step+i < 4 || step+i >= total+4 { continue }
+        let d = a.commands[step+i-4]
+        let col = if i == 4 { GOLD } else { 0x1d3551u32 }
+        let fg = if i == 4 { INK } else if i < 4 { 0x7089a6u32 } else { PAPER }
+        rect(mut out,tx,y+17.0,39.0,42.0,col,1.0)
+        rect(mut out,tx+9.5,y+24.0,20.0,28.0,fg,1.0,d.to_u8())
+    }
+    rect(mut out,x,y,976.0,3.0,0x385579,1.0)
+    rect(mut out,x,y,976.0*p.t/total.to_f32(),3.0,MINT,1.0)
+    label(mut out,x+22.0,y+78.0,2.0,MUTED,"SPACE PLAY  L/R STEP  U/D SPEED  TAB ROVER  V VIEW  R RESET  NUM SECTOR  ESC")
+    out
+}
