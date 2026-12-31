@@ -1,0 +1,133 @@
+namespace advent.day10
+
+@derive(Copy, Show)
+pub struct NoBroadcast {}
+
+@derive(Copy)
+priv struct Field { shift: u64, mask: u64 }
+
+priv fn position(state: u64, field: Field) -> u64 {
+    (state >> field.shift) & field.mask
+}
+
+priv struct Patterns {
+    fields: Vec<Field>
+    tables: Vec<PairTable>
+    goal: u64
+}
+
+// Assign just enough bits for each robot's local tile IDs.
+// The tables follow the same (i, j) order as the lookup in estimate.
+priv fn patterns(robots: [Robot]) -> Patterns fails { std.Overflow } {
+    let fields = Vec.with_capacity<Field>(robots.len())
+    let shift = 0u64
+    let goal = 0u64
+    for robot in robots {
+        let bits = 64 - (robot.steps.len() - 1).leading_zeros()
+        if shift + bits > 64 { fail std.Overflow {} }
+        fields.push(Field { shift, mask: (1u64 << bits) - 1 })
+        goal = goal | (robot.goal << shift)
+        shift += bits
+    }
+    let tables: Vec<PairTable> = []
+    for i in 0..robots.len() {
+        for j in (i + 1)..robots.len() {
+            tables.push(pair_table(robots[i], robots[j])?)
+        }
+    }
+    Patterns { fields: move fields, tables: move tables, goal }
+}
+
+priv fn estimate(p: Patterns, state: u64) -> u32 {
+    let h = 0u32
+    let k = 0u64
+    for i in 0..p.fields.len() {
+        let a = position(state, p.fields[i])
+        for j in (i + 1)..p.fields.len() {
+            let b = position(state, p.fields[j])
+            let cost = pair_distance(p.tables[k], a, b)
+            if cost == std.u32.MAX { return cost }
+            h = std.num.max(h, cost)
+            k += 1
+        }
+    }
+    h
+}
+
+priv fn neighbours(robots: [Robot], fields: [Field], state: u64) -> [u64; 4] {
+    let out = [0u64; 4]
+    for i in 0..robots.len() {
+        let field = fields[i]
+        let at = position(state, field)
+        let moves = robots[i].steps[at]
+        for d in 0..4 {
+            out[d] = out[d] | (moves[d] << field.shift)
+        }
+    }
+    out
+}
+
+@derive(Copy)
+priv enum Tie { Deeper, Shallower }
+
+// Blood's heap takes the greatest entry. Derived ordering compares fields
+// in declaration order, so reverse f and use the same final tie in both runs.
+@derive(Copy, Ord)
+priv struct Entry {
+    f: std.Reverse<u64>
+    priority: u64
+    state: u64
+    g: u64
+}
+
+priv fn entry(state: u64, g: u64, h: u32, tie: Tie) -> Entry fails { std.Overflow } {
+    let f = std.Reverse<u64> { value: g.checked_add(h.to_u64())? }
+    let priority = match tie { .Deeper => g, .Shallower => std.u64.MAX - g }
+    Entry { f, priority, state, g }
+}
+
+priv struct SearchResult { steps: u64, expanded: u64, stale: u64 }
+
+priv fn astar(robots: [Robot], p: Patterns, tie: Tie) -> SearchResult
+    fails { NoBroadcast, std.Overflow }
+{
+    let h = estimate(p, 0)
+    if h == std.u32.MAX { fail NoBroadcast {} }
+    // With two robots the single projection is the entire problem.
+    if robots.len() == 2 { return SearchResult { steps: h.to_u64(), expanded: 0, stale: 0 } }
+
+    let best = Map.new<u64, u64>()
+    let open = std.BinaryHeap.new<Entry>()
+    best.insert(0, 0)
+    open.push(entry(0, 0, h, tie)?)
+    let expanded = 0u64
+    let stale = 0u64
+    loop {
+        let .Some(node) = open.pop() else { fail NoBroadcast {} }
+        if node.g != (best.get(node.state) ?? std.u64.MAX) {
+            stale += 1
+            continue
+        }
+        if node.state == p.goal { return SearchResult { steps: node.g, expanded, stale } }
+        expanded += 1
+        let g = node.g.checked_add(1)?
+        for state in neighbours(robots, p.fields.view_of(), node.state) {
+            if g >= (best.get(state) ?? std.u64.MAX) { continue }
+            let remaining = estimate(p, state)
+            if remaining == std.u32.MAX { continue }
+            best.insert(state, g)
+            open.push(entry(state, g, remaining, tie)?)
+        }
+    }
+}
+
+priv fn part_two(input: str) -> u64
+    fails { InvalidRegion, NotIsolated, NoBroadcast, std.Overflow }
+{
+    let rows = std.text.lines_views(input)
+    region_product(rows.view_of()) { maze =>
+        let robots = robots_for(maze)?
+        let p = patterns(robots.view_of())?
+        astar(robots.view_of(), p, .Deeper)?.steps
+    }?
+}

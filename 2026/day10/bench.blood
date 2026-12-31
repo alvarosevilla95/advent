@@ -78,3 +78,36 @@ pub fn compare_input(input: str)
     })?
     report("line views only", rows.len(), { => std.text.lines_views(input).len() })?
 }
+
+// Build the pair tables once. Both queues see the same states and bounds.
+pub fn compare_broadcasts(input: str)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, InvalidRegion, NotIsolated, NoBroadcast, std.Overflow }
+{
+    let rows = std.text.lines_views(input)
+    let start = 0u64
+    let number = 0u64
+    let product = 1u64
+    while start < rows.len() {
+        number += 1
+        let end = region_end(rows.view_of(), start)?
+        let robots = robots_for(rows.view_of()[start..end])?
+        let p = patterns(robots.view_of())?
+        let deep = astar(robots.view_of(), p, .Deeper)?
+        let shallow = astar(robots.view_of(), p, .Shallower)?
+        assert deep.steps == shallow.steps
+        product = product.checked_mul(deep.steps)?
+        std.sys.Stdio.write_out("Region $number  bound ${estimate(p, 0)}  steps ${deep.steps}\n")?
+        report("build tables + initial bound", estimate(p, 0).to_u64(), { =>
+            let tables = patterns(robots.view_of())?
+            estimate(tables, 0).to_u64()
+        })?
+        if robots.len() > 2 {
+            std.sys.Stdio.write_out("expanded / stale   deep ${deep.expanded} / ${deep.stale}   shallow ${shallow.expanded} / ${shallow.stale}\n")?
+            report("larger g", deep.steps, { => astar(robots.view_of(), p, .Deeper)?.steps })?
+            report("smaller g", deep.steps, { => astar(robots.view_of(), p, .Shallower)?.steps })?
+        }
+        start = end + 1
+    }
+    report("part 2 including pair tables", product, { => part_two(input)? })?
+}

@@ -19,7 +19,7 @@ priv fn example() -> str {
     #########################
 
     #########################
-    #@#...#.#@....#.#@......#
+    #@..#...#@....#.#@......#
     #.#.#.#.#.#####.#.#.#####
     #.#...#.#.#.....#.#.....#
     #.#######.#.###.#.#####.#
@@ -32,10 +32,11 @@ priv fn example() -> str {
 
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
-    fails { std.sys.IoError, std.Malformed, InvalidRegion, NotIsolated, std.Overflow }
+    fails { std.sys.IoError, std.Malformed, InvalidRegion, NotIsolated, NoBroadcast, std.Overflow }
 {
     let path = "inputs/day10.txt"
     let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
     let one = part_one(input)?
-    std.sys.Stdio.write_out("$one\n")?
+    let two = part_two(input)?
+    std.sys.Stdio.write_out("$one\n$two\n")?
 }

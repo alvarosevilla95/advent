@@ -1117,3 +1117,41 @@ The [forward BFS tests](day10/broadcast_tests.blood) use raw coordinates
 on eight tiny rooms, checking all 512 ordered triples. One triple takes
 four broadcasts even though three suffice for each pair. Another has
 no solution even though every pair can finish.
+
+### Broadcast mode · A* and stale entries
+
+[Part 2](day10/astar.blood) packs the positions into a single `u64`.
+Each robot gets the bit width of its largest local ID. Packing fails with
+`std.Overflow` if the group needs more than 64 bits. An impossible group
+returns `NoBroadcast`. The example gives 21 × 16 × 34 = 11,424.
+
+For a state reached in `g` broadcasts, A* prioritizes the smallest
+`f = g + h`, where `h` is the largest pair distance. One command can
+reduce any pair distance by at most one, so the maximum is consistent.
+The first expansion of a state gives its minimum cost. Its first insertion
+can be premature. The [regression maze](day10/broadcast_tests.blood)
+takes 13 broadcasts, but closing states on insertion gives 15.
+
+Blood's `std.BinaryHeap` is a four-way max-heap. Derived `Ord` compares
+`Entry` fields in declaration order. `std.Reverse` puts smaller totals
+first, then the priority field breaks ties. When a path improves, push
+another entry and skip the old one on pop if its cost disagrees with
+the best-cost map. Both tie-breakers match forward BFS on 512 triples.
+
+Run `blood run advent.day10.compare.main --release` for both parts'
+benchmarks. The [A* comparison](day10/bench.blood) shares prepared pair
+tables between the two searches and checks every timed answer. Medians
+of five 31-sample release runs on the M5 Max, Blood 0.0.25. Expansions
+exclude stale entries and the goal.
+
+| Region | Larger g expansions | Smaller g expansions | Larger g time | Smaller g time |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 206 | 369 | 12.36 µs | 20.32 µs |
+| 2 | 664 | 911 | 120.82 µs | 165.21 µs |
+| 3 | 147 | 257 | 9.29 µs | 16.55 µs |
+| 4 | 1,592 | 2,789 | 79.43 µs | 128.92 µs |
+
+Larger `g` wins all four searches. The fifth region has two robots, so
+its pair distance is already exact. Building that table and reading the
+initial bound took 27.52 ms. All of Part 2 took 29.00 ms with larger
+`g`, including parsing and table construction, excluding file I/O.

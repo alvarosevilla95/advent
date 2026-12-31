@@ -61,17 +61,31 @@ priv fn check_three(rooms: [str; 3]) -> (u32, u32)
     let rows = std.text.lines_views(input)
     let robots = robots_for(rows.view_of())?
     // Robots are numbered in scan order. All fixtures start in the top row.
-    let bound = 0u32
+    let p = patterns(robots.view_of())?
+    let bound = estimate(p, 0)
+    let k = 0u64
     for i in 0..3 {
         for j in (i + 1)..3 {
-            let table = pair_table(robots[i], robots[j])?
-            let cost = pair_distance(table, 0, 0)
+            let cost = pair_distance(p.tables[k], 0, 0)
             assert cost == forward([rooms[i].clone(), rooms[j].clone()])
-            if cost > bound { bound = cost }
+            k += 1
         }
     }
     let exact = forward(rooms)
     assert bound <= exact
+    for tie in [Tie.Deeper, Tie.Shallower] {
+        let answer = try {
+            astar(robots.view_of(), p, tie)?.steps
+        } catch {
+            NoBroadcast {} => std.u64.MAX
+            _ => ?
+        }
+        if exact == std.u32.MAX {
+            assert answer == std.u64.MAX
+        } else {
+            assert answer == exact.to_u64()
+        }
+    }
     (bound, exact)
 }
 
@@ -87,7 +101,7 @@ test "all pairs can finish even when the triple cannot" {
     assert exact == std.u32.MAX
 }
 
-test "pair distances agree with forward search and never overestimate 512 triples" {
+test "pair bounds and both A* tie-breakers agree with forward BFS on 512 triples" {
     let rooms = ["@S##", "@#S#", ".@S#", ".@#S", "S@.#", "@..S", "S@##", "@S.#"]
     for a in rooms {
         for b in rooms {
@@ -119,4 +133,56 @@ test "a broadcast map rejects shared or unpaired shelters" {
         }
         assert rejected
     }
+}
+
+test "broadcasts multiply the three example minima" {
+    assert part_two(example())? == 11424
+}
+
+test "a shorter path can arrive after the first insertion" {
+    // A visited set closed on insertion gives 15 steps here.
+    let input = """
+        ##@#@S.#..@
+        ..S#.#.#...
+        #..#.#.#S.#
+        """
+    let rows = std.text.lines_views(input)
+    let robots = robots_for(rows.view_of())?
+    let p = patterns(robots.view_of())?
+    let result = astar(robots.view_of(), p, .Deeper)?
+    assert result.steps == 13
+    assert result.stale > 0
+}
+
+test "one robot needs no pairs and a pair needs no A* expansions" {
+    assert part_two("@..S")? == 3
+    let rows = std.text.lines_views("@.S#@S")
+    let robots = robots_for(rows.view_of())?
+    let p = patterns(robots.view_of())?
+    let result = astar(robots.view_of(), p, .Deeper)?
+    assert result.steps == 2
+    assert result.expanded == 0
+    let impossible = try {
+        let _ = part_two("@S#S@")?
+        false
+    } catch {
+        NoBroadcast {} => true
+        _ => ?
+    }
+    assert impossible
+}
+
+test "all 64 state bits can be used and an extra bit fails before packing" {
+    let input = ""
+    for _ in 0..64 { input.push("@S#") }
+    assert part_two(input)? == 1
+    input.push("@S")
+    let overflow = try {
+        let _ = part_two(input)?
+        false
+    } catch {
+        std.Overflow {} => true
+        _ => ?
+    }
+    assert overflow
 }
