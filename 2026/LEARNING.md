@@ -587,15 +587,60 @@ every other part of a valid example.
 
 *Blood 0.0.25 · [Circuit repair](README.md#day-9--peaceful-parlor) · [Play Continuity](README.md#continuity)*
 
-In [Part 2](day09/part_two.blood), joining two paths can force a move
-at their far ends. In [Continuity](day09/continuity/panel.blood), we
-gave the player one more clue. Each tile keeps its shape when rotated.
-That makes a row-by-row uniqueness proof possible. The north and west
-contacts determine at most one orientation for each shape.
+**What changed five tiles away?** Part 1 [deduces a trace](day09/trace.blood)
+from two four-bit masks, one for required connections and one for blocked
+directions. A repaired tile can only change its four neighbours' clues.
+The [stack](day09/solver.blood) and queue reached the same fixed point
+as repeated scans. Each tile enters the worklist at most once.
 
-Our [generator](day09/continuity/generator.blood) uses that proof to set
-an exact par. On the 5 × 3 board, forcing moves saved 400 recursive calls
-across 128 seeds but took about the same time as degree pruning alone.
+In the [larger example](day09/part_two_tests.blood), we joined paths of
+79 and 13 tiles. Connecting their far ends would have closed a 92-tile
+loop, stranding six other tiles.
+One endpoint was five steps from the repair. Its four neighbours were
+unchanged, yet its orientation was now forced. [Union-find](day09/union_find.blood)
+turns that global fact into one more blocked direction for the same
+deduction function. On the real board, [Part 2](day09/part_two.blood)
+filled all 1,989 gaps in ten passes without guessing. A board that stalls
+returns `Unresolved`.
+
+**Could a solver that did nothing pass?** Every recovered tile would be
+correct, and both scan orders would agree. Our [generator for damaged
+rings](day09/solver_tests.blood) always erases a corner we know must be
+recovered. We also enumerate all six shapes for each remaining gap to
+check that the solver really reached a local fixed point.
+
+**What should the GPU interpolate?** In [Continuity](README.md#continuity),
+the four corners of a square are all equally far from its centre.
+Interpolating their distances would give that same distance everywhere.
+Instead, our [WGSL vertex shader](day09/continuity/circuit.wgsl) rotates
+local coordinates. Rotation at a fixed angle is linear, so the rasterizer
+can interpolate those. The fragment shader then measures distance and
+shades the copper. A [pixel test](day09/continuity/capture.blood.in)
+at 110 ms caught a mutation that jumped straight to the final angle.
+
+**When does a draw see a write?** Blood's linear types make us present
+or discard each acquired frame. GPU completion is a separate question.
+On Metal, [bgpu stages writes](https://github.com/Joseluk/bgpu/blob/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd/pkg/bgpu-core/queue/write.blood)
+and submits them before the recorded draws. Our two-triangle experiment
+wrote red and then blue to one offset. Both triangles came out blue.
+Separate dynamic offsets worked, with 256-byte alignment on our device.
+The game binds one storage array and indexes 16-byte records by instance.
+
+**Why does a generated puzzle have exactly one solution?** We gave the
+player a clue the Advent puzzle withholds. A switch keeps its shape
+when rotated. In row-major order, the north and west contacts determine
+at most one orientation for a straight or elbow, up to a half turn for a
+straight. A [generated Hamiltonian path](day09/continuity/generator.blood)
+proves existence. Rotating distinct tiles once gives an exact par, which
+an [independent test](day09/continuity/generator_tests.blood) recovers
+from the scrambled board alone.
+
+**How much work did pruning save?** Every strategy used the same
+pre-shuffled neighbour order. A `u64` holds the remaining cells, so a
+recursive call gets its own mask and can overwrite the unused tail of the
+route. On 5 × 3, forcing moves saved 400 recursive calls across 128 seeds
+but took about the same time as degree pruning alone. We kept the simpler
+rule and the [five-way benchmark](day09/continuity/route_bench.blood).
 
 **Question to keep.** If two levels take the same minimum number of turns,
 what makes one harder to solve?
@@ -637,9 +682,10 @@ libraries support when we get there.
   device loss and check which illegal state transitions fail to compile.
 - Try WebGPU and WGSL for a simulation. Keep a small CPU reference for
   differential tests. Can positions stay on the GPU between steps?
-- Extend the capsule shader into signed distance fields, procedural
-  textures or ray marching. Try a playable scene with shared Blood
-  simulation and controls adapted to each host.
+- Day 9 used distance fields and procedural materials in a native game.
+  We also compared an offscreen frame through Metal and Deno's WebGPU.
+  A browser host would still need input, presentation and its own tests.
+  Ray marching remains open.
 - Move into 3D with a camera, perspective projection, a depth buffer,
   normals and lighting. Compare the interactive pipeline with Bloodshot.
 

@@ -896,6 +896,10 @@ the typo that exposed a test gap and the arithmetic change no test can detect.
 
 ## Day 9 · Peaceful Parlor
 
+The [Day 9 retrospective](LEARNING.md#day-9--peaceful-parlor) follows a
+deduction across the board, a rotation through the GPU and a proof that
+each generated puzzle has a unique solution.
+
 `blood run advent.day09.main --release` prints both scores, using
 the example until you download the input. The [solver](day09/solver.blood)
 pushes newly repaired tiles onto a stack. Each tile changes at most once
