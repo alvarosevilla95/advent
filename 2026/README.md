@@ -1197,3 +1197,33 @@ and 169 from the shelters. In this same run, Part 2 including parsing
 and excluding file I/O went from 32.51 ms to 10.55 ms. The tests compare
 all five strategies against an independent forward BFS on all 1,936
 ordered pairs of connected 2 × 2 rooms with distinct starts and goals.
+
+### Two bits or one byte per state?
+
+The [Labels trait](day10/pair_search.blood) lets the same BFS use either
+layout. A claim returns the previous label and writes only to an unseen
+state. Four two-bit labels share a byte. For state `id`, the byte index
+is `id >> 2` and the shift is `2 * (id & 3)`. The zero check lets us
+set the new bits with OR without disturbing the other three labels.
+
+Run `blood run advent.day10.compare.main --release` to compare the layouts.
+In a separate experiment we alternated their order for eight paired runs
+of 31 samples each on the M5 Max with Blood 0.0.25. Both searches took
+454 steps and expanded 529,982 states.
+
+| Layout | Label storage | Region 5 median |
+| --- | ---: | ---: |
+| One byte | 1,324,801 bytes | 7.512 ms |
+| Two bits | 331,201 bytes | 7.956 ms |
+
+The byte version won all eight pairs and remains the default. Both arrays
+exceed the reported 64 or 128 KiB L1 data caches and fit within the shared
+8 or 16 MiB L2 capacity. A 128-byte line holds 128 or 512 labels, but that
+density helps only when nearby states are accessed.
+
+Replaying the 2,119,954 neighbour probes with a line-aligned array,
+we counted distinct label lines separately in each layer. Summing those
+counts gave 205,889 for bytes and 162,079 for packed labels. That models
+the access pattern, excluding initialization. Hardware misses depend on
+reuse, eviction, alignment and the other data competing for space.
+The packed ARM64 code also needs shifts and masking to extract a label.

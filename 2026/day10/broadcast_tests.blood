@@ -230,6 +230,13 @@ priv fn check_pair(rooms: [str; 2]) fails { InvalidRegion, NotIsolated, std.Over
             _ => ?
         }
         assert cost == exact.to_u64()
+        let packed = try {
+            pair_bfs_with<PackedLabels>(robots[0], robots[1], policy)?.steps
+        } catch {
+            NoBroadcast {} => std.u32.MAX_U64
+            _ => ?
+        }
+        assert packed == cost
     }
     let cost = try {
         pair_astar(robots.view_of())?.steps
@@ -269,4 +276,19 @@ test "two bottom-right corners have eight incoming edges from seven states" {
     }
     assert edges == 8
     assert states.count_ones() == 7
+}
+
+test "packed claims preserve neighbours and the first side at a byte boundary" {
+    assert Labels.bytes<PackedLabels>(4) == 1
+    assert Labels.bytes<PackedLabels>(5) == 2
+    let seen = [0u8; 2]
+    let sides = [START_SIDE, GOAL_SIDE, GOAL_SIDE, START_SIDE, GOAL_SIDE]
+    for i in [3u64, 4, 0, 2, 1] {
+        assert Labels.claim<PackedLabels>(mut seen, i, sides[i]) == 0
+    }
+    for i in 0..5 {
+        let other = if sides[i] == START_SIDE { GOAL_SIDE } else { START_SIDE }
+        assert Labels.claim<PackedLabels>(mut seen, i, other) == sides[i]
+        assert Labels.claim<PackedLabels>(mut seen, i, sides[i]) == sides[i]
+    }
 }

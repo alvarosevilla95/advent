@@ -132,11 +132,19 @@ priv fn compare_pair(robots: [Robot], expected: u64)
         let label = match policy {
             .Backward => "reverse BFS"
             .Forward => "forward BFS"
-            .Smaller => "bidirectional BFS"
+            .Smaller => "bidirectional BFS (1 byte)"
         }
         let s = pair_bfs(robots[0], robots[1], policy)?
         std.sys.Stdio.write_out("$label  ${s.expanded} expanded  ${s.forward_layers} forward layers  ${s.steps - s.forward_layers} backward layers\n")?
-        report(label, expected, { => pair_bfs(robots[0], robots[1], policy)?.steps })?
+        report(label, expected, { => pair_bfs_with<ByteLabels>(robots[0], robots[1], policy)?.steps })?
+        if policy is .Smaller {
+            let packed = pair_bfs_with<PackedLabels>(robots[0], robots[1], policy)?
+            assert packed.expanded == s.expanded
+            assert packed.forward_layers == s.forward_layers
+            report("bidirectional BFS (2 bits)", expected, { =>
+                pair_bfs_with<PackedLabels>(robots[0], robots[1], policy)?.steps
+            })?
+        }
     }
     let result = pair_astar(robots)?
     std.sys.Stdio.write_out("A*  ${result.expanded} expanded  ${result.stale} stale\n")?
