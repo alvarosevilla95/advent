@@ -108,6 +108,13 @@ priv fn astar(robots: [Robot], p: Patterns, tie: Tie) -> SearchResult
 priv fn astar_with(robots: [Robot], fields: [Field], goal: u64, tie: Tie,
     heuristic: (u64) -> u32) -> SearchResult fails { NoBroadcast, std.Overflow }
 {
+    trace_astar(robots, fields, goal, tie, heuristic, { _, _, _ => () })?
+}
+
+priv fn trace_astar(robots: [Robot], fields: [Field], goal: u64, tie: Tie,
+    heuristic: (u64) -> u32, relax: (u64, u64, u64) -> ()) -> SearchResult
+    fails { NoBroadcast, std.Overflow }
+{
     let h = heuristic(0)
     if h == std.u32.MAX { fail NoBroadcast {} }
 
@@ -126,11 +133,14 @@ priv fn astar_with(robots: [Robot], fields: [Field], goal: u64, tie: Tie,
         if node.state == goal { return SearchResult { steps: node.g, expanded, stale } }
         expanded += 1
         let g = node.g.checked_add(1)?
-        for state in neighbours(robots, fields, node.state) {
+        let next = neighbours(robots, fields, node.state)
+        for d in 0..4 {
+            let state = next[d]
             if g >= (best.get(state) ?? std.u64.MAX) { continue }
             let remaining = heuristic(state)
             if remaining == std.u32.MAX { continue }
             best.insert(state, g)
+            relax(state, node.state, d)
             open.push(entry(state, g, remaining, tie)?)
         }
     }

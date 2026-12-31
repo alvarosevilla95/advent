@@ -1,0 +1,83 @@
+namespace advent.day10
+
+// Frame zero contains the starts in reading order. Each subsequent frame
+// adds one row of 'count' flat indices into the original, unpadded grid.
+priv struct Replay {
+    width: u64
+    height: u64
+    grid: Vec<u8>
+    commands: Vec<u64>
+    positions: Vec<u64>
+    count: u64
+}
+
+// For two robots the heuristic is exact. Following the deepest equal-f
+// candidate walks a shortest route through the pair table.
+priv fn shortest_broadcast(robots: [Robot]) -> Vec<u64> fails { NoBroadcast, std.Overflow } {
+    let p = patterns(robots)?
+    let parents = Map.new<u64, (u64, u64)>()
+    let result = trace_astar(robots, p.fields.view_of(), p.goal, .Deeper,
+        { state => estimate(p, state) },
+        { state, previous, d => parents.insert(state, (previous, d)) })?
+    let commands = Vec.with_capacity<u64>(result.steps)
+    let at = p.goal
+    while at != 0 {
+        let .Ok(edge) = try { parents.get(at)? } else { fail NoBroadcast {} }
+        commands.push(edge.1)
+        at = edge.0
+    }
+    commands.reverse()
+    commands
+}
+
+// Run the witness against the ASCII grid, independently of the packed IDs.
+priv fn walk(grid: [u8], width: u64, at: u64, d: u64) -> u64 {
+    let next = match d {
+        0 => if at >= width { at - width } else { at }
+        1 => if (at + 1) % width != 0 { at + 1 } else { at }
+        2 => if at + width < grid.len() { at + width } else { at }
+        _ => if at % width != 0 { at - 1 } else { at }
+    }
+    if grid[next] == '#' { at } else { next }
+}
+
+priv fn replay(rows: [view str]) -> Replay fails { InvalidRegion, NotIsolated, NoBroadcast, std.Overflow } {
+    let robots = robots_for(rows)?
+    let commands = shortest_broadcast(robots.view_of())?
+    let count = robots.len()
+    let width = rows[0].len()
+    let height = rows.len()
+    let grid = Vec.with_capacity<u8>(width * height)
+    let positions = Vec.with_capacity<u64>((commands.len() + 1).checked_mul(count)?)
+    for row in rows {
+        for x in 0..width {
+            let tile = row.byte(x)
+            if tile == '@' { positions.push(grid.len()) }
+            grid.push(tile)
+        }
+    }
+    for d in commands {
+        let start = positions.len() - count
+        for i in 0..count {
+            let dest = walk(grid.view_of(), width, positions[start + i], d)
+            positions.push(dest)
+        }
+    }
+    for i in (positions.len() - count)..positions.len() {
+        if grid[positions[i]] != 'S' { fail NoBroadcast {} }
+    }
+    Replay { width, height, grid: move grid, commands: move commands, positions: move positions, count }
+}
+
+priv fn replays(input: str) -> Vec<Replay> fails { InvalidRegion, NotIsolated, NoBroadcast, std.Overflow } {
+    let rows = std.text.lines_views(input)
+    if rows.len() == 0 { fail InvalidRegion {} }
+    let results: Vec<Replay> = []
+    let start = 0u64
+    while start < rows.len() {
+        let end = region_end(rows.view_of(), start)?
+        results.push(replay(rows.view_of()[start..end])?)
+        start = end + 1
+    }
+    results
+}
