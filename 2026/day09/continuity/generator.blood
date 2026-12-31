@@ -1,6 +1,6 @@
 namespace advent.day09.continuity
 
-priv enum Pruning { None, Connectivity }
+priv enum Pruning { None, Connectivity, Degree, Both }
 
 priv struct Grid {
     width: u64
@@ -15,7 +15,7 @@ priv struct Grid {
 priv struct Search {
     route: [u64; 64] = [0; 64]
     calls: u64 = 0
-    cuts: u64 = 0
+    floods: u64 = 0
 }
 
 priv fn grid(width: u64, height: u64, seed: u64) -> Grid
@@ -38,16 +38,37 @@ priv fn grid(width: u64, height: u64, seed: u64) -> Grid
     g
 }
 
-// A BFS layer fits in a single word. Grow out from OUT through the cells
-// still available to the path. Mask horizontal steps that would wrap rows.
+// Each mask marks the destinations of one step. Exclude horizontal row
+// wrap and avoid a full-word shift on a 64 x 1 board.
+@inline
+priv fn spread(g: Grid, cells: u64) -> (u64, u64, u64, u64) {
+    let east = (cells << 1) & ~g.first_col
+    let west = (cells >> 1) & ~g.last_col
+    if g.width == 64 { return (east, west, 0, 0) }
+    (east, west, cells >> g.width, cells << g.width)
+}
+
+// The unfinished path starts at head and ends at OUT. Each needs one
+// neighbour. Every other tile must have both a way in and a way out.
+priv fn enough_neighbours(g: Grid, head: u64, remaining: u64) -> bool {
+    let available = remaining | (1u64 << head)
+    let (east, west, north, south) = spread(g, available)
+    let horizontal = east | west
+    let vertical = north | south
+    let one = horizontal | vertical
+    let two = (east & west) | (north & south) | (horizontal & vertical)
+    let interior = remaining ^ (1u64 << (g.count - 1))
+    (one & available) == available && (two & interior) == interior
+}
+
+// A BFS layer fits in a single word. Grow out from OUT through unvisited
+// cells only. Once we leave the head we cannot return to it.
 priv fn connected(g: Grid, remaining: u64) -> bool {
     let frontier = 1u64 << (g.count - 1)
     let unseen = remaining ^ frontier
     while unseen != 0 {
-        let east = (frontier << 1) & ~g.first_col
-        let west = (frontier >> 1) & ~g.last_col
-        let vertical = if g.width == 64 { 0u64 } else { (frontier << g.width) | (frontier >> g.width) }
-        frontier = (east | west | vertical) & unseen
+        let (east, west, north, south) = spread(g, frontier)
+        frontier = (east | west | north | south) & unseen
         if frontier == 0 { return false }
         unseen ^= frontier
     }
@@ -59,9 +80,12 @@ priv fn visit(g: Grid, mode: Pruning, mut search: Search, depth: u64, i: u64, re
     search.route[depth] = i
     if remaining == 0 { return i == g.count - 1 }
     if i == g.count - 1 { return false }
-    if mode is .Connectivity && !connected(g, remaining) {
-        search.cuts += 1
-        return false
+    if mode is .Degree | .Both {
+        if !enough_neighbours(g, i, remaining) { return false }
+    }
+    if mode is .Connectivity | .Both {
+        search.floods += 1
+        if !connected(g, remaining) { return false }
     }
     for step in g.moves[i] {
         if (step & remaining) == 0 { continue }
@@ -93,7 +117,7 @@ priv fn par_for(number: u64) -> u64 {
 
 priv fn level(number: u64) -> Panel {
     if number == 0 { return panel(false) }
-    let path = search_route(grid(COLS, ROWS, number), .Connectivity)
+    let path = search_route(grid(COLS, ROWS, number), .Degree)
     let p = Panel { solo: false, level: number }
     let order: [u64; 15] = [0; 15]
     for k in 0..COUNT {

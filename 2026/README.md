@@ -996,9 +996,11 @@ Set `MTL_DEBUG_LAYER=1` for Metal validation.
 The first board is handcrafted. Each press of N advances a deterministic
 sequence of 5 × 3 puzzles. The [generator](day09/continuity/generator.blood)
 uses randomized depth-first search to visit every tile exactly once from
-IN to OUT. After each step a breadth-first flood from OUT checks that
-all unvisited cells still connect. The flood represents a whole layer in
-one `u64`, so the search supports up to 64 cells. At least one dimension
+IN to OUT. It checks the remaining degrees after each step. The head and
+OUT need one neighbour each. Every interior tile needs two. Count the
+head as available because the next tile can still enter from it.
+Four shifted masks check the whole board in parallel using one bit per
+cell in a `u64`. This limits the search to 64 cells. At least one dimension
 must be odd for opposite corners to admit a path.
 
 There are only eight such routes on this board, so routes can repeat.
@@ -1011,17 +1013,23 @@ elbow, up to a half turn for straights.
 
 Run `blood run advent.day09.continuity.compare.main --release` to
 [compare the searches](day09/continuity/route_bench.blood). Each seed
-shuffles the neighbour order once per cell before recursion. The two
-searches must return the same route. Times include shuffling and exclude
+shuffles the neighbour order once per cell before recursion. The four
+searches must return the same route. BFS checks connectivity among
+unvisited cells, excluding the head because it cannot be revisited.
+The combined version checks degree first. Times include shuffling and exclude
 scrambling and rendering. Each sample generates 128 routes (seeds 0–127).
 Reported times are the median of five 31-sample release medians divided by
 128, on the M5 Max with Blood 0.0.25.
 
-| Board | DFS | DFS with connectivity check | Recursive calls across all seeds, before → after |
-| --- | ---: | ---: | ---: |
-| 1 × 15 | 154.9 ns | 197.4 ns | 1,920 → 1,920 |
-| 3 × 3 | 152.1 ns | 152.7 ns | 2,280 → 1,744 |
-| 5 × 3 | 382.4 ns | 261.2 ns | 12,130 → 3,912 |
-| 5 × 4 | 2.041 µs | 0.528 µs | 79,941 → 10,854 |
-| 5 × 5 | 18.361 µs | 1.705 µs | 623,736 → 27,926 |
-| 6 × 5 | 154.904 µs | 9.425 µs | 6,399,835 → 110,353 |
+| Board | Plain DFS | BFS | Degree | Degree then BFS |
+| --- | ---: | ---: | ---: | ---: |
+| 1 × 15 | 167.0 ns | 215.3 ns | 174.7 ns | 221.7 ns |
+| 3 × 3 | 160.5 ns | 162.8 ns | 142.8 ns | 153.1 ns |
+| 5 × 3 | 418.1 ns | 282.4 ns | 202.2 ns | 226.3 ns |
+| 5 × 4 | 2,250.1 ns | 589.5 ns | 254.8 ns | 294.8 ns |
+| 5 × 5 | 20,032.7 ns | 1,670.1 ns | 336.6 ns | 377.6 ns |
+| 6 × 5 | 174,202.5 ns | 9,949.1 ns | 426.5 ns | 466.6 ns |
+
+On 5 × 3, adding BFS to degree pruning saved 182 recursive calls across
+128 seeds but took 1,860 floods. Degree alone was faster on this board.
+Neither check detects every dead end, so DFS still backtracks.

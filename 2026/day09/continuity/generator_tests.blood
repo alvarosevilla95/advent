@@ -20,8 +20,59 @@ priv fn check_route(g: Grid, path: Search) {
 test "a single cell and a full word work along either axis" {
     for (w, h) in [(1u64,1u64), (1,64), (64,1)] {
         let g = grid(w, h, 42)
-        check_route(g, search_route(g, .Connectivity))
+        check_route(g, search_route(g, .Both))
     }
+}
+
+test "the last interior cell can use the head and OUT as its two neighbours" {
+    let g = grid(3, 1, 0)
+    assert enough_neighbours(g, 0, 0b110)
+    assert enough_neighbours(g, 1, 0b100)
+    assert !enough_neighbours(g, 0, 0b100)
+}
+
+// Independent of the shifts in spread. Count adjacent cells by coordinates.
+priv fn degrees_3x3(head: u64, available: u64) -> bool {
+    for i in 0..9u64 {
+        if (available & (1u64 << i)) == 0 { continue }
+        let degree = 0u64
+        for j in 0..9u64 {
+            if (available & (1u64 << j)) == 0 { continue }
+            let dx = (i % 3).to_i64() - (j % 3).to_i64()
+            let dy = (i / 3).to_i64() - (j / 3).to_i64()
+            if dx * dx + dy * dy == 1 { degree += 1 }
+        }
+        let needed = if i == head || i == 8 { 1u64 } else { 2u64 }
+        if degree < needed { return false }
+    }
+    true
+}
+
+test "bit-parallel degrees agree with all 1024 head and gap choices on 3x3" {
+    let g = grid(3, 3, 0)
+    for head in 0..8u64 {
+        let bit = 1u64 << head
+        for available in 256..512u64 {
+            // Bit 8 (OUT) is set throughout this range.
+            if (available & bit) == 0 { continue }
+            assert enough_neighbours(g, head, available ^ bit) == degrees_3x3(head, available)
+        }
+    }
+}
+
+test "connectivity and degree reject different dead ends" {
+    // On 3x3, visit 0 -> 1 -> 4. Tile 2 can only reach tile 5.
+    let a = grid(3, 3, 0)
+    let dead_end = 0b111_101_100u64
+    assert connected(a, dead_end)
+    assert !enough_neighbours(a, 4, dead_end)
+
+    // On 5x3, visit 0 -> 1 -> 2 -> 3 -> 4 -> 9 -> 8 -> 13.
+    // OUT is reachable from the head but disconnected from the other gaps.
+    let b = grid(5, 3, 0)
+    let split = 0b10111_00111_00000u64
+    assert enough_neighbours(b, 13, split)
+    assert !connected(b, split)
 }
 
 test "the flood cannot cross from the right edge to the next row" {
@@ -37,10 +88,12 @@ test "pruning preserves the first path for the same neighbour order" (seed: u64,
     let h = 1 + t.pick(4)
     let g = grid(w, h, t.pick(100000))
     let plain = search_route(g, .None)
-    let pruned = search_route(g, .Connectivity)
-    check_route(g, pruned)
-    assert plain.route == pruned.route
-    assert pruned.calls <= plain.calls
+    check_route(g, plain)
+    for mode in [Pruning.Connectivity, .Degree, .Both] {
+        let pruned = search_route(g, mode)
+        assert plain.route == pruned.route
+        assert pruned.calls <= plain.calls
+    }
 }
 
 // Solve from shapes alone. Ignore the generator's witness and scramble order.
@@ -76,17 +129,20 @@ test "every generated level has its advertised minimum number of turns" (seed: u
 test "the 5 by 3 seed corpus exercises pruning and reaches all eight routes" {
     let routes = Set.new<u64>()
     let saved = 0u64
+    let avoided = 0u64
     for seed in 0..128u64 {
         let g = grid(COLS, ROWS, seed)
         let plain = search_route(g, .None)
-        let pruned = search_route(g, .Connectivity)
+        let pruned = search_route(g, .Both)
         assert plain.route == pruned.route
         saved += plain.calls - pruned.calls
+        avoided += search_route(g, .Connectivity).floods - pruned.floods
         // Four bits per index give a collision-free key for these 15 tiles.
         let key = 0u64
         for i in 0..COUNT { key = (key << 4) | pruned.route[i] }
         let _ = routes.insert(key)
     }
     assert saved > 0
+    assert avoided > 0
     assert routes.len() == 8
 }
