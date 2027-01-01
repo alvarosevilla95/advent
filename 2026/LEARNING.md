@@ -742,6 +742,76 @@ sequence together. The following experiments ran separately on the M5 Max.
   The local experiment notes and runners remain under
   `.blood/optimisation-95ef6dc/` and `.blood/day10/sub-ms-88c2dd0/`.
 
+### Day 11 · Sprawling Warehouse
+
+*Blood 0.0.25 · [Run the warehouse program](README.md#day-11--sprawling-warehouse)*
+
+**Who owns the source?** The [lexer](day11/lexer.blood) borrows a
+`view str`. Tokens carry half-open byte spans. Blood tracked that borrow
+through the [parser](day11/parser.blood) and rejected a parser returned
+from a function that owned its source locally. The finished instructions
+contain only numbers and enum tags. We can discard the text and run the
+same program with different initial values.
+
+**Which error comes first?** With one token of lazy lookahead, the parser
+can reject the `=` in `if acc = hello` before lexing `hello`. Another
+surprise came from recovery. When the cached token is a newline, the
+lexer is already on the next line. Skipping to the next newline again
+loses an instruction. Blood [shrank that mistake](day11/parser_tests.blood)
+to `acc=acc+` followed by `acc=0-acc`.
+
+**What does an interval forget?** Starting in `[10,50]`, the instruction
+`acc = acc + 100 if acc < 30` leaves us in `[30,50]` or `[110,129]`.
+The single interval `[30,129]` is a sound approximation for proving a
+branch unreachable, but counting its members would include impossible
+values. Even the exact set of outputs forgets which inputs produced them.
+
+Part 2 gave us a reason to turn the analysis around. We wanted the
+weakest precondition for `acc == 2026`, the set of all starting values
+that make it true. We computed the [preimage](day11/preimage.blood)
+one instruction at a time. Going forwards, a threshold can split at most
+one of our disjoint intervals. Backwards, three reflections can turn one target into
+eight isolated points. On our real program, just 116,298 intervals
+represented over 134 trillion inputs.
+
+**How do we check a count that large?** For the [interpreter](day11/interpreter_tests.blood)
+we chose the trace first, generated source that would produce it and
+checked every prefix. For the [reverse solvers](day11/preimage_tests.blood)
+we bounded the target and each operand by four in magnitude. Eight
+instructions put every possible predecessor in `[-36,36]`. That let us
+check membership exhaustively for each generated program. After we made
+a strict bound inclusive, Blood shrank the failure to `acc = -1 - acc if acc < 1`
+with target `-2`. The only candidate for the taken branch is 1, which
+makes the guard false.
+
+**Question to keep.** When can we fuse two arithmetic instructions
+without changing which inputs overflow? Try adding one and subtracting
+one at `i64.MAX` before trusting an algebraic simplification.
+
+#### After Advent · A compiler in Blood
+
+Build a small language of our own. Keep the Day 11 interpreter as a
+reference for the first experiments. The following are project ideas,
+starting with one expression we can trace through every stage.
+
+1. **Language and diagnostics.** Add nested expressions with a Pratt
+   parser. Compare a recursive `Box` AST with nodes indexed in an arena.
+   Render spans, recover from multiple errors, then add names, types and
+   functions as we need them.
+2. **Optimization.** Start with two adjacent warehouse instructions.
+   Test affine simplification, constant propagation, range analysis and
+   dead code elimination against the original interpreter, including
+   failure cases. Later, try control-flow graphs and SSA.
+3. **Execution.** Compare an interpreter, bytecode and generated Blood.
+   Explore a small ARM64 JIT after checking Blood's FFI and macOS
+   executable-memory requirements. Measure compilation time separately
+   from execution time. Keep generated programs and shrunk counterexamples
+   useful across backends.
+4. **Compiler explorer.** Follow a selected expression from source span
+   to tokens, tree, IR, optimization passes and machine instructions.
+   Step through execution and show how each pass changes the program.
+   Revisit [sharing a native and web app](#one-app-on-native-and-web).
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and

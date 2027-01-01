@@ -1290,3 +1290,50 @@ region. To inspect one with FFmpeg, run
 ffmpeg -f rawvideo -pixel_format rgba -video_size 1536x960 \
   -i .blood/day10/relay/frame-0.rgba -frames:v 1 .blood/day10/relay/start.png
 ```
+
+## Day 11 · Sprawling Warehouse
+
+Run these from `2026` in the development shell. The [entry point](day11/main.blood)
+uses the example when `inputs/day11.txt` is absent. The example prints
+`3545` and `40`, one per line.
+
+```sh
+blood run advent.day11.main --release
+blood test day11 --skip-tag vm --engine native --release
+blood test day11 --tag vm --engine vm --seeds 1000
+```
+
+The [lexer](day11/lexer.blood) scans ASCII bytes on demand. The
+[recursive descent parser](day11/parser.blood) accepts one instruction
+per line and reports the first error with a byte span. It parses a
+literal's magnitude as `u64` so that `-9223372036854775808` is valid.
+Both parts use the same vector of instructions.
+
+- **Part 1** runs the [interpreter](day11/interpreter.blood) from 2026.
+  It checks the guard before doing arithmetic. A skipped operation cannot
+  overflow. The [trace tests](day11/interpreter_tests.blood) exercise the
+  lexer, parser and interpreter together.
+- **Part 2** starts at the singleton `[2026,2026]`. The [reverse solver](day11/preimage.blood)
+  finds the inputs that reach those outputs. For each instruction it
+  inverts the arithmetic on the taken branch and keeps the output unchanged
+  on the skipped branch. It intersects each result with the corresponding
+  guard on the input.
+
+For example, reversing `acc = acc + 10 if acc < 25` from `[20,50]` yields
+`[10,24]` on the taken branch and `[25,50]` on the skipped branch. They
+join into `[10,50]`. The two branches occupy opposite sides of the
+threshold, so we can emit the lower one first. For `X - acc`, visiting
+intervals in reverse order keeps the result sorted.
+
+The [tests](day11/preimage_tests.blood) retain an individual-value solver
+for small programs. The real result occupies 116,298 inclusive intervals.
+One local release benchmark on the M5 Max with Blood 0.0.25 measured
+1.19 ms for Part 2 alone (31-sample median, excluding parsing and file I/O).
+Interval counts can still grow exponentially on other programs.
+
+The solver uses checked `i64` arithmetic for endpoints and counts in
+`u64`. Each reverse step increases the magnitude by at most the absolute
+value of its operand. Adding those magnitudes to 2026 bounds every
+candidate on our input by 220,700,228,671,678, safely inside `i64`.
+See the [Day 11 retrospective](LEARNING.md#day-11--sprawling-warehouse)
+for the verification strategy and the compiler project we saved for later.
