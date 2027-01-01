@@ -1,5 +1,15 @@
 namespace advent.day12
 
+priv fn read_frame(d: bgpu.Device, target: bgpu.Texture, pixels: bgpu.Buffer) -> Vec<u8>
+    needs { Graphics } fails { bgpu.Error }
+{
+    let encoder = d.create_command_encoder()
+    encoder.copy_texture_to_buffer(.{ texture: target },
+        .{ buffer: pixels, layout: .{ bytes_per_row: .Some(4*target.size().width) } }, target.size())
+    let _ = d.submit([encoder.finish()])
+    d.read_buffer(pixels)?
+}
+
 priv fn capture(source: str, plan: Schematic, j: Journey)
     needs { Graphics, std.sys.Fs } fails { bgpu.Error, std.sys.IoError }
 {
@@ -21,11 +31,7 @@ priv fn capture(source: str, plan: Schematic, j: Journey)
         p.camera.goal = n.to_f64()
         move_camera(mut p.camera, j, p.step, 4.0)
         draw(d,mut r,output,1536,960,plan,j,p,2.0)
-        let encoder = d.create_command_encoder()
-        encoder.copy_texture_to_buffer(.{ texture: target },
-            .{ buffer: pixels, layout: .{ bytes_per_row: .Some(6144) } }, target.size())
-        let _ = d.submit([encoder.finish()])
-        let rgba = d.read_buffer(pixels)?
+        let rgba = read_frame(d,target,pixels)?
         let gold = 0u64
         for y in 100..840u64 {
             for x in 60..800u64 {
@@ -38,15 +44,101 @@ priv fn capture(source: str, plan: Schematic, j: Journey)
     }
 }
 
+// At 768 px a 3-unit stroke covers just 0.9 half-resolution texels.
+// Sweep one mask texel in eighths, keeping the pitch exactly 15 texels.
+priv fn check_lines(d: bgpu.Device, mut r: Renderer)
+    needs { Graphics, std.sys.Stdio } fails { bgpu.Error, std.sys.IoError }
+{
+    let target = d.create_texture(size: .{ width: 768, height: 480 }, format: .Rgba8Unorm,
+        usage: bgpu_types.TextureUsages.RENDER_ATTACHMENT | bgpu_types.TextureUsages.COPY_SRC)
+    let output = d.create_view(target)
+    let pixels = d.create_buffer(size: 768 * 480 * 4,
+        usage: bgpu_types.BufferUsages.COPY_DST | bgpu_types.BufferUsages.MAP_READ)
+    let panel: Vec<f32> = []
+    rect(mut panel,0.0,0.0,1280.0,800.0,0,1.0)
+    for i in 0..9u64 {
+        let y = 150.0 + i.to_f32()*(50.0+1.0/2.4)
+        sprite(mut panel,193.0,y-7.0,300.0,14.0,4.0,1.5)
+    }
+    let lines = Traversal { path_start: 1, path_quads: 9 }
+    upload(d,mut r,768,480,2.0,panel)
+    render_pass(d,r,output,10,lines,.None)
+    let rgba = read_frame(d,target,pixels)?
+    // Subtract the same sharp cores so the sum measures the added halo.
+    let saved = r.effect
+    r.effect = .None
+    render_pass(d,r,output,10,lines,.None)
+    r.effect = saved
+    let plain = read_frame(d,target,pixels)?
+    let low = std.u64.MAX
+    let high = 0u64
+    for i in 0..9u64 {
+        let sum = 0u64
+        for y in (79+30*i)..(103+30*i) {
+            let offset = (768*y+200)*4
+            sum += rgba[offset].to_u64()-plain[offset].to_u64()
+        }
+        low = std.num.min(low,sum)
+        high = std.num.max(high,sum)
+    }
+    std.sys.Stdio.write_out("Thin stroke halo range $low..$high\n")?
+    // Allow for R8 quantization and the foreground core covering the halo.
+    assert low > 0 && high*4 <= low*5
+}
+
+// Check the blur after timing. An isolated point must spread along both
+// axes and the diagonal. A missing pass or a stale mask fails this check.
+priv fn check_bloom(d: bgpu.Device, mut pipelines: [Renderer], plan: Schematic, j: Journey)
+    needs { Graphics, std.sys.Fs } fails { bgpu.Error, std.sys.IoError }
+{
+    let target = d.create_texture(size: .{ width: 1536, height: 960 }, format: .Rgba8Unorm,
+        usage: bgpu_types.TextureUsages.RENDER_ATTACHMENT | bgpu_types.TextureUsages.COPY_SRC)
+    let output = d.create_view(target)
+    let pixels = d.create_buffer(size: 1536 * 960 * 4,
+        usage: bgpu_types.BufferUsages.COPY_DST | bgpu_types.BufferUsages.MAP_READ)
+    let panel: Vec<f32> = []
+    rect(mut panel,0.0,0.0,1280.0,800.0,0,1.0)
+    sprite(mut panel,351.0,383.0,14.0,14.0,4.0,2.5)
+    let one = Traversal { path_start: 1, path_quads: 1 }
+    let p = player(j)
+    let names = ["glow", "full", "half"]
+    for i in 0..3u64 {
+        let name = names[i]
+        for depth in [55u64,900] {
+            p.camera.goal = depth.to_f64()/100.0
+            move_camera(mut p.camera,j,p.step,4.0)
+            draw(d,mut pipelines[i],output,1536,960,plan,j,p,2.0)
+            let frame = read_frame(d,target,pixels)?
+            std.sys.Fs.write(".blood/day12/workshop/bloom-$name-$depth.rgba",frame)?
+        }
+        if i == 0 { continue }
+        upload(d,mut pipelines[i],1536,960,2.0,panel)
+        render_pass(d,pipelines[i],output,2,one,.None)
+        let rgba = read_frame(d,target,pixels)?
+        let centre = (468u64*1536+429)*4
+        assert rgba[centre] > 240
+        for offset in [5u64,5*1536,4*1536+4] {
+            assert rgba[centre+4*offset] > 2
+        }
+        assert rgba[centre+4*20] == 0
+    }
+}
+
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let mode = std.sys.Env.arg(0) ?? ""
-    if mode != "" && mode != "--capture" && mode != "--smoke" && mode != "--sample" && mode != "--profile" && mode != "--profile-glow" {
-        std.sys.Stdio.eprintln("Usage: run.sh [--sample | --smoke | --capture | --profile | --profile-glow]")
+    let profiling = mode == "--profile" || mode == "--profile-glow" || mode == "--profile-bloom"
+    let blur = mode == "--bloom" || mode == "--profile-bloom" || mode == "--smoke-bloom"
+    let smoke = mode == "--smoke" || mode == "--smoke-bloom"
+    if mode != "" && mode != "--capture" && mode != "--sample" && !blur && !smoke && !profiling {
+        std.sys.Stdio.eprintln("Usage: run.sh [--sample | --smoke | --capture | --profile | --profile-glow | --profile-bloom | --bloom | --smoke-bloom]")
         return 2
     }
     provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null } {
         try {
             let source = std.sys.Fs.read_text("day12/workshop/chart.wgsl")?
+            if blur {
+                source.push(std.sys.Fs.read_text("day12/workshop/bloom.wgsl")?)
+            }
             let path = "inputs/day12.txt"
             let input = if mode != "--sample" && std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
             let plan = parse(input)?
@@ -57,10 +149,10 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             let tile = tile_at(j, probe)
             std.sys.Stdio.write_out("$last steps, ${j.routes.len()} shared routes, step $probe at ${tile.x},${tile.y}\n")?
             if mode == "--capture" { capture(source, plan, j)? }
-            else if mode == "--profile" || mode == "--profile-glow" {
-                profile(source, plan, j, mode == "--profile-glow")?
+            else if profiling {
+                profile(source, plan, j, mode)?
             }
-            else { play(source, plan, j, mode == "--smoke")? }
+            else { play(source, plan, j, smoke, blur)? }
             0u8
         } catch {
             bgpu_window.Error { message } => { std.sys.Stdio.eprintln(message); 1u8 }

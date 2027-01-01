@@ -36,6 +36,7 @@ priv struct Traversal {
     tested: u64 = 0
     culled: u64 = 0
     grid_quads: u64 = 0
+    path_start: u64 = 0
     path_quads: u64 = 0
 }
 
@@ -106,6 +107,7 @@ priv fn chart(mut out: Vec<f32>, plan: Schematic, j: Journey, camera: Camera, li
     let start = out.len()
     rooms(mut out,plan,j,viewport,world,plan.start,0,1.0,mut stats)
     let grid_end = out.len()
+    stats.path_start = grid_end/12
     stats.grid_quads = (grid_end-start)/12
     // The path stays legible below the scale of a room glyph. Blend two
     // adjacent approximations as the finer segments grow past one pixel.

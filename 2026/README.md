@@ -1489,3 +1489,40 @@ Compare the first two to measure the shading change. Compare the last two
 to measure the effect of reducing rasterized area while drawing the same
 line. The timings cover the entire pass. They cannot isolate how much
 of a change came from fragment execution, blending or other GPU work.
+
+#### A separable Gaussian halo
+
+```sh
+day12/workshop/run.sh --bloom
+day12/workshop/run.sh --smoke-bloom
+day12/workshop/run.sh --profile-bloom
+```
+
+The default viewer still draws a halo per path segment. The optional
+`--bloom` mode builds a single half-resolution halo for the whole route.
+The [render passes](day12/workshop/gpu.blood.in) use two single-channel
+textures covering just the square map. First draw the route mask into A.
+Read A horizontally into B, then read B vertically into A. Finally draw
+the grid, the blurred halo, the sharp route and the HUD in that order.
+
+The [shader](day12/workshop/bloom.wgsl) uses the same normalized 15 weights
+along each axis. Their outer product defines the 15 × 15 kernel, so each
+blurred texel costs 15 + 15 texture samples instead of 225. Half resolution
+means a quarter of the intermediate texels. Both versions use a standard
+deviation of 2.4 output pixels, with linear filtering for half-texel offsets.
+The original halo uses logical coordinates and an exponential falloff.
+Expect visual differences, especially at corners and at smaller scales.
+
+`--profile-bloom` compares `glow`, `full` and `half` in the same sweep format
+as `--profile-glow`. GPU timestamps bracket all four passes for bloom.
+`quads` and `upload_bytes` refer to the input geometry. Bloom draws the
+route twice and adds three textured quads. The CSV goes to
+`.blood/day12/workshop/bloom.csv`. After timing, the profiler saves raw
+1536 × 960 RGBA frames at depths 0.55 and 9, checks the spread of an
+isolated point, and moves a thin line through nine subpixel positions
+at 768 × 480 to check for brightness variation.
+
+On the M5 Max across three runs of 31 sweeps, half-resolution bloom beat
+the default at 14 of 181 depths at 1536 × 960, comparing median GPU times.
+At 768 × 480 the default won at every depth. The extra passes cost time
+even when the path is short.

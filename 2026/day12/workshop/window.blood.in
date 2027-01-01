@@ -52,7 +52,7 @@ priv fn check_controls(j: Journey) {
     assert !p.playing
 }
 
-priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool)
+priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool)
     needs { Graphics, bgpu_window.System, std.sys.Clock } fails { bgpu.Error, bgpu_window.Error }
 {
     if smoke { check_controls(j) }
@@ -73,7 +73,7 @@ priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool)
     let format = config.format.remove_srgb_suffix()
     config.view_formats = [format]
     surface.configure(device, config)
-    let r = renderer(device, format, source)?
+    let r = renderer(device, format, source, if blur { .Half } else { .Glow })?
     let p = player(j)
     let start = std.sys.Clock.now()
     let last = start

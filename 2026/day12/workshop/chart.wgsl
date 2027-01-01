@@ -15,14 +15,17 @@ fn project_quad(uv: vec2f, i: u32) -> Pixel {
 @vertex fn vertex(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Pixel {
     return project_quad(vec2f(f32(v%2u),f32(v/2u)),i);
 }
-// Profile only. Crop the rasterized rectangle while preserving the original
+// Crop the rasterized rectangle while preserving the original
 // distance field. The antialiased core reaches zero at radius + 0.45.
+fn tight_uv(q: Quad, uv: vec2f, fringe: f32) -> vec2f {
+    let inset = (7.0 - (q.color.x + fringe)) / q.rect.zw;
+    return mix(inset, vec2f(1)-inset, uv);
+}
 @vertex fn tight(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Pixel {
     let uv = vec2f(f32(v%2u),f32(v/2u));
     let q = quads[i];
     if u32(q.mask.z)==4u {
-        let inset = (7.0 - (q.color.x + 0.5)) / q.rect.zw;
-        return project_quad(mix(inset, vec2f(1)-inset, uv), i);
+        return project_quad(tight_uv(q,uv,0.5),i);
     }
     return project_quad(uv,i);
 }
@@ -30,6 +33,12 @@ fn hash(p: vec2f) -> f32 {
     let a = fract(vec3f(p.xyx)*vec3f(.1031,.103,.0973));
     let b = a + dot(a,a.yzx+33.33);
     return fract((b.x+b.y)*b.z);
+}
+fn route_distance(p: vec2f, size: vec2f) -> f32 {
+    return length(max(abs(p)-(size*.5-7.),vec2f(0)));
+}
+fn coverage(radius: f32, dist: f32) -> f32 {
+    return 1.-smoothstep(radius-.45,radius+.45,dist);
 }
 fn shade(f: Pixel, halo: bool) -> vec4f {
     let q = quads[f.index];
@@ -86,9 +95,8 @@ fn shade(f: Pixel, halo: bool) -> vec4f {
         return vec4f(col,q.color.a);
     }
     if kind==4u {
-        let a = max(abs(p)-(q.rect.zw*.5-7.),vec2f(0));
-        let dist = length(a);
-        let core = 1.-smoothstep(q.color.x-.45,q.color.x+.45,dist);
+        let dist = route_distance(p,q.rect.zw);
+        let core = coverage(q.color.x,dist);
         let ink = mix(vec3f(1,.37,.046),vec3f(1,.837,.42),core);
         if !halo { return vec4f(ink,core*q.color.a); }
         let glow = exp(-max(0.,dist-q.color.x)*.58);
