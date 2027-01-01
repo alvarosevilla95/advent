@@ -4,6 +4,10 @@ We're using Advent of Code to learn Blood, its standard library and the
 community growing around it. A frequency counter turned into a train moving
 across a terminal. That's the kind of detour worth taking.
 
+**All twelve days complete.** The [season retrospective](RETROSPECTIVE.md)
+looks back at the original questions, the projects and the experiments
+we want to pursue next. The notes below preserve what we knew each day.
+
 **At the start of a day**, sketch the puzzle solution first. Look through
 [ideas for later days](#ideas-for-later-days) for a question the puzzle
 could help answer. Some days the solver itself will be enough.
@@ -714,6 +718,10 @@ on paper and kept conventional depth in the renderer.
 lower bound before it costs more than the search it saves?
 
 #### After Advent · One millisecond for all twelve days
+
+**Update after Day 12.** The [whole-sequence benchmark](RETROSPECTIVE.md#the-millisecond-we-thought-day-10-had-cost-us)
+on the separate `perf/2026-solvers` branch met this target on our inputs.
+The earlier experiments below explain how we got there.
 
 Aim to finish both parts of all twelve days in under 1 ms on one thread.
 Load the inputs before timing, include parsing, share work between parts

@@ -5,8 +5,10 @@ code and WebAssembly. It checks types and ownership at compile time. A useful
 habit for these puzzles is to read a function signature as three questions.
 What does it return? Which services does it need? How can it fail?
 
-See [Advent of Blood](LEARNING.md) for what each puzzle taught us and
-experiments we'd like to try when the right puzzle comes along.
+Start with the [2026 retrospective](RETROSPECTIVE.md) for a tour of all
+twelve days, the one-millisecond experiment and what we'd build next.
+The [learning log](LEARNING.md) keeps the detailed experiments, failed
+predictions and open questions. Setup and run commands are below.
 
 ## Setup
 
