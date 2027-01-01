@@ -1,0 +1,12 @@
+Package {
+    name: "advent"
+    src: "."
+    entry: "advent.day12.main"
+    deps: [
+        Dep { name: "bgpu", allow_ffi: true, caps: [.Env] }
+        Dep { name: "bgpu_types", caps: [.Env] }
+        Dep { name: "bgpu_window", allow_ffi: true, caps: [.Env] }
+    ]
+    caps: [.Stdio, .Env, .Fs, .Clock]
+    ffi: Ffi {}
+}

@@ -1,0 +1,77 @@
+namespace advent.day12
+
+priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool)
+    needs { Graphics, bgpu_window.System, std.sys.Clock } fails { bgpu.Error, bgpu_window.Error }
+{
+    let window = bgpu_window.Window.open(title: "The Long Way In", width: 1440, height: 900, takes_focus: !smoke)?
+    defer window.close()
+    let instance = bgpu.Instance.from_env(window.handle().display)
+    defer instance.close()
+    let surface = instance.create_surface(window.handle())?
+    defer surface.close()
+    let adapter = instance.request_adapter(compatible_surface: .Some(surface))?
+    defer adapter.close()
+    let device = adapter.request_device()?
+    defer device.close()
+    let (width, height) = window.size()
+    let .Some(config) = surface.get_default_config(adapter, width, height) else {
+        fail bgpu_window.Error { message: "No compatible window surface" }
+    }
+    let format = config.format.remove_srgb_suffix()
+    config.view_formats = [format]
+    surface.configure(device, config)
+    let r = renderer(device, format, source)?
+    let p = player(j)
+    let start = std.sys.Clock.now()
+    let last = start
+    let frames = 0u64
+    while window.is_open() {
+        let now = std.sys.Clock.now()
+        let dt = (now-last).to_f32()*1.0e-9
+        last = now
+        while window.next_event() is .Some(e) {
+            if e is .CloseRequested || e is .Key { key: .Escape, pressed: true } {
+                if smoke { fail bgpu_window.Error { message: "Test window closed early" } }
+                return
+            }
+            if e is .Resized { width, height } {
+                config.width = std.num.max(width,1)
+                config.height = std.num.max(height,1)
+                surface.configure(device,config)
+            }
+            handle(mut p, j, e, config.width, config.height)
+        }
+        if smoke && now-start > 10_000_000_000 { fail bgpu_window.Error { message: "Presentation timed out" } }
+        let (w, h) = window.size()
+        if w == 0 || h == 0 {
+            std.sys.Clock.sleep(std.time.millis(50))
+            last = std.sys.Clock.now()
+            continue
+        }
+        let frame = try { surface.get_current_texture(device)? } catch { why => {
+            if why is .Lost | .Validation { fail bgpu_window.Error { message: "Frame error: $why" } }
+            if why is .Outdated { surface.configure(device, config) }
+            if why is .Occluded | .Timeout { std.sys.Clock.sleep(std.time.millis(50)) }
+            last = std.sys.Clock.now()
+            continue
+        } }
+        advance(mut p, j, std.num.min(dt,0.1))
+        let target = device.create_view(frame.texture(), .{ format: .Some(format) })
+        draw(device,mut r,target,config.width,config.height,plan,j,p,(now-start).to_f32()*1.0e-9)
+        frame.present(surface,device)
+        frames += 1
+        if smoke {
+            if frames == 1 {
+                handle(mut p, j, .Key { key: .Up, pressed: true }, width, height)
+                assert p.depth == 1
+                window.resize(960,600)
+            }
+            if frames == 3 {
+                let before = p.step
+                handle(mut p, j, .Key { key: .Right, pressed: true }, width, height)
+                assert p.step == before + 1
+            }
+            if frames > 4 && config.width == 960 && config.height == 600 { return }
+        }
+    }
+}

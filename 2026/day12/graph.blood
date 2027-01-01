@@ -136,19 +136,28 @@ priv fn Graph.search(mut g: Graph, start: u64, strategy: Strategy) {
     }
 }
 
+priv fn distances_from(mut g: Graph, cells: [u64; 4], a: u64, strategy: Strategy)
+    -> [u64; 4] fails { std.Overflow }
+{
+    let source = 4 * cells[a] + a
+    g.search(source, strategy)
+    let result = [INF; 4]
+    for b in a..4u64 {
+        let target = 4 * cells[b] + b
+        let cost = g.dist[target]
+        // A reachable door left at INF has no representable path.
+        if cost == INF && g.sets.find(source) == g.sets.find(target) { fail std.Overflow {} }
+        result[b] = cost
+    }
+    result
+}
+
 priv fn summary(mut g: Graph, strategy: Strategy) -> Matrix fails { std.Overflow } {
     let cells = boundary(g.width, g.width / 2)
     let result = Matrix {}
     for a in 0..3u64 {
-        let source = 4 * cells[a] + a
-        g.search(source, strategy)
-        for b in a..4u64 {
-            let target = 4 * cells[b] + b
-            let cost = g.dist[target]
-            // A reachable door left at INF has no representable path.
-            if cost == INF && g.sets.find(source) == g.sets.find(target) { fail std.Overflow {} }
-            record(mut result, a, b, cost)
-        }
+        let costs = distances_from(mut g, cells, a, strategy)?
+        for b in a..4u64 { record(mut result, a, b, costs[b]) }
     }
     record(mut result, W, W, 0)
     result

@@ -1,0 +1,68 @@
+namespace advent.day12
+
+priv bundle Graphics = { bgpu.Gpu, std.Log, std.sys.Env }
+
+priv struct Renderer {
+    pipeline: bgpu.RenderPipeline
+    uniforms: bgpu.Buffer
+    quads: bgpu.Buffer
+    group: bgpu.BindGroup
+}
+
+priv fn renderer(d: bgpu.Device, format: bgpu_types.TextureFormat, source: str) -> Renderer
+    needs { Graphics } fails { bgpu.Error }
+{
+    let scope = d.push_error_scope(.Validation)
+    let module = d.create_shader_module(source: .Wgsl(source.clone()))
+    if scope.pop(d) is .Some(error) {
+        let details = d.get_compilation_info(module)
+        if details.messages.len() > 0 { error.message = details.messages[0].message.clone() }
+        fail error
+    }
+    let validation = d.push_error_scope(.Validation)
+    let pipeline = d.create_render_pipeline(
+        primitive: .{ topology: .TriangleStrip },
+        vertex: .{ module, entry_point: "vertex" },
+        fragment: .Some(.{ module, entry_point: "paint",
+            targets: [.Some(.{ format, blend: .Some(bgpu_types.BlendState.ALPHA_BLENDING) })] }))
+    if validation.pop(d) is .Some(error) { fail error }
+    let uniforms = d.create_buffer(size: 16, usage: bgpu_types.BufferUsages.UNIFORM | bgpu_types.BufferUsages.COPY_DST)
+    let (quads, group) = quad_buffer(d, pipeline, uniforms, 48*1024)
+    Renderer { pipeline, uniforms, quads, group }
+}
+
+priv fn quad_buffer(d: bgpu.Device, pipeline: bgpu.RenderPipeline, uniforms: bgpu.Buffer, size: u64)
+    -> (bgpu.Buffer, bgpu.BindGroup) needs { Graphics }
+{
+    let quads = d.create_buffer(size: size, usage: bgpu_types.BufferUsages.STORAGE | bgpu_types.BufferUsages.COPY_DST)
+    let group = d.create_bind_group(layout: d.get_bind_group_layout(pipeline, 0),
+        entries: [.{ binding: 0, resource: uniforms.as_entire_binding() },
+                  .{ binding: 1, resource: quads.as_entire_binding() }])
+    (quads, group)
+}
+
+priv fn draw(d: bgpu.Device, mut r: Renderer, view: bgpu.TextureView, w: u32, h: u32,
+    plan: Schematic, j: Journey, p: Player, time: f32) needs { Graphics }
+{
+    let panel = scene(plan, j, p)
+    let bytes = panel.len() * 4
+    if bytes > r.quads.size() {
+        let (quads, group) = quad_buffer(d, r.pipeline, r.uniforms, std.num.max(bytes, 2*r.quads.size()))
+        d.drop(r.group)
+        d.drop(r.quads)
+        r.quads = quads
+        r.group = group
+    }
+    let values = [w.to_f32(), h.to_f32(), time, 0.0f32]
+    d.write_buffer(r.uniforms, 0, bgpu.bytes_of(values))
+    d.write_buffer(r.quads, 0, bgpu.bytes_of(panel.view_of()))
+    let encoder = d.create_command_encoder()
+    let pass = encoder.begin_render_pass(color_attachments: [.Some(.{
+        view, ops: .{ load: .Clear(.{ r: 0.014, g: 0.048, b: 0.063, a: 1.0 }) }
+    })])
+    pass.set_pipeline(r.pipeline)
+    pass.set_bind_group(0, r.group)
+    pass.draw(0..4, 0..(panel.len()/12))
+    pass.end(mut encoder)
+    let _ = d.submit([encoder.finish()])
+}

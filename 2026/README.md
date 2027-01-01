@@ -1399,3 +1399,36 @@ That includes finding and checking the routes. The nine matrix–vector
 products alone took 9.50 µs sparse and 16.79 µs dense. Parsing plus the
 sparse solve took 132 µs. These are 31-sample release medians without
 file I/O.
+
+### The Long Way In
+
+```sh
+day12/workshop/run.sh
+day12/workshop/run.sh --sample
+day12/workshop/run.sh --smoke
+day12/workshop/run.sh --capture
+```
+
+The [native viewer](day12/workshop/native.blood.in) uses Blood and bgpu.
+The [launcher](day12/workshop/run.sh) stages a separate workspace in
+`.blood/day12/workshop` using the same pinned bgpu as Day 10. It uses the
+public example when the real input is absent. The smoke test opens a
+temporary window and checks stepping, diving, resizing and presentation.
+Capture renders all ten depths to 1536 × 960 RGBA files in that workspace.
+
+Drag the bottom timeline to seek. Space plays or pauses, Left and Right
+move one step, Up and Down change depth, F goes straight to the floor,
+R resets to the start and Escape closes the viewer. Clicking the map
+descends into the room containing the light. Depths 0–8 show schematic
+connections with a simplified gold path. Depth 9 shows the actual tiles.
+
+The [journey index](day12/journey.blood) needs traversal order. At startup
+it traces shortest paths through the BFS and Dijkstra distances and checks
+the total against the fast solver. Every visit stores its exclusive end in
+tiles. Binary search finds the first end strictly greater than the step.
+Subtract the previous end and reflect the offset if the child is traversed
+backwards. Nine descents and one tile lookup locate any step. The real input
+takes 720 shared routes. The [scene](day12/workshop/scene.blood.in) reduces
+the integer world position to a room-local offset before projecting to GPU
+floats. At the far wall, adjacent absolute `f32` positions are 524,288 tiles
+apart.

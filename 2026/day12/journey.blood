@@ -1,0 +1,219 @@
+namespace advent.day12
+
+@derive(Copy, Eq, Show)
+priv struct Tile { x: u64, y: u64 }
+
+@derive(Copy)
+priv struct Visit {
+    cell: u64
+    route: u64
+    backwards: bool
+    end: u64 // Exclusive prefix sum in tiles.
+}
+
+// One shared route per reachable unordered door pair, room type and depth.
+// Backtracking from a larger door number to a smaller one gives the stored
+// orientation. A parent can traverse the same route in either direction.
+priv struct Route {
+    count: u64
+    tiles: Vec<u64>
+    visits: Vec<Visit>
+}
+
+priv struct Journey {
+    routes: Vec<Route>
+    links: Vec<u32> // Door pairs, indexed by level then room.
+    root: u64
+    width: u64
+    side: u64
+}
+
+priv fn door_mask(m: Matrix) -> u32 {
+    let bits = 0u32
+    for a in 0..3u64 {
+        for b in (a+1)..4u64 {
+            if m.distance[a][b] != INF { bits = bits | (1u32 << (4*a+b).to_u32()) }
+        }
+    }
+    bits
+}
+
+priv fn tile_route(dist: [u64], n: u64, start: u64) -> Route {
+    let count = dist[start] + 1
+    let tiles = Vec.with_capacity<u64>(count)
+    let at = start
+    for _ in 0..count {
+        tiles.push(at)
+        if dist[at] == 0 { break }
+        for next in adjacent(at, n) {
+            if dist[next] == dist[at] - 1 { at = next; break }
+        }
+    }
+    assert tiles.len() == count
+    Route { count, tiles: move tiles, visits: [] }
+}
+
+// Each tight edge decreases the distance to the source. A tie can pass
+// through a third door in the same child. Collapse that run into one visit.
+priv fn nested_route(g: Graph, room: Room, previous: [Matrix], start: u64) -> Route {
+    let count = g.dist[start] + 1
+    let visits: Vec<Visit> = []
+    let at = start
+    let entry = at
+    loop {
+        let next = INF
+        if g.dist[at] > 0 {
+            for i in 0..g.edges[at].count {
+                let v = g.edges[at].to[i]
+                if g.dist[v] < g.dist[at] && g.dist[at] - g.dist[v] == g.edges[at].cost[i] {
+                    next = v
+                    break
+                }
+            }
+            assert next != INF
+        }
+        if next == INF || next / 4 != at / 4 {
+            let cell = at / 4
+            let child = room.children[cell].to_u64()
+            let route = previous[child].distance[entry % 4][at % 4]
+            assert route != INF
+            visits.push(Visit { cell, route, backwards: entry % 4 < at % 4, end: count - g.dist[at] })
+            entry = next
+        }
+        if next == INF { break }
+        at = next
+    }
+    Route { count, tiles: [], visits: move visits }
+}
+
+// The visualizer needs the order that the matrix solver deliberately drops.
+// Keep the distance matrices and route IDs separate during construction.
+priv fn journey(plan: Schematic, expansions: u64) -> Journey
+    fails { NoCrossing, UnsupportedBoundary, std.Overflow }
+{
+    let n = plan.width
+    let cells = boundary(n, n / 2)
+    let area = n.checked_mul(n)?
+    let dist = Vec.filled<u64>(area, INF)
+    let queue = Vec.with_capacity<u64>(area)
+    let routes: Vec<Route> = []
+    let links: Vec<u32> = []
+    let costs: Vec<Matrix> = []
+    let ids: Vec<Matrix> = []
+    for room in plan.rooms {
+        let matrix = Matrix {}
+        let index = Matrix {}
+        for a in 0..3u64 {
+            room_bfs(room.tiles, n, cells[a], mut queue, mut dist)
+            for b in (a + 1)..4u64 {
+                if dist[cells[b]] == INF { continue }
+                record(mut matrix, a, b, dist[cells[b]])
+                record(mut index, a, b, routes.len())
+                routes.push(tile_route(dist, n, cells[b]))
+            }
+        }
+        links.push(door_mask(matrix))
+        costs.push(matrix)
+        ids.push(index)
+    }
+
+    let graph = workshop_graph(n)?
+    let next = Vec.with_capacity<Matrix>(costs.len())
+    let next_ids = Vec.with_capacity<Matrix>(ids.len())
+    let side = n
+    for depth in 0..expansions.checked_add(1)? {
+        side = side.checked_mul(n)?
+        next.clear()
+        next_ids.clear()
+        for room in plan.rooms {
+            build(mut graph, room, costs, depth + 1)?
+            let matrix = Matrix {}
+            let index = Matrix {}
+            for a in 0..3u64 {
+                let row = distances_from(mut graph, cells, a, .Heap)?
+                for b in (a + 1)..4u64 {
+                    if row[b] == INF { continue }
+                    record(mut matrix, a, b, row[b])
+                    record(mut index, a, b, routes.len())
+                    routes.push(nested_route(graph, room, ids, 4 * cells[b] + b))
+                }
+            }
+            links.push(door_mask(matrix))
+            next.push(matrix)
+            next_ids.push(index)
+        }
+        std.mem.swap(mut costs, mut next)
+        std.mem.swap(mut ids, mut next_ids)
+    }
+    let root = ids[plan.start].distance[W][E]
+    if root == INF { fail NoCrossing {} }
+    Journey { routes: move routes, links: move links, root, width: n, side }
+}
+
+priv fn locate(visits: [Visit], step: u64) -> u64 {
+    let lo = 0u64
+    let hi = visits.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if visits[mid].end <= step { lo = mid + 1 } else { hi = mid }
+    }
+    lo
+}
+
+priv fn descend(j: Journey, visits: [Visit], step: u64) -> (Visit, u64) {
+    let i = locate(visits, step)
+    let visit = visits[i]
+    let start = if i == 0 { 0u64 } else { visits[i - 1].end }
+    let offset = step - start
+    let count = j.routes[visit.route].count
+    assert visit.end - start == count
+    (visit, if visit.backwards { count - 1 - offset } else { offset })
+}
+
+priv fn tile_at(j: Journey, step: u64) -> Tile
+    requires step < j.routes[j.root].count
+{
+    let id = j.root
+    let local = step
+    let x = 0u64
+    let y = 0u64
+    loop {
+        let visits = j.routes[id].visits.view_of()
+        if visits.len() == 0 { break }
+        let (visit, offset) = descend(j, visits, local)
+        id = visit.route
+        local = offset
+        x = x * j.width + visit.cell % j.width
+        y = y * j.width + visit.cell / j.width
+    }
+    let tile = j.routes[id].tiles[local]
+    Tile { x: x * j.width + tile % j.width, y: y * j.width + tile / j.width }
+}
+
+@derive(Copy)
+priv struct Focus {
+    route: u64
+    local: u64
+    room: u64
+    side: u64
+    backwards: bool = false
+}
+
+// The local index always refers to the stored orientation. Descending a
+// reversed parent has already reflected the index once.
+priv fn focus(plan: Schematic, j: Journey, step: u64, depth: u64) -> Focus
+    requires step < j.routes[j.root].count
+{
+    let f = Focus { route: j.root, local: step, room: plan.start, side: j.side }
+    for _ in 0..depth {
+        let visits = j.routes[f.route].visits.view_of()
+        if visits.len() == 0 { break }
+        let (visit, offset) = descend(j, visits, f.local)
+        f.route = visit.route
+        f.local = offset
+        f.backwards = f.backwards != visit.backwards
+        f.room = plan.rooms[f.room].children[visit.cell].to_u64()
+        f.side /= j.width
+    }
+    f
+}

@@ -1,0 +1,66 @@
+namespace advent.day12
+
+priv fn gap(a: u64, b: u64) -> u64 {
+    if a > b { a - b } else { b - a }
+}
+
+priv fn check_journey(plan: Schematic, expansions: u64)
+    fails { NoCrossing, UnsupportedBoundary, std.Overflow }
+{
+    let j = journey(plan, expansions)?
+    let last = j.routes[j.root].count - 1
+    assert last == crossing(plan, expansions)
+    let ids = plan.rooms[plan.start].children.view_of().to_vec()
+    let width = plan.width
+    for _ in 0..expansions {
+        ids = expand(plan, ids, width, false)
+        width *= plan.width
+    }
+    let tiles = expand(plan, ids, width, true)
+    assert j.side == width * plan.width
+    let prev = tile_at(j, 0)
+    assert prev.x == 0
+    for i in 1..(last + 1) {
+        let p = tile_at(j, i)
+        assert gap(p.x, prev.x) + gap(p.y, prev.y) == 1
+        assert tiles[p.y * j.side + p.x] == '.'
+        prev = p
+    }
+    assert prev.x == j.side - 1
+}
+
+test "the indexed route walks a shortest path across every seam" {
+    let plan = parse(example())?
+    for i in 0..3u64 { check_journey(plan, i)? }
+    let cycle = parse(crosses())?
+    cycle.rooms[0].children[6] = 1
+    check_journey(cycle, 1)?
+}
+
+test "each exclusive end is the first tile of the next visit" {
+    let j = journey(parse(example())?, 8)?
+    let route = j.routes[j.root].visits.view_of()
+    assert route.len() == 7
+    assert j.routes[j.root].count == 19472201
+    assert tile_at(j, 0) == Tile { x: 0, y: 4882812 }
+    assert tile_at(j, 19472200) == Tile { x: 9765624, y: 4882812 }
+    for i in 0..route.len() {
+        let end = route[i].end
+        assert locate(route, end - 1) == i
+        assert locate(route, end) == i + 1
+    }
+}
+
+@tag("vm")
+test "random seeks match neighbours on the full example" (seed: u64, mut t: std.Tape) {
+    let plan = parse(example())?
+    let j = journey(plan, 8)?
+    let i = t.pick(19472200)
+    let p = tile_at(j, i)
+    let q = tile_at(j, i + 1)
+    let f = focus(plan, j, i, 9)
+    let cell = (p.y % j.width) * j.width + p.x % j.width
+    assert j.routes[f.route].tiles[f.local] == cell
+    assert plan.rooms[f.room].tiles[cell] == '.'
+    assert gap(p.x, q.x) + gap(p.y, q.y) == 1
+}

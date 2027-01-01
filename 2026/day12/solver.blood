@@ -24,33 +24,41 @@ priv fn boundary(n: u64, i: u64) -> [u64; 4] {
     [i, i * n + n - 1, (n - 1) * n + i, i * n]
 }
 
+priv fn adjacent(i: u64, n: u64) -> [u64; 4] {
+    let x = i % n
+    [
+        if i >= n { i - n } else { i },
+        if x + 1 < n { i + 1 } else { i },
+        if i + n < n * n { i + n } else { i },
+        if x > 0 { i - 1 } else { i },
+    ]
+}
+
+priv fn room_bfs(tiles: [u8], n: u64, start: u64, mut queue: Vec<u64>, mut dist: Vec<u64>) {
+    queue.clear()
+    std.slice.fill(mut dist.view_of_mut(), INF)
+    queue.push(start)
+    dist[start] = 0
+    let head = 0u64
+    while head < queue.len() {
+        let i = queue[head]
+        head += 1
+        for j in adjacent(i, n) {
+            if tiles[j] == '.' && dist[j] == INF {
+                dist[j] = dist[i] + 1
+                queue.push(j)
+            }
+        }
+    }
+}
+
 priv fn mundane(tiles: [u8], n: u64) -> Matrix {
     let doors = boundary(n, n / 2)
     let result = Matrix {}
     let queue = Vec.with_capacity<u64>(tiles.len())
     let dist = Vec.filled<u64>(tiles.len(), INF)
     for a in 0..3u64 {
-        queue.clear()
-        std.slice.fill(mut dist.view_of_mut(), INF)
-        queue.push(doors[a])
-        dist[doors[a]] = 0
-        let head = 0u64
-        while head < queue.len() {
-            let i = queue[head]
-            head += 1
-            let x = i % n
-            for j in [
-                if i >= n { i - n } else { i },
-                if x + 1 < n { i + 1 } else { i },
-                if i + n < tiles.len() { i + n } else { i },
-                if x > 0 { i - 1 } else { i },
-            ] {
-                if tiles[j] == '.' && dist[j] == INF {
-                    dist[j] = dist[i] + 1
-                    queue.push(j)
-                }
-            }
-        }
+        room_bfs(tiles, n, doors[a], mut queue, mut dist)
         for b in a..4u64 { record(mut result, a, b, dist[doors[b]]) }
     }
     record(mut result, W, W, 0)

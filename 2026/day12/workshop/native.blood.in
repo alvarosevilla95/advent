@@ -1,0 +1,67 @@
+namespace advent.day12
+
+priv fn capture(source: str, plan: Schematic, j: Journey)
+    needs { Graphics, std.sys.Fs } fails { bgpu.Error, std.sys.IoError }
+{
+    let instance = bgpu.Instance.from_env()
+    defer instance.close()
+    let adapter = instance.request_adapter_from_env()?
+    defer adapter.close()
+    let d = adapter.request_device()?
+    defer d.close()
+    let format = bgpu_types.TextureFormat.Rgba8Unorm
+    let r = renderer(d, format, source)?
+    let target = d.create_texture(size: .{ width: 1536, height: 960 }, format: format,
+        usage: bgpu_types.TextureUsages.RENDER_ATTACHMENT | bgpu_types.TextureUsages.COPY_SRC)
+    let pixels = d.create_buffer(size: 1536 * 960 * 4,
+        usage: bgpu_types.BufferUsages.COPY_DST | bgpu_types.BufferUsages.MAP_READ)
+    let output = d.create_view(target)
+    let p = player(j)
+    for n in 0..10u64 {
+        p.depth = n
+        draw(d,mut r,output,1536,960,plan,j,p,2.0)
+        let encoder = d.create_command_encoder()
+        encoder.copy_texture_to_buffer(.{ texture: target },
+            .{ buffer: pixels, layout: .{ bytes_per_row: .Some(6144) } }, target.size())
+        let _ = d.submit([encoder.finish()])
+        let rgba = d.read_buffer(pixels)?
+        let gold = 0u64
+        for y in 100..840u64 {
+            for x in 60..800u64 {
+                let i = (y*1536+x)*4
+                if rgba[i] > 195 && rgba[i+1] > 120 && rgba[i+2] < 170 { gold += 1 }
+            }
+        }
+        assert gold > 100
+        std.sys.Fs.write(".blood/day12/workshop/frame-$n.rgba", rgba)?
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    let mode = std.sys.Env.arg(0) ?? ""
+    if mode != "" && mode != "--capture" && mode != "--smoke" && mode != "--sample" {
+        std.sys.Stdio.eprintln("Usage: run.sh [--sample | --smoke | --capture]")
+        return 2
+    }
+    provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null } {
+        try {
+            let source = std.sys.Fs.read_text("day12/workshop/chart.wgsl")?
+            let path = "inputs/day12.txt"
+            let input = if mode != "--sample" && std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
+            let plan = parse(input)?
+            let j = journey(plan, 8)?
+            let last = j.routes[j.root].count - 1
+            assert fast_solve(plan, 8, .Sparse)? == last
+            let probe = std.num.min(last, 500_000_000_000_000u64)
+            let tile = tile_at(j, probe)
+            std.sys.Stdio.write_out("$last steps, ${j.routes.len()} shared routes, step $probe at ${tile.x},${tile.y}\n")?
+            if mode == "--capture" { capture(source, plan, j)? }
+            else { play(source, plan, j, mode == "--smoke")? }
+            0u8
+        } catch {
+            bgpu_window.Error { message } => { std.sys.Stdio.eprintln(message); 1u8 }
+            bgpu.Error { message, .. } => { std.sys.Stdio.eprintln(message); 1u8 }
+            _ => { std.sys.Stdio.eprintln("Cannot read input, index the workshop, or write the capture"); 1u8 }
+        }
+    } }
+}
