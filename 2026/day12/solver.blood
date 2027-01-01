@@ -57,21 +57,50 @@ priv fn mundane(tiles: [u8], n: u64) -> Matrix {
     result
 }
 
+priv fn initial_matrices(plan: Schematic) -> Vec<Matrix> {
+    let previous = Vec.with_capacity<Matrix>(plan.rooms.len())
+    for room in plan.rooms { previous.push(mundane(room.tiles, plan.width)) }
+    previous
+}
+
 priv fn solve(plan: Schematic, expansions: u64, strategy: Strategy) -> u64
     fails { UnsupportedBoundary, NoCrossing, std.Overflow }
 {
-    let previous = Vec.with_capacity<Matrix>(plan.rooms.len())
-    let next = Vec.with_capacity<Matrix>(plan.rooms.len())
-    for room in plan.rooms { previous.push(mundane(room.tiles, plan.width)) }
-    let graph = workshop_graph(plan.width)?
+    run_levels(plan, expansions, strategy, .None)?
+}
+
+priv fn fast_solve(plan: Schematic, expansions: u64, storage: Storage) -> u64
+    fails { UnsupportedBoundary, NoCrossing, std.Overflow }
+{
+    run_levels(plan, expansions, .Heap, .Some(storage))?
+}
+
+priv fn run_levels(plan: Schematic, expansions: u64, strategy: Strategy, optimize: Option<Storage>) -> u64
+    fails { UnsupportedBoundary, NoCrossing, std.Overflow }
+{
     // T already starts in recursive mode, even with zero expansions.
-    for depth in 0..expansions.checked_add(1)? {
+    let rounds = expansions.checked_add(1)?
+    let previous = initial_matrices(plan)
+    if optimize is .Some(storage) {
+        if recurrence(plan, previous, storage) is .Some(r) { return evaluate(r, rounds)? }
+    }
+    let next = Vec.with_capacity<Matrix>(plan.rooms.len())
+    let graph = workshop_graph(plan.width)?
+    for depth in 0..rounds {
         next.clear()
         for room in plan.rooms {
             build(mut graph, room, previous, depth + 1)?
             next.push(summary(mut graph, strategy)?)
         }
         std.mem.swap(mut previous, mut next)
+        // The example changes connectivity on the first composition.
+        if depth + 1 < rounds {
+            if optimize is .Some(storage) {
+                if recurrence(plan, previous, storage) is .Some(r) {
+                    return evaluate(r, rounds - depth - 1)?
+                }
+            }
+        }
     }
     let steps = previous[plan.start].distance[W][E]
     if steps == INF { fail NoCrossing {} }

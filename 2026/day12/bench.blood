@@ -1,13 +1,10 @@
 namespace advent.day12
 
-priv fn measure(label: str, plan: Schematic, strategy: Strategy, expected: u64)
-    needs { std.sys.Stdio }
-    fails { std.sys.IoError, UnsupportedBoundary, NoCrossing, std.Overflow }
+priv fn measure(label: str, expected: u64, run: () -> u64 fails E)
+    needs { std.sys.Stdio } fails { std.sys.IoError, E }
 {
     let b = std.perf.Bencher.with_config(label, .{ samples: 31 })
-    while b.step() {
-        assert solve(plan, 8, strategy)?.black_box() == expected
-    }
+    while b.step() { assert run()?.black_box() == expected }
     let stats = b.finish().stats
     let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
     std.sys.Stdio.write_out("$label  $median µs  ${stats.allocs_per_iter} allocations\n")?
@@ -18,9 +15,23 @@ priv fn compare(label: str, input: str)
     fails { std.sys.IoError, InvalidSchematic, UnsupportedBoundary, NoCrossing, std.Overflow }
 {
     let plan = parse(input)?
-    let expected = solve(plan, 8, .Scan)?
-    measure("$label scan", plan, .Scan, expected)?
-    measure("$label heap", plan, .Heap, expected)?
+    let expected = solve(plan, 8, .Heap)?
+    measure("$label heap", expected, { => solve(plan, 8, .Heap)? })?
+    let base = initial_matrices(plan)
+    for storage in [Storage.Dense, .Sparse] {
+        let kind = if storage == .Dense { "dense" } else { "sparse" }
+        if recurrence(plan, base, storage) is .Some(r) {
+            let size = r.initial.len()
+            let entries = r.dense.len() + r.terms.len()
+            let bytes = std.mem.size_of<u16>() * r.dense.len() +
+                std.mem.size_of<Term>() * r.terms.len() + std.mem.size_of<u64>() * r.offsets.len()
+            std.sys.Stdio.write_out("$kind  $size rows  $entries entries  $bytes bytes of matrix data\n")?
+            measure("$label $kind evaluate", expected, { => evaluate(r, 9)? })?
+        }
+        measure("$label $kind solve", expected, { => fast_solve(plan, 8, storage)? })?
+        measure("$label $kind parse + solve", expected, { => fast_solve(parse(input)?, 8, storage)? })?
+    }
+    measure("$label scan", expected, { => solve(plan, 8, .Scan)? })?
 }
 
 pub fn compare_input(input: str)

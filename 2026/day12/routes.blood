@@ -1,0 +1,196 @@
+namespace advent.day12
+
+@derive(Copy, Eq)
+priv enum Storage { Dense, Sparse }
+
+@derive(Copy)
+priv struct Term { column: u16, count: u16 }
+
+priv struct Recurrence {
+    initial: Vec<u64>
+    target: u64
+    storage: Storage
+    dense: Vec<u16>
+    offsets: Vec<u64>
+    terms: Vec<Term>
+}
+
+priv fn append_row(mut r: Recurrence, counts: [u16]) {
+    match r.storage {
+        .Dense => {
+            for count in counts { r.dense.push(count) }
+        }
+        .Sparse => {
+            for col in 0..counts.len() {
+                if counts[col] != 0 {
+                    r.terms.push(Term { column: col.to_u16(), count: counts[col] })
+                }
+            }
+            r.offsets.push(r.terms.len())
+        }
+    }
+}
+
+// Each entry in the vector counts tiles, including both endpoints. Appending
+// another room adds its tile count, with no extra term for crossing the seam.
+priv fn tile_counts(r: Recurrence, rounds: u64) -> Vec<u64> fails { std.Overflow } {
+    let values = r.initial.view_of().to_vec()
+    let next = Vec.filled<u64>(values.len(), 0)
+    for _ in 0..rounds {
+        for row in 0..values.len() {
+            let total = 0u64
+            match r.storage {
+                .Dense => {
+                    let base = row * values.len()
+                    for col in 0..values.len() {
+                        let count = r.dense[base + col].to_u64()
+                        total = total.checked_add(values[col].checked_mul(count)?)?
+                    }
+                }
+                .Sparse => {
+                    for i in r.offsets[row]..r.offsets[row + 1] {
+                        let term = r.terms[i]
+                        let value = values[term.column.to_u64()]
+                        total = total.checked_add(value.checked_mul(term.count.to_u64())?)?
+                    }
+                }
+            }
+            next[row] = total
+        }
+        std.mem.swap(mut values, mut next)
+    }
+    values
+}
+
+priv fn evaluate(r: Recurrence, rounds: u64) -> u64 fails { std.Overflow } {
+    let counts = tile_counts(r, rounds)?
+    counts[r.target] - 1
+}
+
+priv struct Walk {
+    across: Vec<u64>
+    seen: Vec<u8>
+    entry: Vec<u64>
+    stack: Vec<u64>
+}
+
+priv fn walk_space(n: u64) -> Walk {
+    let size = 4 * n * n
+    let across = Vec.filled<u64>(size, INF)
+    for cell in 0..(n * n) {
+        let base = 4 * cell
+        if cell % n + 1 < n {
+            across[base + E] = base + 4 + W
+            across[base + 4 + W] = base + E
+        }
+        if cell + n < n * n {
+            across[base + S] = base + 4 * n + N
+            across[base + 4 * n + N] = base + S
+        }
+    }
+    Walk {
+        across: move across, seen: Vec.filled<u8>(size, 0),
+        entry: Vec.filled<u64>(size, 0), stack: Vec.with_capacity<u64>(size)
+    }
+}
+
+// A DFS vertex is one connected component inside a child. Enter through a
+// door and leave through any other door in that component. Never follow the
+// incoming seam backwards. Revisiting a component then witnesses a cycle.
+priv fn trace(mut walk: Walk, children: [u8], columns: [Matrix], start: u64, stamp: u8) -> bool {
+    walk.stack.push(start)
+    loop {
+        let at = try { walk.stack.pop()? } catch { std.NotFound {} => break }
+        if walk.seen[at] == stamp {
+            // A loop behind a single off-centre door cannot affect a crossing.
+            if stamp == 1 { continue }
+            return false
+        }
+        let child = children[at / 4].to_u64()
+        let side = at % 4
+        walk.seen[at] = stamp
+        for d in 0..4u64 {
+            if columns[child].distance[side][d] == INF { continue }
+            let exit = at - side + d
+            walk.seen[exit] = stamp
+            walk.entry[exit] = at
+            let next = walk.across[exit]
+            if next != INF { walk.stack.push(next) }
+            else if stamp == 1 { return false }
+        }
+    }
+    true
+}
+
+priv fn routes_for(mut walk: Walk, mut r: Recurrence, mut counts: [u16],
+    columns: [Matrix], id: u64, children: [u8], n: u64) -> bool
+{
+    std.slice.fill(mut walk.seen.view_of_mut(), 0)
+    // Any second exterior door invalidates the four-door summary, even
+    // when neither door is reachable from a centre.
+    for i in 0..n {
+        if i == n / 2 { continue }
+        let cells = boundary(n, i)
+        for d in 0..4u64 {
+            if !trace(mut walk, children, columns, 4 * cells[d] + d, 1) { return false }
+        }
+    }
+    let cells = boundary(n, n / 2)
+    for a in 0..3u64 {
+        let start = 4 * cells[a] + a
+        let stamp = (a + 2).to_u8()
+        if !trace(mut walk, children, columns, start, stamp) { return false }
+        for b in (a + 1)..4u64 {
+            let exit = 4 * cells[b] + b
+            let reachable = walk.seen[exit] == stamp
+            // The entire generation must preserve its connectivity mask.
+            if reachable != (columns[id].distance[a][b] != INF) { return false }
+            if !reachable { continue }
+            std.slice.fill(mut counts, 0)
+            loop {
+                let at = walk.entry[exit]
+                let child = children[at / 4].to_u64()
+                let col = columns[child].distance[at % 4][exit % 4]
+                counts[col] += 1
+                if at == start { break }
+                exit = walk.across[at]
+            }
+            append_row(mut r, counts)
+        }
+    }
+    true
+}
+
+priv fn recurrence(plan: Schematic, previous: [Matrix], storage: Storage) -> Option<Recurrence> {
+    // A fixed pair in a fixed child cell can occur at most once along a
+    // tree path. Columns also fit in u16 (at most 256 names x 6 pairs).
+    if plan.width > 255 || previous[plan.start].distance[W][E] == INF { return .None }
+    // Reuse the 4 x 4 indexing. INF means no transition, including along
+    // the diagonal. A finite entry now identifies a column in the vector.
+    let columns = Vec.filled<Matrix>(previous.len(), Matrix {})
+    let initial: Vec<u64> = []
+    for id in 0..previous.len() {
+        for a in 0..3u64 {
+            for b in (a + 1)..4u64 {
+                let steps = previous[id].distance[a][b]
+                if steps == INF { continue }
+                record(mut columns[id], a, b, initial.len())
+                initial.push(steps + 1)
+            }
+        }
+    }
+    let size = initial.len()
+    let r = Recurrence {
+        initial: move initial, target: columns[plan.start].distance[W][E], storage,
+        dense: Vec.with_capacity<u16>(if storage == .Dense { size * size } else { 0 }),
+        offsets: [], terms: []
+    }
+    if storage == .Sparse { r.offsets.push(0) }
+    let walk = walk_space(plan.width)
+    let counts = Vec.filled<u16>(size, 0)
+    for id in 0..previous.len() {
+        if !routes_for(mut walk, mut r, mut counts.view_of_mut(), columns, id,
+            plan.rooms[id].children, plan.width) { return .None }
+    }
+    .Some(move r)
+}

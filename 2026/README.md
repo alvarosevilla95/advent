@@ -1348,22 +1348,54 @@ blood run advent.day12.compare.main --release
 ```
 
 The [entry point](day12/main.blood) falls back to the example. The
-[benchmark](day12/bench.blood) needs the real input and compares a full
-vertex scan with a reusable binary heap on both schematics. It times the
-mundane BFS and nine compositions, excluding parsing and file I/O.
+[benchmark](day12/bench.blood) needs the real input. It compares the
+reference searches with dense and sparse matrix multiplication, checking
+every answer against heap Dijkstra. The parse + solve measurement excludes
+file I/O. The evaluation measurement starts with a prepared recurrence and
+is available when the initial connectivity is already stable.
 
-The [solver](day12/solver.blood) keeps one 4 × 4 distance matrix per room
-type in each of two generations. Each [composition](day12/graph.blood)
-joins adjacent doors with unit edges and runs Dijkstra from three sides.
-Symmetry gives us all six pairs. The initial recursive T accounts for
-one composition before the eight requested expansions.
+**Part 1.** The [solver](day12/solver.blood) starts with BFS inside each
+mundane room. A 4 × 4 distance matrix summarizes its four doors. The initial
+recursive T accounts for one composition before the eight requested expansions.
 
-The compression has a checked precondition. Our [parser](day12/schematic.blood)
-expects both diagrams to share an odd side length of at least three, with
-centred mundane doors. At each level, [union-find](union_find.blood)
-counts exterior doors per component. If a noncentral exterior door reaches
-any other exterior door, the solver reports `UnsupportedBoundary` with the
-room and level. We validate the entire schematic, including unused rooms.
-A connected pair with no distance below the reserved `u64.MAX` sentinel
-raises `Overflow`. The [tests](day12/solver_tests.blood) expand small
-workshops into individual tiles and compare with ordinary BFS.
+The [reference algorithm](day12/graph.blood) joins adjacent doors with unit
+edges. Dijkstra from three sides gives all six pairs by symmetry. The
+[parser](day12/schematic.blood) expects both diagrams to share an odd side
+length of at least three, with centred mundane doors. At each composition,
+[union-find](union_find.blood) counts exterior doors per component. If a
+noncentral exterior door reaches any other exterior door, the solver reports
+`UnsupportedBoundary` with the room and level. This check covers unused
+rooms too. A connected pair with no distance below the reserved `u64.MAX`
+sentinel raises `Overflow`. The [tests](day12/solver_tests.blood) expand
+small workshops into individual tiles and compare with ordinary BFS.
+
+### From paths to a recurrence
+
+The [fast path](day12/routes.blood) uses DFS to check the boundary rule
+and find unique routes. It treats connected doors within a child as one
+vertex. If a central search encounters a cycle, or any room changes which
+pairs are reachable, the solver uses heap Dijkstra for that level and
+tries again. The example needs one such level. The real schematic is
+stable immediately. The template and connectivity determine the next
+graph, so once the masks match, the same routes work at every depth.
+
+Each matrix row counts how often a route uses each child door pair.
+A route crossing five children traverses four seams. Counting visited
+tiles instead of steps absorbs those seams into the sum. Start with
+`distance + 1`, multiply once per remaining level, then subtract one at
+the end. For widths up to 255 a pair occurs at most 255² times along a
+tree path, so a coefficient fits in `u16`. Wider inputs use the reference
+algorithm. Tile counts use checked `u64` arithmetic.
+
+The real matrix has 72 rows and 1,728 nonzero coefficients. Sparse rows
+store a column index and a count per term, plus a table of row offsets.
+The [generated tests](day12/routes_tests.blood) compare every reachable
+pair in both layouts with repeated Dijkstra, and include a cyclic case
+where stable connectivity alone would be insufficient.
+
+On the M5 Max with Blood 0.0.25, a local run measured 9.99 ms for the
+heap reference and 109 µs for the sparse solver on the parsed real input.
+That includes finding and checking the routes. The nine matrix–vector
+products alone took 9.50 µs sparse and 16.79 µs dense. Parsing plus the
+sparse solve took 132 µs. These are 31-sample release medians without
+file I/O.

@@ -1,0 +1,152 @@
+namespace advent.day12
+
+// T and t both join all four doors, with different distances. Room 9
+// isolates each door. A cross of T and t children is a tree at every level.
+priv fn crosses() -> str {
+    """
+    Room "T":
+
+    99T99
+    99T99
+    TTTTT
+    99T99
+    99T99
+
+    ##.##
+    ##..#
+    ..#..
+    #...#
+    ##.##
+
+    Room "t":
+
+    99t99
+    99t99
+    ttttt
+    99t99
+    99t99
+
+    ##.##
+    ##.##
+    .....
+    ##.##
+    ##.##
+
+    Room "9":
+
+    99999
+    99999
+    99999
+    99999
+    99999
+
+    ##.##
+    #####
+    .###.
+    #####
+    ##.##
+    """
+}
+
+priv fn reference_step(plan: Schematic, previous: [Matrix]) -> Vec<Matrix>
+    fails { UnsupportedBoundary, std.Overflow }
+{
+    let graph = workshop_graph(plan.width)?
+    let next: Vec<Matrix> = []
+    for room in plan.rooms {
+        build(mut graph, room, previous, 1)?
+        next.push(summary(mut graph, .Heap)?)
+    }
+    next
+}
+
+@tag("vm")
+test "all twelve tree distances agree with repeated Dijkstra" (seed: u64, mut t: std.Tape) {
+    let plan = parse(crosses())?
+    for r in 0..2u64 {
+        for i in 0..25u64 {
+            if i / 5 == 2 || i % 5 == 2 {
+                plan.rooms[r].children[i] = t.pick(2).to_u8()
+            }
+        }
+    }
+    let base = initial_matrices(plan)
+    let rounds = 1 + t.pick(4)
+    let expected = reference_step(plan, base)?
+    for _ in 1..rounds { expected = reference_step(plan, expected)? }
+    for storage in [Storage.Dense, .Sparse] {
+        let .Some(r) = recurrence(plan, base, storage) else { fail InvalidSchematic {} }
+        let values = tile_counts(r, rounds)?
+        assert values.len() == 12
+        let i = 0u64
+        for room in 0..2u64 {
+            for a in 0..3u64 {
+                for b in (a + 1)..4u64 {
+                    assert values[i] == expected[room].distance[a][b] + 1
+                    i += 1
+                }
+            }
+        }
+        assert values[r.target] == expected[plan.start].distance[W][E] + 1
+    }
+}
+
+test "the example needs one weighted composition before its connectivity stabilizes" {
+    let plan = parse(example())?
+    let base = initial_matrices(plan)
+    let first = reference_step(plan, base)?
+    for storage in [Storage.Dense, .Sparse] {
+        assert recurrence(plan, base, storage) is .None
+        let .Some(r) = recurrence(plan, first, storage) else { fail InvalidSchematic {} }
+        assert evaluate(r, 8)? == 19472200
+        assert fast_solve(plan, 8, storage)? == 19472200
+        assert fast_solve(plan, 0, storage)? == 40
+    }
+}
+
+test "a stable mask with a cycle still needs weighted search" {
+    let plan = parse(crosses())?
+    let base = initial_matrices(plan)
+    assert recurrence(plan, base, .Sparse) is .Some(_)
+    // Add a fourth corner to the square northwest of the centre.
+    plan.rooms[0].children[6] = 1
+    assert recurrence(plan, base, .Sparse) is .None
+    assert fast_solve(plan, 0, .Sparse)? == crossing(plan, 0)
+    assert fast_solve(plan, 3, .Sparse)? == solve(plan, 3, .Heap)?
+}
+
+test "a pair of off-centre doors rejects the fast path even in an unused room" {
+    let plan = parse(crosses())?
+    plan.rooms[1].children[0] = 0
+    let rejected = try {
+        let _ = fast_solve(plan, 8, .Sparse)?
+        false
+    } catch {
+        UnsupportedBoundary { room, level } => room == 't' && level == 1
+        _ => ?
+    }
+    assert rejected
+}
+
+test "both matrix layouts detect overflow when counting tiles" {
+    let plan = parse(crosses())?
+    let base = initial_matrices(plan)
+    for storage in [Storage.Dense, .Sparse] {
+        let .Some(r) = recurrence(plan, base, storage) else { fail InvalidSchematic {} }
+        let rejected = try {
+            let _ = evaluate(r, 40)?
+            false
+        } catch { std.Overflow {} => true }
+        assert rejected
+    }
+}
+
+test "five occurrences of a door pair contribute five times its tile count" {
+    // The shrunk draw uses T for every arm of both crosses. An east-west
+    // traversal visits seven tiles within T, so five visits take 34 steps.
+    let plan = parse(crosses())?
+    for i in 0..25u64 { plan.rooms[1].children[i] = plan.rooms[0].children[i] }
+    assert crossing(plan, 0) == 34
+    assert fast_solve(plan, 0, .Sparse)? == 34
+    assert fast_solve(plan, 0, .Dense)? == 34
+}
