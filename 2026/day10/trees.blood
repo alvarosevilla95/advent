@@ -1,0 +1,63 @@
+namespace advent.day10
+
+priv fn tree_region(robots: [Robot]) -> (u64, u64)
+    fails { InvalidRegion, NoBroadcast, std.Overflow }
+{
+    if robots.len() == 2 {
+        if robots[0].steps.len() > 4096 || robots[1].steps.len() > 4096 { fail InvalidRegion {} }
+        return tree_pair(robots[0], robots[1])?
+    }
+    // Larger groups use the general search with exact pair distances.
+    if robots.len() > 5 && robots.len() != 12 { fail InvalidRegion {} }
+    let back: Vec<RootedTree> = []
+    let total = 0u64
+    let bits = 2u64
+    for r in robots {
+        if r.steps.len() > 128 { fail InvalidRegion {} }
+        let a = root_at_shelter(r)?
+        total += a.depth
+        bits = std.num.max(bits, 64 - (r.steps.len() - 1).leading_zeros())
+        back.push(move a)
+    }
+    if back.len() == 1 { return (total, total) }
+    if bits * back.len() > 64 { fail InvalidRegion {} }
+    if back.len() == 12 {
+        if bits != 5 { fail InvalidRegion {} }
+        // The two longest paths give the starting estimate for all robots.
+        for i in 0..2u64 {
+            let longest = i
+            for j in (i + 1)..12u64 {
+                if back[j].depth > back[longest].depth { longest = j }
+            }
+            back.swap(i, longest)
+        }
+        return (total, anchor_search(back)?)
+    }
+    let g = tree_group(back, bits)
+    if g.n == 3 && bits == 7 { return (total, triple_search(g)?) }
+    (total, group_search(g)?)
+}
+
+pub fn solve_both(input: str) -> (u64, u64) fails { InvalidRegion, NotIsolated, NoBroadcast, std.Overflow } {
+    let rows = std.text.lines_views(input)
+    if rows.len() == 0 { fail InvalidRegion {} }
+    let at = 0u64
+    let one = 1u64
+    let two = 1u64
+    while at < rows.len() {
+        let end = region_end(rows, at)?
+        let robots = robots_for(rows.view_of()[at..end])?
+        // Unsupported sizes, cycles and search limits use the general solver.
+        let (a, b) = try { tree_region(robots)? } catch {
+            _ => return reference(input)?
+        }
+        one = one.checked_mul(a)?
+        two = two.checked_mul(b)?
+        at = end + 1
+    }
+    (one, two)
+}
+
+pub fn reference(input: str) -> (u64, u64) fails { InvalidRegion, NotIsolated, NoBroadcast, std.Overflow } {
+    (part_one(input)?, part_two(input)?)
+}

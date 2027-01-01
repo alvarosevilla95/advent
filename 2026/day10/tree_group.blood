@@ -1,0 +1,215 @@
+namespace advent.day10
+
+// Renumber from each shelter. On trees each non-root position has
+// one first move on its unique path home.
+priv struct RootedTree {
+    parent: Vec<u64>
+    dir: Vec<u64>
+    moves: Vec<[u64; 4]>
+    start: u64
+    depth: u64
+}
+
+priv fn root_at_shelter(r: Robot) -> RootedTree fails { InvalidRegion } {
+    let n = r.steps.len()
+    let parent = Vec.filled<u64>(n, 0)
+    let dir = Vec.filled<u64>(n, 4)
+    let index = Vec.filled<u64>(n, n)
+    let order = Vec.filled<u64>(n, 0)
+    let moves = Vec.filled<[u64; 4]>(n, [0; 4])
+    order[0] = r.goal
+    index[r.goal] = 0
+    let count = 1u64
+    for i in 0..n {
+        let x = order[i]
+        for d in 0..4u64 {
+            let y = r.steps[x][d]
+            if index[y] == n {
+                order[count] = y
+                index[y] = count
+                parent[count] = i
+                dir[count] = d ^ 2
+                count += 1
+            } else if x != y && index[y] != parent[i] { fail InvalidRegion {} }
+            moves[i][d] = index[y]
+        }
+    }
+    let depth = 0u64
+    let x = index[0]
+    while x > 0 { depth += 1; x = parent[x] }
+    RootedTree { parent: move parent, dir: move dir, moves: move moves, start: index[0], depth }
+}
+
+// For any two positions the shortest common supersequence of their
+// paths to the shelters is a lower bound on the remaining broadcasts.
+priv fn pair_bounds(a: RootedTree, b: RootedTree, mut table: [u8], stride: u64) {
+    for j in 1..b.dir.len() { table[j] = table[b.parent[j]] + 1 }
+    for i in 1..a.dir.len() {
+        let last = a.parent[i] * stride
+        let row = i * stride
+        table[row] = table[last] + 1
+        let d = a.dir[i]
+        for j in 1..b.dir.len() {
+            let p = b.parent[j]
+            let h = if d == b.dir[j] { table[last + p] } else { std.num.min(table[last + j], table[row + p]) }
+            table[row + j] = h + 1
+        }
+    }
+}
+
+priv struct TreeGroup {
+    n: u64
+    bits: u64
+    mask: u64
+    initial: u64
+    jumps: Vec<[u64; 4]>
+    lower: Vec<u8>
+}
+
+priv fn tree_group(back: [RootedTree], bits: u64) -> TreeGroup {
+    let stride = 1u64 << bits
+    let n = back.len()
+    let jumps = Vec.filled<[u64; 4]>(n * stride, [0; 4])
+    let lower = Vec.filled<u8>(n * (n - 1) / 2 * stride * stride, 0)
+    let initial = 0u64
+    let cursor = 0u64
+    for i in 0..n {
+        let shift = i * bits
+        initial |= back[i].start << shift
+        for j in 0..back[i].moves.len() {
+            for d in 0..4u64 {
+                jumps[i * stride + j][d] = back[i].moves[j][d] << shift
+            }
+        }
+        for j in 0..i {
+            pair_bounds(back[i], back[j], mut lower.slice_mut(cursor, cursor + stride * stride), stride)
+            cursor += stride * stride
+        }
+    }
+    TreeGroup { n, bits, mask: stride - 1, initial, jumps: move jumps, lower: move lower }
+}
+
+@inline
+priv fn lower_bound(g: TreeGroup, state: u64) -> u64 {
+    let m = g.mask
+    let b = g.bits
+    let best = 0u8
+    let pos = 0u64
+    let size = 1u64 << (2 * b)
+    for i in 1..g.n {
+        let a = ((state >> (i * b)) & m) << b
+        let q = state
+        for j in 0..i {
+            best = std.num.max(best, g.lower[pos + a + (q & m)])
+            q >>= b
+            pos += size
+        }
+    }
+    best.to_u64()
+}
+
+@inline
+priv fn advance(g: TreeGroup, state: u64) -> [u64; 4] {
+    let m = g.mask
+    let b = g.bits
+    let q = state
+    let out = g.jumps[q & m]
+    for i in 1..g.n {
+        q >>= b
+        let row = g.jumps[(i << b) + (q & m)]
+        for d in 0..4 { out[d] |= row[d] }
+    }
+    out
+}
+
+// Each broadcast can remove at most one letter from the common
+// supersequence, or prepend one letter to it. The maximum over pairs
+// has the same property, so three consecutive priority buckets suffice.
+priv fn group_search(g: TreeGroup) -> u64 fails { NoBroadcast } {
+    let direct = g.n * g.bits <= 22
+    let seen = Vec.filled<u64>(if direct { 1u64 << (g.n * g.bits - 6) } else { 0 }, 0)
+    let closed = Set.new<u64>()
+    let f = lower_bound(g, g.initial)
+    let cur: Vec<(u64, u64)> = [(g.initial, f)]
+    let next: Vec<(u64, u64)> = []
+    let later: Vec<(u64, u64)> = []
+    while cur.len() + next.len() + later.len() > 0 {
+        while cur.len() > 0 {
+            let (state, h) = cur.pop() ?? (0u64, 0u64)
+            if state == 0 { return f }
+            if direct {
+                let at = state >> 6
+                let bit = 1u64 << (state & 63)
+                if (seen[at] & bit) != 0 { continue }
+                seen[at] |= bit
+            } else {
+                if closed.contains(state) { continue }
+                // Bound storage when many states survive the estimate.
+                if closed.len() >= 12000 { fail NoBroadcast {} }
+                let _ = closed.insert(state)
+            }
+            let targets = advance(g, state)
+            for t in targets {
+                if direct && seen[t >> 6].bit(t & 63) { continue }
+                if !direct && closed.contains(t) { continue }
+                let v = lower_bound(g, t)
+                if v < h { cur.push((t, v)) }
+                else if v == h { next.push((t, v)) }
+                else { later.push((t, v)) }
+            }
+        }
+        f += 1
+        std.mem.swap(mut cur, mut next)
+        std.mem.swap(mut next, mut later)
+    }
+    fail NoBroadcast {}
+}
+
+// For three seven-bit positions, a 21-bit state and an eight-bit
+// bound fit in a single queue word. Pair tables follow (1,0),(2,0),(2,1).
+@inline(always)
+priv fn triple_bound(c: [u8], s: u64) -> u64 {
+    let x = s & 127
+    let z = s >> 14
+    let xy = c[s & 16383]
+    let yz = c[32768 + (s >> 7)]
+    let xz = c[16384 + (z << 7) + x]
+    std.num.max(std.num.max(xy, yz), xz).to_u64()
+}
+
+priv fn triple_search(g: TreeGroup) -> u64 fails { NoBroadcast } {
+    let seen = Vec.filled<u64>(32768, 0)
+    let f = triple_bound(g.lower, g.initial)
+    let cur = Vec.with_capacity<u32>(2048)
+    let next = Vec.with_capacity<u32>(2048)
+    let later = Vec.with_capacity<u32>(2048)
+    cur.push(((g.initial << 8) | f).to_u32())
+    while cur.len() + next.len() + later.len() > 0 {
+        while cur.len() > 0 {
+            let item = (cur.pop() ?? 0).to_u64()
+            let s = item >> 8
+            let h = item & 255
+            if s == 0 { return f }
+            let index = s >> 6
+            let bit = 1u64 << (s & 63)
+            if (seen[index] & bit) != 0 { continue }
+            seen[index] |= bit
+            let x = g.jumps[s & 127]
+            let y = g.jumps[128 + ((s >> 7) & 127)]
+            let z = g.jumps[256 + (s >> 14)]
+            for d in 0..4u64 {
+                let t = x[d] | y[d] | z[d]
+                if seen[t >> 6].bit(t & 63) { continue }
+                let v = triple_bound(g.lower, t)
+                let w = ((t << 8) | v).to_u32()
+                if v < h { cur.push(w) }
+                else if v == h { next.push(w) }
+                else { later.push(w) }
+            }
+        }
+        std.mem.swap(mut cur, mut next)
+        std.mem.swap(mut next, mut later)
+        f += 1
+    }
+    fail NoBroadcast {}
+}

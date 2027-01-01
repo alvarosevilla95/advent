@@ -6,7 +6,6 @@ pub fn main()
 {
     let path = "inputs/day10.txt"
     let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
-    let one = part_one(input)?
-    let two = part_two(input)?
+    let (one, two) = solve_both(input)?
     std.sys.Stdio.write_out("$one\n$two\n")?
 }

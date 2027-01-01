@@ -1,0 +1,109 @@
+namespace advent.day10
+
+test "tree bounds and fallback agree with forward searches for tiny triples" {
+    let rooms = ["@S##", "@#S#", ".@S#", ".@#S", "S@.#", "@..S", "S@##", "@S.#"]
+    for a in rooms {
+        for b in rooms {
+            for c in rooms {
+                let triple = [a.clone(), b.clone(), c.clone()]
+                let s = tiny_input(triple)
+                let want = forward(triple)
+                let got = try { solve_both(s)?.1 } catch {
+                    NoBroadcast {} => std.u32.MAX_U64
+                    _ => ?
+                }
+                assert got == want.to_u64()
+            }
+        }
+    }
+}
+
+test "all independent tiny pairs and cycles agree with forward BFS" {
+    let rooms = tiny_rooms()
+    for a in rooms {
+        for b in rooms {
+            let pair = [a.clone(), b.clone()]
+            let s = tiny_input(pair)
+            let want = forward(pair)
+            let got = try { solve_both(s)?.1 } catch {
+                NoBroadcast {} => std.u32.MAX_U64
+                _ => ?
+            }
+            assert got == want.to_u64()
+        }
+    }
+}
+
+test "long tree routes cross LCS word boundaries" {
+    for len in [62u64, 63, 64, 65, 126, 127, 128, 129] {
+        let s = "@"
+        for _ in 1..len { s.push(".") }
+        s.push("S#@")
+        for _ in 0..len { s.push(".") }
+        s.push("S")
+        assert solve_both(s)? == reference(s)?
+    }
+}
+
+test "twelve robots with varied paths agree with the full pair tables" {
+    let s = ""
+    for i in 0..12u64 {
+        s.push("@")
+        for _ in 0..(16 + i % 6) { s.push(".") }
+        s.push("S#")
+    }
+    let lines = std.text.lines_views(s)
+    let robots = robots_for(lines.view_of())?
+    assert tree_region(robots)? == reference(s)?
+}
+
+test "packed frontier agrees with ordinary A* for three seven-bit robots" {
+    for offset in 0..5u64 {
+        let s = ""
+        for k in 0..3u64 {
+            s.push("@")
+            for _ in 0..(64 + k * 3 + offset) { s.push(".") }
+            s.push("S#")
+        }
+        let lines = std.text.lines_views(s)
+        let robots = robots_for(lines.view_of())?
+        assert tree_region(robots)? == reference(s)?
+    }
+}
+
+// Reindex the general reverse search with the goal at tile zero.
+priv fn as_robot(tree: RootedTree) -> Robot {
+    let steps = Vec.with_capacity<[u64; 4]>(tree.moves.len())
+    for row in tree.moves { steps.push(row) }
+    Robot { steps: move steps, goal: 0 }
+}
+
+test "every anchor distance agrees with scalar reverse BFS up to the cutoff" {
+    let rooms = tiny_rooms()
+    let trees: Vec<RootedTree> = []
+    for room in rooms {
+        if !room.contains("#") { continue }
+        let input = tiny_input([room.clone()])
+        let lines = std.text.lines_views(input)
+        let robots = robots_for(lines.view_of())?
+        trees.push(root_at_shelter(robots[0])?)
+    }
+    for corridor in ["@..............................S", "S..............................@"] {
+        let lines = std.text.lines_views(corridor)
+        let robots = robots_for(lines.view_of())?
+        trees.push(root_at_shelter(robots[0])?)
+    }
+    for a in trees {
+        for b in trees {
+            let costs = [32u8; 1024]
+            assert anchor_table(a, b, mut costs)
+            let table = pair_table(as_robot(a), as_robot(b))?
+            for x in 0..a.moves.len() {
+                for y in 0..b.moves.len() {
+                    let expected = std.num.min(32u32, pair_distance(table, x, y))
+                    assert costs[32 * x + y].to_u32() == expected
+                }
+            }
+        }
+    }
+}
