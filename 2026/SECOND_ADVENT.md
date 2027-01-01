@@ -131,6 +131,32 @@ counts once for both parts. What work remains in each row? On our input
 every ID is three ASCII digits followed by LF. The public example uses
 two digits. How will we know a passing test exercised the new path?
 
+**A map was doing two jobs.** Direct indexing counts IDs cheaply. Scanning
+those counters in numeric order would change who wins a tie. Append an ID
+to a second array just before its count goes from zero to one, then feed
+both leaderboards in one pass over that prefix. The 1,000 possible IDs
+fit in `u16`. How often one ID can occur depends on the number of rows.
+
+**What paid off?** We tried these changes in an isolated build of
+`a2bac17` on the M5 Max with Blood 0.0.25. Each cell is the median of six
+31-sample release benchmark medians, rotating the order each round. Both
+answers were checked against the map. Parsing was timed and file I/O was
+excluded. The small fixture was `951`, `122`, `723`, `405`, each followed by LF.
+
+| Implementation | 2,012 real rows | Four tied rows |
+| --- | ---: | ---: |
+| General parser and map | 14.65 µs | 117.1 ns |
+| Fixed-width parser and map | 11.48 µs | 102.5 ns |
+| Direct counters and order array, two ranking passes | 3.13 µs | 133.8 ns |
+| Performance branch, one ranking pass | 3.03 µs | 131.8 ns |
+| Only the order array narrowed to `u16` | 2.91 µs | 90.6 ns |
+| Both arrays narrowed, fallback above 65,535 rows | 3.03 µs | 39.8 ns |
+
+The two `u64` arrays eliminated heap allocations but the ARM64 build
+still called `bzero` twice for 8,000 bytes each. The smaller arrays helped
+most on four rows. The last two variants remain experiments. These
+standalone timings use a different harness from the twelve-day run.
+
 **Story candidate.** Let a reader predict who wins a four-way tie in
 [North Pole Express](README.md#north-pole-express), then change only the
 arrival order. This could explain why the order of a map matters before
