@@ -833,7 +833,7 @@ libraries support when we get there.
 | A worker that can fail mid-job | Try process isolation and supervision. Which jobs are safe to retry after a crash? Explore idempotency and delivery guarantees. |
 | Paths or a changing world | Compare the grove's snapshots with an edit log and periodic checkpoints. Check incremental updates against a full recomputation. |
 | A simulation with many interacting objects | Try a fixed simulation timestep with an accumulator. Explore FFI, physics or GPU shaders. Could the rules become a playable game? |
-| A pattern we can hear or animate | Compare Day 6's precomputed motion with Day 10's seekable replay. Try live sound synthesis with `audio` and `audio.sfx` here or in the post-Advent game. |
+| A pattern we can hear or animate | Compare Day 6's offline score with [Day 12's live music box](day12/workshop/score.blood.in). For the post-Advent game, explore sample-accurate events and how to replay or rewind an echo. |
 
 ### GPU experiments after Caldera
 

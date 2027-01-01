@@ -32,14 +32,14 @@ priv fn capture(source: str, plan: Schematic, j: Journey)
         move_camera(mut p.camera, j, p.step, 4.0)
         draw(d,mut r,output,1536,960,plan,j,p,2.0)
         let rgba = read_frame(d,target,pixels)?
-        let gold = 0u64
+        let crimson = 0u64
         for y in 100..840u64 {
             for x in 60..800u64 {
                 let i = (y*1536+x)*4
-                if rgba[i] > 195 && rgba[i+1] > 120 && rgba[i+2] < 170 { gold += 1 }
+                if rgba[i] > 195 && rgba[i+1] < 120 && rgba[i+2] < 170 { crimson += 1 }
             }
         }
-        assert gold > 100
+        assert crimson > 100
         std.sys.Fs.write(".blood/day12/workshop/frame-$n.rgba", rgba)?
     }
 }
@@ -124,19 +124,21 @@ priv fn check_bloom(d: bgpu.Device, mut pipelines: [Renderer], plan: Schematic, 
     }
 }
 
-pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Threads } {
     let mode = std.sys.Env.arg(0) ?? ""
     let pairs = mode == "--profile-pairs"
     let profiling = pairs || mode == "--profile" || mode == "--profile-glow" || mode == "--profile-bloom"
     let blur = pairs || mode == "--bloom" || mode == "--profile-bloom" || mode == "--smoke-bloom"
     let smoke = mode == "--smoke" || mode == "--smoke-bloom"
-    if mode != "" && mode != "--capture" && mode != "--sample" && !blur && !smoke && !profiling {
-        std.sys.Stdio.eprintln("Usage: run.sh [--sample | --smoke | --capture | --profile | --profile-glow | --profile-bloom | --profile-pairs | --bloom | --smoke-bloom]")
+    let recording = mode == "--frames" || mode == "--soundtrack" || mode == "--check-audio"
+    if !recording && mode != "" && mode != "--capture" && mode != "--sample" && !blur && !smoke && !profiling {
+        std.sys.Stdio.eprintln("Usage: run.sh [--frames | --soundtrack | --check-audio | --sample | --smoke | --capture | --profile | --profile-glow | --profile-bloom | --profile-pairs | --bloom | --smoke-bloom]")
         return 2
     }
-    provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null } {
+    provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null, Speaker } {
         try {
             let source = std.sys.Fs.read_text("day12/workshop/chart.wgsl")?
+            source.push(std.sys.Fs.read_text("day12/workshop/press.wgsl")?)
             if blur {
                 source.push(std.sys.Fs.read_text("day12/workshop/bloom.wgsl")?)
             }
@@ -149,8 +151,11 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             assert fast_solve(plan, 8, .Sparse)? == last
             let probe = std.num.min(last, 500_000_000_000_000u64)
             let tile = tile_at(j, probe)
-            std.sys.Stdio.write_out("$last steps, ${j.routes.len()} shared routes, step $probe at ${tile.x},${tile.y}\n")?
-            if mode == "--capture" { capture(source, plan, j)? }
+            std.sys.Stdio.eprintln("$last steps, ${j.routes.len()} shared routes, step $probe at ${tile.x},${tile.y}")
+            if mode == "--soundtrack" { soundtrack(plan,j)? }
+            else if mode == "--check-audio" { play(source,plan,j,false,false,true)? }
+            else if mode == "--frames" { film(source,plan,j)? }
+            else if mode == "--capture" { capture(source, plan, j)? }
             else if profiling {
                 profile(source, plan, j, mode)?
             }
@@ -158,6 +163,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             0u8
         } catch {
             bgpu_window.Error { message } => { std.sys.Stdio.eprintln(message); 1u8 }
+            audio.Error { detail } => { std.sys.Stdio.eprintln(detail); 1u8 }
             bgpu.Error { message, .. } => { std.sys.Stdio.eprintln(message); 1u8 }
             _ => { std.sys.Stdio.eprintln("Cannot read input, index the workshop, or write the capture"); 1u8 }
         }

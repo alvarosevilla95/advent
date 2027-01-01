@@ -53,26 +53,24 @@ fn shade(f: Pixel, halo: bool) -> vec4f {
     let d = length(p);
     let edge = min(xy, q.rect.zw-xy);
     let side = min(edge.x,edge.y);
+    if kind==7u {
+        let grain = hash(floor(xy*1.6));
+        let wear = smoothstep(.05,1.9,side+grain*1.35);
+        return vec4f(1.,.21,.31,wear*(.88+.12*grain));
+    }
+    if kind==8u { return vec4f(press(xy,q.color.x,q.color.y),1.); }
     if kind==1u {
-        let grid = length(fract(xy/20.0)-0.5);
-        var col = vec3f(.019,.071,.098)+vec3f(.012,.065,.063)*exp(-length(p+vec2f(290,150))*.002);
-        col += .06*(1.-smoothstep(.01,.06,grid));
-        let snow = (xy+vec2f(1,-3)*screen.z)/64.;
-        let seed = hash(floor(snow));
-        let r = length(fract(snow)-vec2f(.1+.8*seed,.1+.8*fract(31.*seed)));
-        col += .48*pow(seed,4.)*(1.-smoothstep(.001,.024,r));
+        let ink = hash(floor(xy));
+        let rim = exp(-length(p+vec2f(495,294))*.005);
+        let col = vec3f(.033+.009*ink)+vec3f(.105,.014,.02)*rim*ink;
         return vec4f(col,q.color.a);
     }
     if kind==2u {
         let seed = hash(vec2f(q.color.x,17));
-        let teal = mix(vec3f(.043,.15,.19),vec3f(.08,.225,.25),seed);
-        var col = teal;
-        let grid = abs(fract(uv*5.)-.5);
-        let lines = max(grid.x,grid.y);
-        col += .045*smoothstep(.42,.5,lines);
-        let brass = vec3f(.27,.49,.46);
-        col = mix(col,brass,.52*(1.-smoothstep(.25,1.,side)));
-        col += .15*(1.-smoothstep(.5,1.6,length(edge-vec2f(2.5))));
+        let hatch = smoothstep(.42,.5,abs(fract((xy.x+xy.y)/6.)-.5));
+        var col = vec3f(.058+.065*seed+.024*hatch);
+        col += .19*(1.-smoothstep(.1,.78,side));
+        col += .21*(1.-smoothstep(.35,1.25,length(edge-vec2f(2.5))));
         // Bits 4*a+b describe reachable door pairs N,E,S,W.
         let mask = u32(q.color.y);
         var lane = 2.;
@@ -82,13 +80,13 @@ fn shade(f: Pixel, halo: bool) -> vec4f {
         if (mask & 64u)!=0u { lane=min(lane,abs(length(uv-vec2f(1,1))-.5)); }
         if (mask & 128u)!=0u { lane=min(lane,abs(uv.y-.5)); }
         if (mask & 2048u)!=0u { lane=min(lane,abs(length(uv-vec2f(0,1))-.5)); }
-        col += vec3f(.09,.17,.15)*(1.-smoothstep(.017,.042,lane));
-        col += vec3f(.035,.06,.05)*(1.-smoothstep(0.,.12,lane));
+        col += vec3f(.245,.235,.23)*(1.-smoothstep(.017,.042,lane));
+        col += vec3f(.04)*(1.-smoothstep(0.,.12,lane));
         return vec4f(col,q.color.a);
     }
     if kind==3u {
-        if q.color.x<.5 {return vec4f(.025,.09,.11,q.color.a);}
-        var col = mix(vec3f(.076,.21,.24),vec3f(.14,.32,.34),1.-uv.y);
+        if q.color.x<.5 {return vec4f(.05,.05,.05,q.color.a);}
+        var col = mix(vec3f(.16,.15,.15),vec3f(.31,.30,.29),1.-uv.y);
         col += .13*(1.-smoothstep(.3,2.0,xy.y));
         col *= .65+.35*smoothstep(0.,1.2,side);
         col += .14*(1.-smoothstep(.2,1.35,length(edge-vec2f(4.))));
@@ -97,7 +95,7 @@ fn shade(f: Pixel, halo: bool) -> vec4f {
     if kind==4u {
         let dist = route_distance(p,q.rect.zw);
         let core = coverage(q.color.x,dist);
-        let ink = mix(vec3f(1,.37,.046),vec3f(1,.837,.42),core);
+        let ink = mix(vec3f(1,.06,.18),vec3f(1,.218,.315),core);
         if !halo { return vec4f(ink,core*q.color.a); }
         let glow = exp(-max(0.,dist-q.color.x)*.58);
         return vec4f(ink,(core+.4*glow*(1.-core))*q.color.a);
@@ -107,7 +105,7 @@ fn shade(f: Pixel, halo: bool) -> vec4f {
         let star = (1.-smoothstep(0.,1.,min(abs(p.x),abs(p.y))))*(1.-smoothstep(4.,20.,d));
         let ring = 1.-smoothstep(.14,1.,abs(d-pulse));
         let core = 1.-smoothstep(3.,5.,d);
-        return vec4f(mix(vec3f(1.,.38,.06),vec3f(1.,1.,.86),max(core,max(ring,star))),
+        return vec4f(mix(vec3f(1.,.09,.22),vec3f(1.,1.,.86),max(core,max(ring,star))),
             min(1.,ring+star+core+exp(-d*.15)));
     }
     if q.mask.x+q.mask.y>0 {

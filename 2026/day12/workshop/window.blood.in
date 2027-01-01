@@ -52,11 +52,11 @@ priv fn check_controls(j: Journey) {
     assert !p.playing
 }
 
-priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool)
-    needs { Graphics, bgpu_window.System, std.sys.Clock } fails { bgpu.Error, bgpu_window.Error }
+priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool, check_audio: bool = false)
+    needs { Graphics, bgpu_window.System, std.sys.Clock, std.sys.Threads, Speaker, std.sys.Stdio } fails { bgpu.Error, bgpu_window.Error }
 {
-    if smoke { check_controls(j) }
-    let window = bgpu_window.Window.open(title: "The Long Way In", width: 1440, height: 900, takes_focus: !smoke)?
+    if smoke { check_controls(j); check_tour(plan,j); check_score() }
+    let window = bgpu_window.Window.open(title: "The Long Way In", width: 1440, height: 900, takes_focus: !smoke && !check_audio)?
     defer window.close()
     let instance = bgpu.Instance.from_env(window.handle().display)
     defer instance.close()
@@ -74,7 +74,17 @@ priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool)
     config.view_formats = [format]
     surface.configure(device, config)
     let r = renderer(device, format, source, if blur { .Half } else { .Glow })?
-    let p = player(j)
+    let p = if check_audio { start_tour(j) } else { player(j) }
+    let controls = std.sync.Shared.new_atomic(0u64)
+    defer controls.release_atomic()
+    let worker: Option<std.sys.Thread<u64>> = if smoke { .None } else { start_music(controls,if check_audio { 1 } else { 0 }) }
+    defer {
+        let blocks = finish_music(move worker,controls)
+        if check_audio {
+            std.sys.Stdio.eprintln("$blocks music blocks delivered to a muted queue")
+            assert blocks >= 60
+        }
+    }
     let start = std.sys.Clock.now()
     let last = start
     let frames = 0u64
@@ -84,7 +94,7 @@ priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool)
         last = now
         while window.next_event() is .Some(e) {
             if e is .CloseRequested || e is .Key { key: .Escape, pressed: true } {
-                if smoke { fail bgpu_window.Error { message: "Test window closed early" } }
+                if smoke || check_audio { fail bgpu_window.Error { message: "Test window closed early" } }
                 return
             }
             if e is .Resized { width, height } {
@@ -94,9 +104,14 @@ priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool)
             }
             handle(mut p, j, e, config.width, config.height)
         }
+        if check_audio && now-start >= 1_000_000_000 {
+            assert frames > 0 && p.tour && p.playing && p.available
+            return
+        }
         if smoke && now-start > 10_000_000_000 { fail bgpu_window.Error { message: "Presentation timed out" } }
         let (w, h) = window.size()
         if w == 0 || h == 0 {
+            controls.with { a => a.store(0,.Relaxed) }
             std.sys.Clock.sleep(std.time.millis(50))
             last = std.sys.Clock.now()
             continue
@@ -104,11 +119,17 @@ priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool)
         let frame = try { surface.get_current_texture(device)? } catch { why => {
             if why is .Lost | .Validation { fail bgpu_window.Error { message: "Frame error: $why" } }
             if why is .Outdated { surface.configure(device, config) }
-            if why is .Occluded | .Timeout { std.sys.Clock.sleep(std.time.millis(50)) }
+            if why is .Occluded | .Timeout {
+                controls.with { a => a.store(0,.Relaxed) }
+                std.sys.Clock.sleep(std.time.millis(50))
+            }
             last = std.sys.Clock.now()
             continue
         } }
         advance(mut p, j, std.num.min(dt,0.1))
+        let cue = music_cue(plan,j,p)
+        controls.with { a => a.store(cue,.Relaxed) }
+        if worker is .Some(thread) { p.available = !thread.is_finished() } else { p.available = false }
         let target = device.create_view(frame.texture(), .{ format: .Some(format) })
         draw(device,mut r,target,config.width,config.height,plan,j,p,(now-start).to_f32()*1.0e-9)
         frame.present(surface,device)
@@ -127,4 +148,46 @@ priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool)
             if frames > 4 && config.width == 960 && config.height == 600 { return }
         }
     }
+}
+
+// Repeated key-down events must not toggle sound or restart a shot.
+priv fn check_tour(plan: Schematic, j: Journey) {
+    let a = start_tour(j)
+    let b = start_tour(j)
+    let mute = bgpu_window.Event.Key { key: .Char(77), pressed: true }
+    handle(mut a,j,mute,1280,800)
+    handle(mut a,j,mute,1280,800)
+    assert a.muted && (music_cue(plan,j,a)&AUDIBLE) == 0
+    handle(mut a,j,.Key { key: .Char(77), pressed: false },1280,800)
+    handle(mut a,j,mute,1280,800)
+    assert (music_cue(plan,j,a)&AUDIBLE) == 1
+    for _ in 0..192u64 {
+        advance(mut a,j,0.0625)
+        advance(mut b,j,0.03125)
+        advance(mut b,j,0.03125)
+        assert a.step == b.step && a.fraction == b.fraction
+    }
+    handle(mut a,j,.Key { key: .Char(84), pressed: true },1280,800)
+    assert a.tour && a.camera.zoom == 9.0 && a.elapsed == 12.0
+    handle(mut a,j,.Key { key: .Space, pressed: true },1280,800)
+    advance(mut a,j,0.05)
+    assert !a.playing && a.elapsed == 12.0 && music_cue(plan,j,a) == 0
+    handle(mut a,j,.Key { key: .Space, pressed: false },1280,800)
+    handle(mut a,j,.Key { key: .Space, pressed: true },1280,800)
+    assert a.playing && a.elapsed == 12.0
+    handle(mut a,j,.Key { key: .Left, pressed: true },1280,800)
+    assert !a.tour && a.step+1 == b.step
+    handle(mut b,j,mute,1280,800)
+    handle(mut b,j,.Key { key: .Char(82), pressed: true },1280,800)
+    assert b.muted && !b.tour && !b.playing && b.step == 0
+    for y in [390.0f32,746.0] {
+        let p = start_tour(j)
+        handle(mut p,j,.MouseMoved { x: 320.0, y },1280,800)
+        handle(mut p,j,.MouseButton { button: .Left, pressed: true },1280,800)
+        assert !p.tour
+    }
+    let p = start_tour(j)
+    handle(mut p,j,.MouseMoved { x: 320.0, y: 390.0 },1280,800)
+    handle(mut p,j,.Scrolled(1.0),1280,800)
+    assert !p.tour
 }

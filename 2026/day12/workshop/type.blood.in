@@ -50,11 +50,11 @@ priv fn glyph(ch: u8) -> [u32; 7] {
     }
 }
 
-priv const INK: u32 = 0x071b23
-priv const MINT: u32 = 0x6afbd6
-priv const PAPER: u32 = 0xf1faff
-priv const GOLD: u32 = 0xffcc78
-priv const MUTED: u32 = 0x85aaa9
+priv const INK: u32 = 0x090909
+priv const PAPER: u32 = 0xeeeae4
+priv const RED: u32 = 0xff4258
+priv const MUTED: u32 = 0xaaa7a4
+priv const RULE: u32 = 0x494746
 
 priv fn rect(mut out: Vec<f32>, x: f32, y: f32, w: f32, h: f32, rgb: u32, alpha: f32,
     ch: u8 = 255)

@@ -59,5 +59,5 @@ fn gaussian(uv: vec2f, axis: vec2f) -> f32 {
 }
 @fragment fn composite(f: Layer) -> @location(0) vec4f {
     let intensity = textureSampleLevel(image,linear_sampler,f.uv,0.).r;
-    return vec4f(1,.37,.046,intensity*.92);
+    return vec4f(1,.06,.18,intensity*.92);
 }

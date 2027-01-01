@@ -3,6 +3,13 @@ namespace advent.day12
 priv struct Player {
     step: u64
     camera: Camera
+    motion: f32 = 0.0
+    muted: bool = false
+    available: bool = true
+    tour: bool = false
+    elapsed: f64 = 0.0
+    music_down: bool = false
+    tour_down: bool = false
     playing: bool = false
     space_down: bool = false
     fraction: f64 = 0.0
@@ -20,9 +27,31 @@ priv fn player(j: Journey) -> Player {
     Player { step, camera: overview(j) }
 }
 
+// Ease over a long span near the surface, then follow five tiles a second.
+// Sampling the shot by time keeps the camera on the same route at any fps.
+// Add the local fraction separately, even on a quadrillion-step journey.
+priv fn tour_frame(mut p: Player, j: Journey) {
+    let seconds = p.elapsed
+    let t = std.num.clamp(std.num.min((seconds-1.0)/10.0,(24.0-seconds)/7.0),0.0,1.0)
+    p.camera.goal = 9.0*t*t*(3.0-2.0*t)
+    let last = j.routes[j.root].count-1
+    let lead = std.num.clamp(1.0-seconds/2.0,0.0,1.0)
+    let anchor = player(j).step
+    let span = (anchor/32).to_f64()
+    let base = anchor-(span*lead*lead*lead).to_u64()
+    let walk = seconds*5.0
+    p.step = base+std.num.min(last-base,walk.to_u64())
+    p.fraction = if p.step == last { 0.0 } else { walk-walk.to_u64().to_f64() }
+}
+
 priv fn advance(mut p: Player, j: Journey, dt: f32) {
     p.scroll_tail = std.num.max(0.0, p.scroll_tail-dt)
-    if p.playing {
+    if p.playing { p.motion += dt }
+    if p.tour && p.playing {
+        p.elapsed = std.num.min(24.0,p.elapsed+dt.to_f64())
+        tour_frame(mut p,j)
+        if p.elapsed >= 24.0 { p.tour = false; p.playing = false }
+    } else if p.playing {
         let last = j.routes[j.root].count - 1
         let rate = last.to_f64()/32.0/std.f64.pow(j.width.to_f64()*1.6, p.camera.zoom)
         p.fraction += dt.to_f64() * std.num.max(5.0, rate)
@@ -48,6 +77,29 @@ priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, heig
         if pressed && p.space_down { return }
         p.space_down = pressed
     }
+    if e is .Key { key: .Char(77), pressed } {
+        if pressed && !p.music_down { p.muted = !p.muted }
+        p.music_down = pressed
+        return
+    }
+    if e is .Key { key: .Char(84), pressed } {
+        if pressed && !p.tour_down {
+            p.tour = !p.tour
+            if p.tour {
+                p.camera = overview(j)
+                p.elapsed = 0.0
+                p.motion = 0.0
+                tour_frame(mut p,j)
+                p.playing = true
+                p.dragging = false
+                p.map_down = false
+                p.panning = false
+            }
+        }
+        p.tour_down = pressed
+        return
+    }
+    if e is .Key { key: .Up | .Down | .Left | .Right | .Char(70), pressed: true } { p.tour = false }
     let w = width.to_f32()
     let h = height.to_f32()
     let scale = std.num.min(w/1280.0,h/800.0)
@@ -70,6 +122,7 @@ priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, heig
             if pressed {
                 p.dragging = p.y >= 714.0 && p.y <= 772.0
                 p.map_down = over_map(p)
+                if p.dragging || p.map_down { p.tour = false }
             } else {
                 if p.map_down && !p.panning && over_map(p) { zoom_pointer(mut p, 1.0) }
                 p.dragging = false
@@ -82,6 +135,7 @@ priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, heig
             // to Follow during a gesture lasts until that gesture falls quiet.
             if over_map(p) {
                 if !p.camera.following || p.scroll_tail <= 0.0 {
+                    p.tour = false
                     zoom_pointer(mut p, lines.to_f64()*0.07)
                 }
                 p.scroll_tail = 0.15
@@ -97,7 +151,11 @@ priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, heig
             .Left => { p.playing = false; p.fraction = 0.0; if p.step > 0 { p.step -= 1 } }
             .Right => { p.playing = false; p.fraction = 0.0; if p.step < last { p.step += 1 } }
             .Space => { if p.step == last { p.step = 0; p.fraction = 0.0 }; p.playing = !p.playing }
-            .Char(82) => { p = Player { step: 0, camera: overview(j), x: p.x, y: p.y, space_down: p.space_down } }
+            .Char(82) => {
+                p = Player { step: 0, camera: overview(j), x: p.x, y: p.y,
+                    space_down: p.space_down, muted: p.muted, available: p.available,
+                    music_down: p.music_down, tour_down: p.tour_down }
+            }
             .Char(70) => { p.camera.goal = 9.0; p.camera.following = true }
             .Char(67) => { p.camera.following = true }
             _ => {}

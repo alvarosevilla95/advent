@@ -1,0 +1,64 @@
+namespace advent.day12
+
+priv shareable extern service Speaker {
+    fn open(frames: u32, silent: u32) -> i32 = "workshop_open"
+    fn write(samples: [f32]) -> i32 = "workshop_write"
+    fn close() = "workshop_close"
+}
+
+priv fn stream(move controls: std.sync.Shared<std.sync.Atomic<u64>>, silent: u32) -> u64
+    needs { Speaker, std.sys.Clock }
+{
+    defer controls.release_atomic()
+    if Speaker.open(512,silent) == 0 { return 0 }
+    defer Speaker.close()
+    let box = MusicBox {}
+    let samples = [0.0f32; 1024]
+    let blocks = 0u64
+    let retry = true
+    loop {
+        let cue = controls.with { a => a.load(.Relaxed) }
+        if cue == std.u64.MAX { break }
+        synth(mut box,cue,mut samples)
+        if Speaker.write(samples) == 0 {
+            // Keep the score through a transient device change. Allow one
+            // restart, then require a second of progress before another.
+            Speaker.close()
+            if !retry { return 0 }
+            retry = false
+            blocks = 0
+            std.sys.Clock.sleep(std.time.millis(100))
+            if controls.with({ a => a.load(.Relaxed) }) == std.u64.MAX { return 0 }
+            if Speaker.open(512,silent) == 0 { return 0 }
+            continue
+        }
+        blocks += 1
+        if blocks >= 94 { retry = true }
+    }
+    if box.volume > 0.0 {
+        // Two blocks cover the 667-frame release. Reusing all three slots
+        // afterwards ensures both release blocks have left the queue.
+        for _ in 0..5u64 {
+            synth(mut box,0,mut samples)
+            if Speaker.write(samples) == 0 { return 0 }
+        }
+    }
+    blocks
+}
+
+priv fn start_music(controls: std.sync.Shared<std.sync.Atomic<u64>>, silent: u32 = 0)
+    -> Option<std.sys.Thread<u64>> needs { std.sys.Threads, Speaker, std.sys.Clock }
+{
+    match std.sys.Thread.spawn((controls.share(),silent), { move arg =>
+        let (c,quiet) = move arg
+        stream(move c,quiet)
+    }) {
+        .Ok(worker) => .Some(move worker)
+        .Err(error) => { error.arg.0.release_atomic(); .None }
+    }
+}
+
+priv fn finish_music(move worker: Option<std.sys.Thread<u64>>, controls: std.sync.Shared<std.sync.Atomic<u64>>) -> u64 {
+    controls.with { a => a.store(std.u64.MAX,.Relaxed) }
+    match move worker { .Some(thread) => thread.join(), .None => 0 }
+}

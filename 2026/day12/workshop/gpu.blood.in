@@ -100,7 +100,7 @@ priv fn render_pass(d: bgpu.Device, r: Renderer, view: bgpu.TextureView,
         draw_layer(mut encoder,t.a,fx.vertical,t.vertical,0..1,.None)
     }
     let pass = encoder.begin_render_pass(timestamp_writes: last, color_attachments: [.Some(.{
-        view, ops: .{ load: .Clear(.{ r: 0.014, g: 0.048, b: 0.063, a: 1.0 }) }
+        view, ops: .{ load: .Clear(.{ r: 0.035, g: 0.035, b: 0.035, a: 1.0 }) }
     })])
     pass.set_pipeline(r.pipeline)
     pass.set_bind_group(0, r.group)

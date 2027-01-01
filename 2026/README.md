@@ -1414,8 +1414,17 @@ The [launcher](day12/workshop/run.sh) stages a separate workspace in
 `.blood/day12/workshop` using the same pinned bgpu as Day 10. It uses the
 public example when the real input is absent. The smoke test opens a
 temporary window and checks stepping, diving, resetting under the cursor,
-Space key repeat, resizing and presentation.
+key repeat, tour timing, muting, resizing and presentation. It also checks
+that the synthesizer produces the same samples in blocks of 256 and 512
+frames without allocating in the render loop.
 Capture renders all ten depths to 1536 × 960 RGBA files in that workspace.
+
+**Take the tour.** Press T for a 24-second descent to the workshop floor
+and back. Space pauses the shot, M mutes the music and T returns to manual
+playback. The [illustration](day12/workshop/press.wgsl) borrows its black
+paper, crimson ink and worn stamps from [Blood](https://blood-lang.org/).
+The shader builds the skyline, clock, snow and gears from distances and
+repeating shapes. Zooming turns the gears even when playback is paused.
 
 **Follow the light.** Drag the bottom timeline to seek. Space plays or
 pauses. Left and Right move exactly one step. Up and Down zoom one level,
@@ -1425,6 +1434,46 @@ F dives to the floor, R resets to the start and Escape closes the viewer.
 to dive one level. Drag the map to pan without changing the current step.
 C centres the camera on the light again. The right panel always reports
 the light's position and room, even when the camera has moved away.
+
+#### A music box with two clocks
+
+The [player](day12/workshop/player.blood.in) sends one atomic word to a
+[dedicated Blood thread](day12/workshop/speaker.blood.in). It describes
+the current room variation, depth, local column and transport state.
+The worker reads the latest word once per block. No other data crosses
+with it, so a relaxed load and store suffice.
+
+The [synthesizer](day12/workshop/score.blood.in) counts stereo frames at
+48 kHz. At 80 beats per minute, an eighth note lasts exactly 18,000 frames.
+When a note starts, the room selects its pattern, the column sets its pan
+and the depth sets the strength of the third harmonic. The bass plays once
+per bar. A ring buffer returns each channel to the opposite ear 27,000
+frames later. Muting leaves the clock running. Pausing fades it to silence
+and holds the oscillators.
+
+On macOS a [C bridge](day12/workshop/speaker.c) queues three 512-frame
+buffers with AudioToolbox. Its callback signals which buffer the worker
+can reuse. Run `day12/workshop/run.sh --check-audio` to exercise that
+handoff during a one-second windowed tour with the queue volume at zero.
+On a stalled write the worker tries reopening the device once. It fades
+out before normal shutdown. Without a supported output device,
+the viewer stays usable and shows `NO AUDIO`.
+
+The [offline recorder](day12/workshop/recording.blood.in) uses the same
+tour and synthesizer, starting from a fresh music box. It samples the
+controls at 30 fps, writes 1,600 stereo frames per picture and fades the
+last second. To make a local copy with FFmpeg, run from this directory.
+
+```sh
+out=.blood/day12/workshop
+day12/workshop/run.sh --soundtrack
+"$out/workshop" --frames | ffmpeg -f rawvideo -pixel_format rgba \
+  -video_size 1536x960 -framerate 30 -i - -i "$out/music-box.wav" \
+  -c:v libx264 -crf 15 -pix_fmt yuv420p -c:a aac -b:a 224k \
+  -movflags +faststart "$out/long-way-in.mp4"
+```
+
+#### Following the route
 
 The [journey index](day12/journey.blood) needs traversal order. At startup
 it traces shortest paths through the BFS and Dijkstra distances and checks
@@ -1445,6 +1494,9 @@ It skips invisible branches, fades between levels of detail, and lifts
 the pen across gaps so a path leaving the viewport can re-enter elsewhere.
 
 #### Profiling the zoom
+
+The original timings below predate the animated workshop and ink palette.
+Repeat the sweeps to measure the current shader.
 
 Run `day12/workshop/run.sh --profile` from this directory. The
 [offscreen profiler](day12/workshop/profile.blood.in) writes

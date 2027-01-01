@@ -3,10 +3,15 @@ Package {
     src: "."
     entry: "advent.day12.main"
     deps: [
+        Dep { name: "audio", source: .Blood, caps: [.Fs] }
         Dep { name: "bgpu", allow_ffi: true, caps: [.Env] }
         Dep { name: "bgpu_types", caps: [.Env] }
         Dep { name: "bgpu_window", allow_ffi: true, caps: [.Env] }
     ]
-    caps: [.Stdio, .Env, .Fs, .Clock]
-    ffi: Ffi {}
+    caps: [.Stdio, .Env, .Fs, .Clock, .Scheduler]
+    ffi: Ffi {
+        symbols: ["workshop_*"]
+        common: Link { c_sources: ["speaker.c"] }
+        macos: Link { frameworks: ["AudioToolbox"] }
+    }
 }

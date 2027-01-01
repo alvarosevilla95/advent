@@ -26,37 +26,57 @@ priv fn scene(plan: Schematic, j: Journey, p: Player, mut stats: Traversal) -> V
     let local = elapsed_in_room(j, f)
     let base = p.step - local
     sprite(mut out,0.0,0.0,1280.0,800.0,1.0)
-    label(mut out,48.0,34.0,2.4,PAPER,"THE LONG WAY IN")
-    label(mut out,378.0,39.0,1.5,MUTED,"NORTH POLE    /    WORKSHOP 12")
-    rect(mut out,44.0,76.0,628.0,628.0,0x548885,0.8)
-    rect(mut out,45.0,77.0,626.0,626.0,INK,1.0)
+    sprite(mut out,45.0,23.0,225.0,34.0,7.0)
+    label(mut out,58.0,33.0,2.2,INK,"ADVENT OF BLOOD")
+    label(mut out,288.0,35.0,1.8,PAPER,"12 / 12")
+    label(mut out,470.0,35.0,1.65,MUTED,"NORTH POLE  /  2026")
+    rect(mut out,45.0,77.0,626.0,626.0,RULE,1.0)
+    rect(mut out,46.0,78.0,624.0,624.0,INK,1.0)
     chart(mut out,plan,j,p.camera,light_at(j,p.step,p.fraction),mut stats)
-    let mode = if p.camera.following { "FOLLOW" } else { "EXPLORE" }
-    let zoom = std.text.fmt_f64_fixed(p.camera.zoom, 2)
-    label(mut out,732.0,92.0,1.8,GOLD,"$mode   /   DEPTH $zoom OF 9")
-    for i in 0..10u64 {
-        let color = if i == depth { GOLD } else if i < depth { MINT } else { 0x22454b }
-        rect(mut out,732.0+i.to_f32()*50.0,126.0,44.0,5.0,color,1.0)
+    for x in [46.0f32,670.0] {
+        for y in [78.0f32,702.0] {
+            rect(mut out,x-6.0,y,13.0,1.0,PAPER,1.0)
+            rect(mut out,x,y-6.0,1.0,13.0,PAPER,1.0)
+        }
     }
-    label(mut out,732.0,176.0,1.6,MUTED,"GLOBAL STEP")
-    label(mut out,732.0,205.0,3.9,PAPER,grouped(p.step))
-    label(mut out,732.0,253.0,2.0,MUTED,"OF ${grouped(last)}")
-    label(mut out,732.0,307.0,1.6,MUTED,"LIGHT POSITION  /  X AND Y")
-    label(mut out,732.0,333.0,1.9,MINT,"${grouped(tile.x)}  /  ${grouped(tile.y)}")
-    label(mut out,732.0,394.0,1.6,MUTED,"LIGHT ROOM  /  FIRST STEP")
-    label(mut out,732.0,420.0,2.2,PAPER,grouped(base))
-    label(mut out,732.0,467.0,1.6,MUTED,"LOCAL STEP")
-    label(mut out,732.0,493.0,1.9,GOLD,"${grouped(local)} / ${grouped(count-1)}")
-    rect(mut out,732.0,529.0,494.0,4.0,0x24484f,1.0)
-    rect(mut out,732.0,529.0,494.0*(local.to_f64()/(count-1).to_f64()).to_f32(),4.0,GOLD,1.0)
+    let title = "THE LONG WAY IN"
+    for i in 0..title.len() {
+        let ch = title.byte(i)
+        if ch != ' ' { rect(mut out,720.0+i.to_f32()*34.5,27.0,29.0,49.0,PAPER,1.0,ch) }
+    }
+    sprite(mut out,718.0,87.0,516.0,138.0,8.0,p.motion,p.camera.zoom.to_f32())
+    let mode = if p.tour { "TOUR" } else if p.camera.following { "FOLLOW" } else { "EXPLORE" }
+    let zoom = std.text.fmt_f64_fixed(p.camera.zoom, 2)
+    label(mut out,720.0,249.0,1.8,PAPER,"$mode   /   DEPTH $zoom OF 9")
+    for i in 0..10u64 {
+        let color = if i == depth { RED } else if i < depth { PAPER } else { RULE }
+        rect(mut out,1046.0+i.to_f32()*19.0,248.0,13.0,13.0,color,1.0)
+    }
+    label(mut out,720.0,297.0,1.65,MUTED,"GLOBAL STEP")
+    label(mut out,720.0,323.0,4.05,PAPER,grouped(p.step))
+    label(mut out,720.0,366.0,1.75,MUTED,"OF ${grouped(last)}")
+    label(mut out,720.0,407.0,1.6,MUTED,"LIGHT POSITION  /  X AND Y")
+    label(mut out,720.0,430.0,1.9,PAPER,"${grouped(tile.x)}  /  ${grouped(tile.y)}")
+    label(mut out,720.0,469.0,1.6,MUTED,"ROOM BEGINS AT ${grouped(base)}")
+    label(mut out,720.0,492.0,1.85,PAPER,"${grouped(local)} / ${grouped(count-1)}")
+    rect(mut out,720.0,519.0,510.0,2.0,RULE,1.0)
+    rect(mut out,720.0,519.0,510.0*(local.to_f64()/(count-1).to_f64()).to_f32(),2.0,RED,1.0)
     let state = if p.playing { "PLAYING" } else { "PAUSED" }
-    label(mut out,732.0,563.0,1.8,MINT,"$state   /   SPACE TO TOGGLE")
-    label(mut out,732.0,594.0,1.6,PAPER,"SCROLL TO ZOOM    DRAG TO PAN    C FOLLOW")
-    label(mut out,732.0,623.0,1.6,PAPER,"UP DOWN   DIVE AND SURFACE     F   FLOOR")
-    label(mut out,732.0,656.0,1.6,PAPER,"LEFT RIGHT   STEP              R   RESET")
+    let sound = if !p.available { "NO AUDIO" } else if p.muted { "MUTED" } else { "SOUND ON" }
+    sprite(mut out,717.0,544.0,96.0,27.0,7.0)
+    label(mut out,729.0,552.0,1.8,INK,state)
+    label(mut out,837.0,552.0,1.8,PAPER,"SPACE   PLAY / PAUSE")
+    label(mut out,1090.0,552.0,1.8,RED,"M   $sound")
+    label(mut out,720.0,599.0,1.7,PAPER,"T   TOUR         SCROLL   ZOOM     DRAG   PAN")
+    label(mut out,720.0,635.0,1.7,PAPER,"F   FLOOR        C   FOLLOW        R    RESET")
+    label(mut out,720.0,671.0,1.7,PAPER,"UP DOWN   DEPTH           LEFT RIGHT   STEP")
     let progress = (p.step.to_f64()/last.to_f64()).to_f32()
-    rect(mut out,48.0,744.0,1184.0,4.0,0x31545b,1.0)
-    rect(mut out,48.0,744.0,1184.0*progress,4.0,GOLD,1.0)
+    for i in 0..81u64 {
+        let size = if i%8 == 0 { 11.0f32 } else { 4.0f32 }
+        rect(mut out,48.0+14.8*i.to_f32(),755.0,1.0,size,RULE,1.0)
+    }
+    rect(mut out,48.0,744.0,1184.0,3.0,RULE,1.0)
+    rect(mut out,48.0,744.0,1184.0*progress,3.0,RED,1.0)
     sprite(mut out,24.0+1184.0*progress,722.0,48.0,48.0,5.0)
     out
 }
