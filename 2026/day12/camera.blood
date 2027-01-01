@@ -1,0 +1,78 @@
+namespace advent.day12
+
+// One unit of zoom is a factor of width in magnification. World coordinates
+// stay in double precision until we have subtracted the camera origin.
+@derive(Copy)
+priv struct Camera {
+    x: f64
+    y: f64
+    zoom: f64 = 0.0
+    goal: f64 = 0.0
+    anchor_x: f64 = 0.0
+    anchor_y: f64 = 0.0
+    following: bool = true
+}
+
+priv fn overview(j: Journey) -> Camera {
+    let half = j.side.to_f64()*0.5
+    Camera { x: half, y: half }
+}
+
+priv fn visible_width(j: Journey, zoom: f64) -> f64 {
+    j.side.to_f64() / std.f64.pow(j.width.to_f64(), zoom)
+}
+
+priv fn constrain(mut c: Camera, j: Journey, span: f64) {
+    let half = span*0.5
+    let limit = j.side.to_f64()-half
+    c.x = std.num.clamp(c.x, half, limit)
+    c.y = std.num.clamp(c.y, half, limit)
+}
+
+// Anchors are fractions of the viewport measured from its centre.
+priv fn zoom_at(mut c: Camera, amount: f64, x: f64, y: f64) {
+    let goal = std.num.clamp(c.goal + amount, 0.0, 9.0)
+    if goal == c.goal { return }
+    c.goal = goal
+    c.anchor_x = x
+    c.anchor_y = y
+    c.following = false
+}
+
+priv fn pan(mut c: Camera, j: Journey, dx: f64, dy: f64) {
+    let span = visible_width(j, c.zoom)
+    c.following = false
+    c.goal = c.zoom
+    c.x -= span*dx
+    c.y -= span*dy
+    constrain(mut c, j, span)
+}
+
+// The playhead remains an exact integer plus a local fraction. Interpolate
+// adjacent tile centres rather than rounding a world-scale float each frame.
+priv fn light_at(j: Journey, step: u64, fraction: f64) -> (f64, f64) {
+    let a = tile_at(j, step)
+    let x = a.x.to_f64() + 0.5
+    let y = a.y.to_f64() + 0.5
+    if fraction == 0.0 || step + 1 == j.routes[j.root].count { return (x,y) }
+    let b = tile_at(j, step + 1)
+    (x + (b.x.to_f64()-a.x.to_f64())*fraction,
+     y + (b.y.to_f64()-a.y.to_f64())*fraction)
+}
+
+priv fn move_camera(mut c: Camera, j: Journey, step: u64, dt: f64, fraction: f64 = 0.0) {
+    let before = visible_width(j, c.zoom)
+    let delta = 2.5*dt
+    c.zoom = std.num.clamp(c.goal, c.zoom-delta, c.zoom+delta)
+    let span = visible_width(j, c.zoom)
+    if c.following {
+        let (x,y) = light_at(j,step,fraction)
+        c.x = x
+        c.y = y
+    } else {
+        // Keep centre + anchor * span constant through the zoom.
+        c.x += c.anchor_x*(before-span)
+        c.y += c.anchor_y*(before-span)
+    }
+    constrain(mut c, j, span)
+}

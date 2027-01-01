@@ -1,0 +1,78 @@
+namespace advent.day12
+
+test "equal time intervals give equal ratios of visible widths" {
+    let j = journey(parse(example())?, 8)?
+    let c = overview(j)
+    zoom_at(mut c, 2.0, 0.0, 0.0)
+    let before = visible_width(j, c.zoom)
+    move_camera(mut c, j, 0, 0.4)
+    let middle = visible_width(j, c.zoom)
+    move_camera(mut c, j, 0, 0.4)
+    let after = visible_width(j, c.zoom)
+    assert before/middle == 5.0
+    assert middle/after == 5.0
+}
+
+test "split frames keep the same cursor anchor and pan stops a dive" {
+    let j = journey(parse(example())?, 8)?
+    let c = overview(j)
+    let anchor_x = j.side.to_f64()*0.75
+    let anchor_y = j.side.to_f64()*0.125
+    zoom_at(mut c, 9.0, 0.25, -0.375)
+    for _ in 0..80u64 {
+        move_camera(mut c, j, 0, 0.02)
+        let span = visible_width(j,c.zoom)
+        assert std.f64.abs(c.x+span*0.25-anchor_x) < 0.00001
+        assert std.f64.abs(c.y-span*0.375-anchor_y) < 0.00001
+    }
+    let z = c.zoom
+    let x = c.x
+    pan(mut c,j,0.1,0.0)
+    move_camera(mut c,j,0,1.0)
+    assert c.zoom == z
+    assert c.x == x-visible_width(j,z)*0.1
+    pan(mut c,j,10000.0,-10000.0)
+    assert c.x == visible_width(j,z)*0.5
+    assert c.y == j.side.to_f64()-c.x
+    zoom_at(mut c,-20.0,0.0,0.0)
+    move_camera(mut c,j,0,5.0)
+    assert c.zoom == 0.0
+    assert c.x == j.side.to_f64()*0.5 && c.y == c.x
+}
+
+test "floor zoom follows the light across room boundaries and clamps at the entrance" {
+    let j = journey(parse(example())?, 8)?
+    let c = overview(j)
+    c.goal = 9.0
+    move_camera(mut c,j,0,4.0)
+    assert c.x == 2.5
+    let seam = j.routes[j.root].visits[0].end
+    for i in (seam-1)..(seam+1) {
+        let tile = tile_at(j,i)
+        move_camera(mut c,j,i,0.0)
+        assert c.x == tile.x.to_f64()+0.5
+        assert c.y == tile.y.to_f64()+0.5
+    }
+}
+
+test "the camera follows a fractional step across a room seam" {
+    let j = journey(parse(example())?, 8)?
+    let c = overview(j)
+    c.goal = 9.0
+    let seam = j.routes[j.root].visits[0].end
+    move_camera(mut c,j,seam-1,4.0,0.5)
+    let a = tile_at(j,seam-1)
+    let b = tile_at(j,seam)
+    assert c.x == (a.x+b.x+1).to_f64()*0.5
+    assert c.y == (a.y+b.y+1).to_f64()*0.5
+}
+
+test "scrolling past a zoom limit leaves follow engaged" {
+    let j = journey(parse(example())?, 8)?
+    let c = overview(j)
+    zoom_at(mut c, -0.2, 0.1, 0.2)
+    assert c.following && c.goal == 0.0
+    c.goal = 9.0
+    zoom_at(mut c, 0.2, 0.1, 0.2)
+    assert c.following && c.goal == 9.0
+}

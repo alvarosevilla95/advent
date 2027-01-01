@@ -16,7 +16,7 @@ if [[ $(git -C "$out/bgpu" rev-parse HEAD) != "$rev" ]]; then
     exit 1
 fi
 echo 'Workspace { members: ["app", "bgpu/pkg/*"] }' > "$out/workspace.blood"
-cp union_find.blood day12/{example,graph,journey,routes,schematic,solver}.blood "$out/app/"
+cp union_find.blood day12/{camera,example,graph,journey,routes,schematic,solver}.blood "$out/app/"
 for file in "$src"/*.blood.in; do
     name=${file##*/}
     cp "$file" "$out/app/${name%.in}"

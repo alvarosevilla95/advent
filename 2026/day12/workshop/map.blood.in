@@ -1,0 +1,118 @@
+namespace advent.day12
+
+@derive(Copy)
+priv struct View {
+    x: f64
+    y: f64
+    scale: f64
+    zoom: f64
+}
+
+@derive(Copy)
+priv struct Square { x: u64, y: u64, side: u64 }
+
+priv fn child(square: Square, n: u64, i: u64) -> Square {
+    let side = square.side / n
+    Square { x: square.x + (i%n)*side, y: square.y + (i/n)*side, side }
+}
+
+priv fn project(viewport: View, square: Square) -> (f32, f32, f32) {
+    // Subtract the camera before narrowing, even for the deepest children.
+    let x = (square.x.to_f64()-viewport.x)*viewport.scale + 358.0
+    let y = (square.y.to_f64()-viewport.y)*viewport.scale + 390.0
+    (x.to_f32(),y.to_f32(),(square.side.to_f64()*viewport.scale).to_f32())
+}
+
+priv fn visible(viewport: View, square: Square, margin: f64) -> bool {
+    let half = (310.0 + margin)/viewport.scale
+    square.x.to_f64() < viewport.x+half && (square.x+square.side).to_f64() > viewport.x-half &&
+        square.y.to_f64() < viewport.y+half && (square.y+square.side).to_f64() > viewport.y-half
+}
+
+// Draw the parent first during the transition, then fade in its children.
+// Only squares intersecting the camera can contribute any finer detail.
+priv fn rooms(mut out: Vec<f32>, plan: Schematic, j: Journey, viewport: View,
+    square: Square, room: u64, depth: u64, alpha: f32)
+{
+    let layer = viewport.zoom - depth.to_f64()
+    let t = std.num.clamp((layer.to_f32()-0.38)/0.24,0.0,1.0)
+    let blend = t*t*(3.0-2.0*t)
+    for i in 0..(j.width*j.width) {
+        let box = child(square,j.width,i)
+        if !visible(viewport,box,0.0) { continue }
+        let (x,y,unit) = project(viewport,box)
+        if box.side == 1 {
+            let wall = if plan.rooms[room].tiles[i] == '#' { 1.0f32 } else { 0.0f32 }
+            sprite(mut out,x,y,unit,unit,3.0,wall,0.0,alpha)
+        } else {
+            let id = plan.rooms[room].children[i].to_u64()
+            if blend < 1.0 {
+                let mask = j.links[(8-depth)*plan.rooms.len()+id]
+                sprite(mut out,x,y,unit,unit,2.0,id.to_f32(),mask.to_f32(),alpha)
+            }
+            if blend > 0.0 { rooms(mut out,plan,j,viewport,box,id,depth+1,blend) }
+        }
+    }
+}
+
+priv struct Pen { x: f32 = 0.0, y: f32 = 0.0, started: bool = false }
+
+priv fn path_points(mut out: Vec<f32>, mut pen: Pen, j: Journey, id: u64, reverse: bool,
+    viewport: View, square: Square, detail: u64, alpha: f32)
+{
+    let route = j.routes[id]
+    let leaf = route.visits.len() == 0
+    let n = if leaf { route.tiles.len() } else { route.visits.len() }
+    for i in 0..n {
+        let k = if reverse { n-1-i } else { i }
+        let cell = if leaf { route.tiles[k] } else { route.visits[k].cell }
+        let box = child(square,j.width,cell)
+        // Include one extra step beyond the clip edge. Lift the pen whenever
+        // we skip a branch so re-entry never draws a chord across the view.
+        if !visible(viewport,box,8.0 + 620.0/j.width.to_f64()) { pen.started = false; continue }
+        let (left,top,unit) = project(viewport,box)
+        if !leaf && detail > 0 {
+            let v = route.visits[k]
+            path_points(mut out,mut pen,j,v.route,reverse != v.backwards,viewport,box,detail-1,alpha)
+        } else {
+            let px = left+unit*0.5
+            let py = top+unit*0.5
+            if pen.started {
+                let x0 = std.num.min(px,pen.x)
+                let y0 = std.num.min(py,pen.y)
+                let radius = std.num.clamp(unit*0.09,1.5,4.0)
+                sprite(mut out,x0-7.0,y0-7.0,std.f32.abs(px-pen.x)+14.0,std.f32.abs(py-pen.y)+14.0,4.0,radius,0.0,alpha)
+            }
+            pen = Pen { x: px, y: py, started: true }
+        }
+    }
+}
+
+priv fn chart(mut out: Vec<f32>, plan: Schematic, j: Journey, camera: Camera, light: (f64, f64)) {
+    let viewport = View { x: camera.x, y: camera.y, zoom: camera.zoom,
+        scale: 620.0/visible_width(j,camera.zoom) }
+    let world = Square { x: 0, y: 0, side: j.side }
+    rooms(mut out,plan,j,viewport,world,plan.start,0,1.0)
+    // The path stays legible below the scale of a room glyph. Blend two
+    // adjacent approximations as the finer segments grow past one pixel.
+    let detail = 0u64
+    let n = j.width.to_f64()
+    let next = viewport.scale*j.side.to_f64()/(n*n)
+    while detail < 9 && next >= 1.1 {
+        detail += 1
+        next /= n
+    }
+    let t = if detail == 9 { 0.0f32 } else { std.num.clamp((next.to_f32()-0.45)/0.65,0.0,1.0) }
+    let blend = t*t*(3.0-2.0*t)
+    let pen = Pen {}
+    path_points(mut out,mut pen,j,j.root,false,viewport,world,detail,1.0-blend)
+    if blend > 0.0 {
+        pen = Pen {}
+        path_points(mut out,mut pen,j,j.root,false,viewport,world,detail+1,blend)
+    }
+    let px = ((light.0-viewport.x)*viewport.scale+358.0).to_f32()
+    let py = ((light.1-viewport.y)*viewport.scale+390.0).to_f32()
+    if px >= 24.0 && px <= 692.0 && py >= 56.0 && py <= 724.0 {
+        sprite(mut out,px-24.0,py-24.0,48.0,48.0,6.0)
+    }
+}

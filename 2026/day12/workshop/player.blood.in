@@ -1,0 +1,114 @@
+namespace advent.day12
+
+priv struct Player {
+    step: u64
+    camera: Camera
+    playing: bool = false
+    space_down: bool = false
+    fraction: f64 = 0.0
+    dragging: bool = false
+    scroll_tail: f32 = 0.0
+    map_down: bool = false
+    panning: bool = false
+    x: f32 = 0.0
+    y: f32 = 0.0
+}
+
+priv fn player(j: Journey) -> Player {
+    let count = j.routes[j.root].count
+    let step = if count > 500_000_000_000_000 { 500_000_000_000_000u64 } else { count / 2 }
+    Player { step, camera: overview(j) }
+}
+
+priv fn advance(mut p: Player, j: Journey, dt: f32) {
+    p.scroll_tail = std.num.max(0.0, p.scroll_tail-dt)
+    if p.playing {
+        let last = j.routes[j.root].count - 1
+        let rate = last.to_f64()/32.0/std.f64.pow(j.width.to_f64()*1.6, p.camera.zoom)
+        p.fraction += dt.to_f64() * std.num.max(5.0, rate)
+        let delta = p.fraction.to_u64()
+        p.fraction -= delta.to_f64()
+        p.step += std.num.min(last-p.step, delta)
+        if p.step == last { p.playing = false; p.fraction = 0.0 }
+    }
+    move_camera(mut p.camera, j, p.step, dt.to_f64(), p.fraction)
+}
+
+priv fn over_map(p: Player) -> bool {
+    p.x >= 48.0 && p.x <= 668.0 && p.y >= 80.0 && p.y <= 700.0
+}
+
+priv fn zoom_pointer(mut p: Player, amount: f64) {
+    zoom_at(mut p.camera, amount, (p.x.to_f64()-358.0)/620.0, (p.y.to_f64()-390.0)/620.0)
+}
+
+priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, height: u32) {
+    let last = j.routes[j.root].count - 1
+    if e is .Key { key: .Space, pressed } {
+        if pressed && p.space_down { return }
+        p.space_down = pressed
+    }
+    let w = width.to_f32()
+    let h = height.to_f32()
+    let scale = std.num.min(w/1280.0,h/800.0)
+    if scale <= 0.0 { return }
+    match e {
+        .MouseMoved { x, y } => {
+            let nx = (x-w/2.0)/scale+640.0
+            let ny = (y-h/2.0)/scale+400.0
+            if p.map_down {
+                let dx = nx-p.x
+                let dy = ny-p.y
+                if !p.panning && dx*dx+dy*dy < 9.0 { return }
+                p.panning = true
+                pan(mut p.camera, j, dx.to_f64()/620.0, dy.to_f64()/620.0)
+            }
+            p.x = nx
+            p.y = ny
+        }
+        .MouseButton { button: .Left, pressed } => {
+            if pressed {
+                p.dragging = p.y >= 714.0 && p.y <= 772.0
+                p.map_down = over_map(p)
+            } else {
+                if p.map_down && !p.panning && over_map(p) { zoom_pointer(mut p, 1.0) }
+                p.dragging = false
+                p.map_down = false
+                p.panning = false
+            }
+        }
+        .Scrolled(lines) => {
+            // AppKit forwards momentum as ordinary scroll events. A return
+            // to Follow during a gesture lasts until that gesture falls quiet.
+            if over_map(p) {
+                if !p.camera.following || p.scroll_tail <= 0.0 {
+                    zoom_pointer(mut p, lines.to_f64()*0.07)
+                }
+                p.scroll_tail = 0.15
+            }
+        }
+        .Key { key, pressed: true } => match key {
+            .Up | .Down => {
+                let delta = if key == .Up { 1.0f64 } else { -1.0f64 }
+                p.camera.goal = std.num.clamp(p.camera.goal+delta, 0.0, 9.0)
+                p.camera.anchor_x = 0.0
+                p.camera.anchor_y = 0.0
+            }
+            .Left => { p.playing = false; p.fraction = 0.0; if p.step > 0 { p.step -= 1 } }
+            .Right => { p.playing = false; p.fraction = 0.0; if p.step < last { p.step += 1 } }
+            .Space => { if p.step == last { p.step = 0; p.fraction = 0.0 }; p.playing = !p.playing }
+            .Char(82) => { p = Player { step: 0, camera: overview(j), x: p.x, y: p.y, space_down: p.space_down } }
+            .Char(70) => { p.camera.goal = 9.0; p.camera.following = true }
+            .Char(67) => { p.camera.following = true }
+            _ => {}
+        }
+        _ => {}
+    }
+    if p.dragging {
+        p.playing = false
+        p.fraction = 0.0
+        p.camera.following = true
+        let t = std.num.clamp((p.x.to_f64()-48.0)/1184.0,0.0,1.0)
+        p.step = std.num.min(last,(t*last.to_f64()).to_u64())
+    }
+}

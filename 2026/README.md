@@ -1417,11 +1417,14 @@ temporary window and checks stepping, diving, resetting under the cursor,
 Space key repeat, resizing and presentation.
 Capture renders all ten depths to 1536 × 960 RGBA files in that workspace.
 
-Drag the bottom timeline to seek. Space plays or pauses, Left and Right
-move one step, Up and Down change depth, F goes straight to the floor,
-R resets to the start and Escape closes the viewer. Clicking the map
-descends into the room containing the light. Depths 0–8 show schematic
-connections with a simplified gold path. Depth 9 shows the actual tiles.
+**Follow the light.** Drag the bottom timeline to seek. Space plays or
+pauses. Left and Right move exactly one step. Up and Down zoom one level,
+F dives to the floor, R resets to the start and Escape closes the viewer.
+
+**Explore freely.** Scroll over the map to zoom around the cursor, or click
+to dive one level. Drag the map to pan without changing the current step.
+C centres the camera on the light again. The right panel always reports
+the light's position and room, even when the camera has moved away.
 
 The [journey index](day12/journey.blood) needs traversal order. At startup
 it traces shortest paths through the BFS and Dijkstra distances and checks
@@ -1429,7 +1432,14 @@ the total against the fast solver. Every visit stores its exclusive end in
 tiles. Binary search finds the first end strictly greater than the step.
 Subtract the previous end and reflect the offset if the child is traversed
 backwards. Nine descents and one tile lookup locate any step. The real input
-takes 720 shared routes. The [scene](day12/workshop/scene.blood.in) reduces
-the integer world position to a room-local offset before projecting to GPU
-floats. At the far wall, adjacent absolute `f32` positions are 524,288 tiles
-apart.
+takes 720 shared routes.
+
+The [camera](day12/camera.blood) moves at constant speed through fractional
+depths. At depth `z`, the visible width is `side / width^z`. Zooming from
+a 1,000-tile view to a 10-tile view passes through 100 tiles halfway.
+The camera preserves the point under the cursor until it reaches a map
+edge. At the far wall of the real workshop, consecutive absolute `f32`
+coordinates are 524,288 tiles apart. The [map renderer](day12/workshop/map.blood.in)
+subtracts the camera in `f64` before narrowing to screen coordinates.
+It skips invisible branches, fades between levels of detail, and lifts
+the pen across gaps so a path leaving the viewport can re-enter elsewhere.

@@ -18,7 +18,8 @@ priv fn capture(source: str, plan: Schematic, j: Journey)
     let output = d.create_view(target)
     let p = player(j)
     for n in 0..10u64 {
-        p.depth = n
+        p.camera.goal = n.to_f64()
+        move_camera(mut p.camera, j, p.step, 4.0)
         draw(d,mut r,output,1536,960,plan,j,p,2.0)
         let encoder = d.create_command_encoder()
         encoder.copy_texture_to_buffer(.{ texture: target },

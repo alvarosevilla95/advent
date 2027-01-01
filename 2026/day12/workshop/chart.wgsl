@@ -23,6 +23,10 @@ fn hash(p: vec2f) -> f32 {
     let kind = u32(q.mask.z);
     let uv = f.uv;
     let xy = uv*q.rect.zw;
+    if (kind>=2u && kind<=4u) || kind==6u {
+        let pos = q.rect.xy + xy;
+        if any(pos<vec2f(48,80)) || any(pos>=vec2f(668,700)) { discard; }
+    }
     let p = (uv-0.5)*q.rect.zw;
     let d = length(p);
     let edge = min(xy, q.rect.zw-xy);
@@ -35,7 +39,7 @@ fn hash(p: vec2f) -> f32 {
         let seed = hash(floor(snow));
         let r = length(fract(snow)-vec2f(.1+.8*seed,.1+.8*fract(31.*seed)));
         col += .48*pow(seed,4.)*(1.-smoothstep(.001,.024,r));
-        return vec4f(col,1);
+        return vec4f(col,q.color.a);
     }
     if kind==2u {
         let seed = hash(vec2f(q.color.x,17));
@@ -58,24 +62,24 @@ fn hash(p: vec2f) -> f32 {
         if (mask & 2048u)!=0u { lane=min(lane,abs(length(uv-vec2f(0,1))-.5)); }
         col += vec3f(.09,.17,.15)*(1.-smoothstep(.017,.042,lane));
         col += vec3f(.035,.06,.05)*(1.-smoothstep(0.,.12,lane));
-        return vec4f(col,1);
+        return vec4f(col,q.color.a);
     }
     if kind==3u {
-        if q.color.x<.5 {return vec4f(.025,.09,.11,1);}
+        if q.color.x<.5 {return vec4f(.025,.09,.11,q.color.a);}
         var col = mix(vec3f(.076,.21,.24),vec3f(.14,.32,.34),1.-uv.y);
         col += .13*(1.-smoothstep(.3,2.0,xy.y));
         col *= .65+.35*smoothstep(0.,1.2,side);
         col += .14*(1.-smoothstep(.2,1.35,length(edge-vec2f(4.))));
-        return vec4f(col,1);
+        return vec4f(col,q.color.a);
     }
     if kind==4u {
         let a = max(abs(p)-(q.rect.zw*.5-7.),vec2f(0));
         let dist = length(a);
         let core = 1.-smoothstep(q.color.x-.45,q.color.x+.45,dist);
         let glow = exp(-max(0.,dist-q.color.x)*.58);
-        return vec4f(mix(vec3f(1,.37,.046),vec3f(1,.837,.42),core),core+.4*glow*(1.-core));
+        return vec4f(mix(vec3f(1,.37,.046),vec3f(1,.837,.42),core),(core+.4*glow*(1.-core))*q.color.a);
     }
-    if kind==5u {
+    if kind==5u || kind==6u {
         let pulse = 10.5+1.5*sin(3.*screen.z);
         let star = (1.-smoothstep(0.,1.,min(abs(p.x),abs(p.y))))*(1.-smoothstep(4.,20.,d));
         let ring = 1.-smoothstep(.14,1.,abs(d-pulse));

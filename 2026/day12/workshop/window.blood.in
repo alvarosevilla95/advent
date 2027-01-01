@@ -8,8 +8,27 @@ priv fn check_controls(j: Journey) {
     handle(mut p, j, .MouseMoved { x: 300.0, y: 300.0 }, 1280, 800)
     handle(mut p, j, reset, 1280, 800)
     handle(mut p, j, click, 1280, 800)
-    assert p.depth == 1
     handle(mut p, j, .MouseButton { button: .Left, pressed: false }, 1280, 800)
+    assert p.camera.goal == 1.0
+    advance(mut p, j, 0.5)
+    let old_x = p.camera.x
+    handle(mut p, j, click, 1280, 800)
+    handle(mut p, j, .MouseMoved { x: 360.0, y: 300.0 }, 1280, 800)
+    handle(mut p, j, .MouseButton { button: .Left, pressed: false }, 1280, 800)
+    assert p.camera.x < old_x && p.camera.goal == 1.0 && !p.camera.following
+    handle(mut p, j, .Scrolled(2.0), 1280, 800)
+    advance(mut p, j, 0.04)
+    assert p.camera.zoom > 1.0 && p.camera.zoom < p.camera.goal
+    handle(mut p, j, .Key { key: .Char(67), pressed: true }, 1280, 800)
+    assert p.camera.following && p.step == 0
+    handle(mut p, j, .Scrolled(-0.1), 1280, 800)
+    assert p.camera.following
+    advance(mut p, j, 0.2)
+    handle(mut p, j, .Scrolled(-0.5), 1280, 800)
+    assert !p.camera.following
+    handle(mut p, j, .Key { key: .Char(70), pressed: true }, 1280, 800)
+    handle(mut p, j, .Scrolled(-0.1), 1280, 800)
+    assert p.camera.following && p.camera.goal == 9.0
     handle(mut p, j, .MouseMoved { x: 640.0, y: 746.0 }, 1280, 800)
     handle(mut p, j, reset, 1280, 800)
     handle(mut p, j, click, 1280, 800)
@@ -22,8 +41,12 @@ priv fn check_controls(j: Journey) {
     handle(mut p, j, down, 1280, 800)
     assert p.playing
     handle(mut p, j, .Key { key: .Space, pressed: false }, 1280, 800)
+    p.fraction = 0.75
     handle(mut p, j, down, 1280, 800)
-    assert !p.playing
+    advance(mut p, j, 0.05)
+    assert !p.playing && p.fraction == 0.75
+    handle(mut p, j, .Key { key: .Right, pressed: true }, 1280, 800)
+    assert p.fraction == 0.0
     handle(mut p, j, reset, 1280, 800)
     handle(mut p, j, down, 1280, 800)
     assert !p.playing
@@ -93,7 +116,7 @@ priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool)
         if smoke {
             if frames == 1 {
                 handle(mut p, j, .Key { key: .Up, pressed: true }, width, height)
-                assert p.depth == 1
+                assert p.camera.goal == 1.0
                 window.resize(960,600)
             }
             if frames == 3 {
