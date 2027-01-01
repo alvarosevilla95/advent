@@ -4,6 +4,7 @@ priv struct Player {
     step: u64
     depth: u64 = 0
     playing: bool = false
+    space_down: bool = false
     fraction: f64 = 0.0
     dragging: bool = false
     x: f32 = 0.0
@@ -29,6 +30,11 @@ priv fn advance(mut p: Player, j: Journey, dt: f32) {
 
 priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, height: u32) {
     let last = j.routes[j.root].count - 1
+    // The native backend also emits key-down events while Space is held.
+    if e is .Key { key: .Space, pressed } {
+        if pressed && p.space_down { return }
+        p.space_down = pressed
+    }
     let w = width.to_f32()
     let h = height.to_f32()
     let scale = std.num.min(w/1280.0,h/800.0)
@@ -50,7 +56,7 @@ priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, heig
             .Left => { p.playing = false; if p.step > 0 { p.step -= 1 } }
             .Right => { p.playing = false; if p.step < last { p.step += 1 } }
             .Space => { if p.step == last { p.step = 0 }; p.playing = !p.playing }
-            .Char(82) => { p = Player { step: 0 } }
+            .Char(82) => { p = Player { step: 0, x: p.x, y: p.y, space_down: p.space_down } }
             .Char(70) => { p.depth = 9 }
             _ => {}
         }
@@ -119,7 +125,7 @@ priv fn scene(plan: Schematic, j: Journey, p: Player) -> Vec<f32> {
     let unit = 620.0/j.width.to_f32()
     let last = j.routes[j.root].count-1
     let count = j.routes[f.route].count
-    let local = if f.backwards { count-1-f.local } else { f.local }
+    let local = elapsed_in_room(j, f)
     let base = p.step - local
     let grid = plan.rooms[f.room]
     let leaf = f.side == j.width

@@ -20,9 +20,11 @@ priv fn check_journey(plan: Schematic, expansions: u64)
     assert j.side == width * plan.width
     let prev = tile_at(j, 0)
     assert prev.x == 0
+    check_focus(plan, j, 0, prev, expansions + 2)
     for i in 1..(last + 1) {
         let p = tile_at(j, i)
         assert gap(p.x, prev.x) + gap(p.y, prev.y) == 1
+        check_focus(plan, j, i, p, expansions + 2)
         assert tiles[p.y * j.side + p.x] == '.'
         prev = p
     }
@@ -51,6 +53,32 @@ test "each exclusive end is the first tile of the next visit" {
     }
 }
 
+priv fn same_room(a: Tile, b: Tile, side: u64) -> bool {
+    a.x / side == b.x / side && a.y / side == b.y / side
+}
+
+// Recover the room directly from the world coordinates. Its visit must
+// span the entire run of consecutive steps inside that square.
+priv fn check_focus(plan: Schematic, j: Journey, step: u64, p: Tile, levels: u64) {
+    let room = plan.start
+    let side = j.side
+    for depth in 0..levels {
+        let f = focus(plan, j, step, depth)
+        assert f.side == side
+        assert f.room == room
+        let first = step - elapsed_in_room(j, f)
+        let end = first + j.routes[f.route].count
+        assert same_room(p, tile_at(j, first), side)
+        assert same_room(p, tile_at(j, end - 1), side)
+        if first > 0 { assert !same_room(p, tile_at(j, first - 1), side) }
+        if end < j.routes[j.root].count { assert !same_room(p, tile_at(j, end), side) }
+        if side == plan.width { break }
+        side /= plan.width
+        let cell = (p.y / side % plan.width) * plan.width + p.x / side % plan.width
+        room = plan.rooms[room].children[cell].to_u64()
+    }
+}
+
 @tag("vm")
 test "random seeks match neighbours on the full example" (seed: u64, mut t: std.Tape) {
     let plan = parse(example())?
@@ -58,6 +86,7 @@ test "random seeks match neighbours on the full example" (seed: u64, mut t: std.
     let i = t.pick(19472200)
     let p = tile_at(j, i)
     let q = tile_at(j, i + 1)
+    check_focus(plan, j, i, p, 10)
     let f = focus(plan, j, i, 9)
     let cell = (p.y % j.width) * j.width + p.x % j.width
     assert j.routes[f.route].tiles[f.local] == cell

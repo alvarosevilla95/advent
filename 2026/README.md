@@ -1413,7 +1413,8 @@ The [native viewer](day12/workshop/native.blood.in) uses Blood and bgpu.
 The [launcher](day12/workshop/run.sh) stages a separate workspace in
 `.blood/day12/workshop` using the same pinned bgpu as Day 10. It uses the
 public example when the real input is absent. The smoke test opens a
-temporary window and checks stepping, diving, resizing and presentation.
+temporary window and checks stepping, diving, resetting under the cursor,
+Space key repeat, resizing and presentation.
 Capture renders all ten depths to 1536 × 960 RGBA files in that workspace.
 
 Drag the bottom timeline to seek. Space plays or pauses, Left and Right

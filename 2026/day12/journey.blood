@@ -217,3 +217,8 @@ priv fn focus(plan: Schematic, j: Journey, step: u64, depth: u64) -> Focus
     }
     f
 }
+
+// Convert the stored route offset back to elapsed steps in this visit.
+priv fn elapsed_in_room(j: Journey, f: Focus) -> u64 {
+    if f.backwards { j.routes[f.route].count - 1 - f.local } else { f.local }
+}

@@ -1,8 +1,38 @@
 namespace advent.day12
 
+// Inject window events at design resolution, independently of the display scale.
+priv fn check_controls(j: Journey) {
+    let p = player(j)
+    let reset = bgpu_window.Event.Key { key: .Char(82), pressed: true }
+    let click = bgpu_window.Event.MouseButton { button: .Left, pressed: true }
+    handle(mut p, j, .MouseMoved { x: 300.0, y: 300.0 }, 1280, 800)
+    handle(mut p, j, reset, 1280, 800)
+    handle(mut p, j, click, 1280, 800)
+    assert p.depth == 1
+    handle(mut p, j, .MouseButton { button: .Left, pressed: false }, 1280, 800)
+    handle(mut p, j, .MouseMoved { x: 640.0, y: 746.0 }, 1280, 800)
+    handle(mut p, j, reset, 1280, 800)
+    handle(mut p, j, click, 1280, 800)
+    assert p.step == (j.routes[j.root].count - 1) / 2
+    handle(mut p, j, .MouseButton { button: .Left, pressed: false }, 1280, 800)
+
+    let down = bgpu_window.Event.Key { key: .Space, pressed: true }
+    handle(mut p, j, down, 1280, 800)
+    assert p.playing
+    handle(mut p, j, down, 1280, 800)
+    assert p.playing
+    handle(mut p, j, .Key { key: .Space, pressed: false }, 1280, 800)
+    handle(mut p, j, down, 1280, 800)
+    assert !p.playing
+    handle(mut p, j, reset, 1280, 800)
+    handle(mut p, j, down, 1280, 800)
+    assert !p.playing
+}
+
 priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool)
     needs { Graphics, bgpu_window.System, std.sys.Clock } fails { bgpu.Error, bgpu_window.Error }
 {
+    if smoke { check_controls(j) }
     let window = bgpu_window.Window.open(title: "The Long Way In", width: 1440, height: 900, takes_focus: !smoke)?
     defer window.close()
     let instance = bgpu.Instance.from_env(window.handle().display)
