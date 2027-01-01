@@ -812,6 +812,96 @@ starting with one expression we can trace through every stage.
    Step through execution and show how each pass changes the program.
    Revisit [sharing a native and web app](#one-app-on-native-and-web).
 
+### Day 12 · Unfathomable Workshop
+
+*Blood 0.0.25 · [Run the solver](README.md#day-12--unfathomable-workshop) · [Take the tour](README.md#the-long-way-in)*
+
+**What can we afford to forget?** Expanding our 36 room types gives a
+square with `19¹⁰ = 6,131,066,257,801` tiles on each side. To cross a
+room, its parent needs just six distances between four doors. We used
+[BFS and bottom-up dynamic programming](day12/solver.blood), keeping
+two generations of summaries. Three Dijkstra searches per room give all
+six distances by symmetry.
+
+There was a hole in that argument. Two off-centre doors might connect
+to each other while being unreachable from all four central doors. At
+zero expansions the example still took 40 steps after we introduced
+such a connection. Checking that answer alone would miss the bug.
+We reused [Day 9's union-find](union_find.blood) to check every exterior
+component in the [reference solver](day12/graph.blood).
+
+**When can we stop searching?** The real rooms preserved exactly which
+door pairs were connected from the first composition. The example needed
+one level of weighted search first. Even stable connectivity leaves a
+trap. With a cycle, a change in costs can make a different route cheaper.
+Our [DFS](day12/routes.blood) checks for unique routes
+through child components before we reuse them. When that check fails,
+we run Dijkstra for the level and try again.
+
+The nicest algebra came from counting tiles. Five visits of seven tiles
+each take `5 × 6 + 4 = 34` steps, including four door crossings. Counting
+`5 × 7 = 35` tiles gives the same result after one final subtraction.
+Now each row of a matrix simply counts visits. Nine sparse matrix–vector
+products on 72 values solve the real puzzle.
+
+**What did the mutations teach us?** We gave horizontal seams zero cost.
+[Tile BFS](day12/solver_tests.blood) caught it on seed 2. Next we counted
+repeated visits only once. Comparing [both matrix layouts
+with repeated Dijkstra](day12/routes_tests.blood) caught it on seed 0.
+The five visits above came from shrinking that failure. Keeping the
+slower implementations gave us an independent check at each new layer.
+
+**Can we visit a step we never stored?** The matrix forgets visit order.
+For [The Long Way In](day12/journey.blood) we reconstructed it once,
+sharing 720 routes across ten depths. Binary search on cumulative tile
+counts chooses a child. Subtract the previous end and reflect the offset
+for a backwards visit. Nine descents locate step 500 trillion exactly.
+At the far wall, adjacent `f32` coordinates are 524,288 tiles apart.
+The [renderer](day12/workshop/map.blood.in) subtracts the camera origin
+in `f64` before narrowing to screen coordinates.
+
+Our 24-second tour takes the light down to the floor and back. We
+borrowed the ink and stamps from [Blood's site](https://blood-lang.org/)
+for an [illustrated workshop](day12/workshop/press.wgsl). The gears
+have 18 and 12 teeth, so the smaller wheel turns one and a half times
+as fast in the opposite direction.
+
+**Where did the GPU time go?** Timing submission told us when the CPU
+finished queuing work. [Metal timestamps](day12/workshop/profile.blood.in)
+let us measure the passes themselves. Tightening the rectangles around
+the route helped much more at a busy depth than removing the glow
+arithmetic alone. We also reduced a 15 × 15 Gaussian from 225 samples
+to 30 with separable passes, then to 16 with [linear filtering](day12/workshop/pairs.wgsl).
+The extra passes still cost enough to keep the original glow as the default.
+
+**Which clock plays the music?** Day 6 rendered its score ahead of time.
+Here a [Blood thread](day12/workshop/speaker.blood.in) owns the voices
+and stereo delay. The UI publishes a single atomic word describing the
+room, depth, pan and playback state. The [music box](day12/workshop/score.blood.in)
+advances by samples. A 440 Hz oscillator adds `440 / 48,000` cycles per
+stereo frame. Its phase, the decaying harmonics and the echo all survive a
+buffer boundary. We [split 512-frame blocks in half](day12/workshop/recording.blood.in)
+and got identical samples through a note change and the first echo, with
+zero measured heap allocations in the synthesis loop.
+
+One useful way to design a sound is to work backwards from what we
+want to hear. To leave 1% of a note's amplitude after two seconds at
+48 kHz, multiply by `0.01^(1/96000)` each frame. Give the third harmonic
+a faster decay and the note loses its brightness as it rings out.
+
+**Question to keep.** We can seek to a tile in nine descents. What state
+would we need to hear exactly the same echo after seeking as we would
+after playing from the beginning?
+
+#### After Advent · Sound synthesis
+
+Return to the music box for a dedicated audio project. Start with an
+oscilloscope and spectrum analyzer. Compare a sine with its harmonics,
+look for clipping and listen for aliasing with a low sample rate. Try
+ADSR envelopes, filters, FM, subtractive synthesis, delay and reverb.
+Then explore MIDI, procedural composition and how to schedule notes
+accurately across blocks while keeping latency low.
+
 ## Ideas for later days
 
 These are invitations to experiment. Check what the pinned compiler and
@@ -825,7 +915,7 @@ libraries support when we get there.
 | A finite state space | Explore Tarjan's strongly connected components algorithm in Blood's liveness checker. Compare recursive and explicit stacks. |
 | A list that changes order | Revisit the O(n log n) longest increasing subsequence algorithm in [blood-web's reconciler](https://github.com/anomalyco/blood-web/blob/3f1b2592314d5529a44578bd515bc5dcc8f164f1/pkg/web/diff_lis.blood). Compare it with the quadratic dynamic program and count DOM moves. |
 | A batch of variable-length outputs | Try a parallel prefix sum (Blelloch scan) to assign each worker a disjoint output range. |
-| Repeated subproblems | Compare Day 7's top-down memoization with a bottom-up table. Can we retain just the previous row? |
+| Repeated subproblems | Compare Day 7's top-down memoization with [Day 12's rolling tables](#day-12--unfathomable-workshop). When does skipping unreachable states outweigh the cost of a lookup? |
 | A large grid | Try the [CPU experiments](#cpu-experiments), including bitsets, cache locality and SIMD. |
 | Independent searches | Use channels directly, propagate cancellation into CPU loops and check concurrent histories against a sequential model with `verify.Spec.linearizable`. |
 | Several interchangeable strategies | Compare Day 4's static trait dispatch with runtime selection. Where do second-class closures get in the way? |
@@ -833,7 +923,7 @@ libraries support when we get there.
 | A worker that can fail mid-job | Try process isolation and supervision. Which jobs are safe to retry after a crash? Explore idempotency and delivery guarantees. |
 | Paths or a changing world | Compare the grove's snapshots with an edit log and periodic checkpoints. Check incremental updates against a full recomputation. |
 | A simulation with many interacting objects | Try a fixed simulation timestep with an accumulator. Explore FFI, physics or GPU shaders. Could the rules become a playable game? |
-| A pattern we can hear or animate | Compare Day 6's offline score with [Day 12's live music box](day12/workshop/score.blood.in). For the post-Advent game, explore sample-accurate events and how to replay or rewind an echo. |
+| A pattern we can hear or animate | Revisit [sound synthesis](#after-advent--sound-synthesis) for the post-Advent game. Can we rewind its music along with its simulation? |
 
 ### GPU experiments after Caldera
 

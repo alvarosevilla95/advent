@@ -1340,6 +1340,11 @@ for the verification strategy and the compiler project we saved for later.
 
 ## Day 12 · Unfathomable Workshop
 
+The [Day 12 retrospective](LEARNING.md#day-12--unfathomable-workshop)
+follows the maze from six doorway distances to a live music box.
+[The Long Way In](#the-long-way-in) lets you explore it without a
+personal puzzle input.
+
 ```sh
 blood run advent.day12.main --release
 blood test day12 --skip-tag vm --engine native --release
@@ -1369,6 +1374,9 @@ rooms too. A connected pair with no distance below the reserved `u64.MAX`
 sentinel raises `Overflow`. The [tests](day12/solver_tests.blood) expand
 small workshops into individual tiles and compare with ordinary BFS.
 
+**Part 2** was the Advent completion ceremony. The executable prints
+one distance. There is no second calculation.
+
 ### From paths to a recurrence
 
 The [fast path](day12/routes.blood) uses DFS to check the boundary rule
@@ -1393,12 +1401,22 @@ The [generated tests](day12/routes_tests.blood) compare every reachable
 pair in both layouts with repeated Dijkstra, and include a cyclic case
 where stable connectivity alone would be insufficient.
 
-On the M5 Max with Blood 0.0.25, a local run measured 9.99 ms for the
-heap reference and 109 µs for the sparse solver on the parsed real input.
-That includes finding and checking the routes. The nine matrix–vector
-products alone took 9.50 µs sparse and 16.79 µs dense. Parsing plus the
-sparse solve took 132 µs. These are 31-sample release medians without
-file I/O.
+Two runs on the M5 Max with Blood 0.0.25 illustrate the variation between
+runs. Each cell is a 31-sample release median on the real input, excluding
+file I/O. The rows measure separate calls and overlap.
+
+| Timed work | Initial run | Closing run |
+| --- | ---: | ---: |
+| Heap Dijkstra on parsed rooms | 9.99 ms | 12.71 ms |
+| Nine products with a prepared dense matrix | 16.79 µs | 18.26 µs |
+| Nine products with a prepared sparse matrix | 9.50 µs | 11.43 µs |
+| Sparse solve including route discovery and validation | 109 µs | 125.07 µs |
+| Parsing and sparse solve | 132 µs | 153.76 µs |
+
+For the
+[one-millisecond challenge](LEARNING.md#after-advent--one-millisecond-for-all-twelve-days),
+time the full parse and solve. The next useful measurement would separate
+the initial room searches from route discovery and matrix construction.
 
 ### The Long Way In
 
@@ -1603,3 +1621,9 @@ These offsets assume exactly one or half a texel per output pixel.
 The two fixed benchmark resolutions satisfy that condition. Arbitrary
 window sizes round the mask extent, so the interactive viewer keeps the
 original blur. The GPU times include all four render passes.
+
+Before the illustration was added, three runs of 31 sweeps at each
+resolution covered 134,664 measured frames. At 1536 × 960 the median
+full-resolution pass sequence went from 113.88 to 97.13 µs with pairing.
+Half resolution went from 93.67 to 89.67 µs. The largest channel
+difference in the 24 image comparisons was 1/255.
