@@ -24,6 +24,7 @@ pub fn main()
     let path = "inputs/day11.txt"
     let source = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
     let program = parse(source)?
-    let location = part_one(program)?
-    std.sys.Stdio.write_out("$location\n")?
+    let one = part_one(program)?
+    let two = part_two(program)?
+    std.sys.Stdio.write_out("$one\n$two\n")?
 }

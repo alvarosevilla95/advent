@@ -1,0 +1,138 @@
+namespace advent.day11
+
+// Reference for small programs. Two distinct outputs cannot share a predecessor.
+priv fn individual(program: [Instruction], target: i64) -> Vec<i64> fails { std.Overflow } {
+    let values: Vec<i64> = [target]
+    let previous: Vec<i64> = []
+    for step in 0..program.len() {
+        let instruction = program[program.len() - 1 - step]
+        previous.clear()
+        for y in values {
+            let x = match instruction.operation {
+                .Add(a) => y.checked_sub(a)?
+                .SubtractFrom(a) => a.checked_sub(y)?
+            }
+            match instruction.condition {
+                .None => previous.push(x)
+                .Some(.LessThan(t)) => {
+                    if x < t { previous.push(x) }
+                    if y >= t { previous.push(y) }
+                }
+                .Some(.GreaterThan(t)) => {
+                    if x > t { previous.push(x) }
+                    if y <= t { previous.push(y) }
+                }
+            }
+        }
+        std.mem.swap(mut values, mut previous)
+    }
+    values
+}
+
+test "the 40 example locations are distinct and each returns item 2026" {
+    let program = parse(example())?
+    let values = individual(program, 2026)?
+    assert values.len() == 40
+    for i in 0..values.len() {
+        assert execute(program, values[i])? == 2026
+        for j in 0..i { assert values[j] != values[i] }
+    }
+}
+
+test "the interval solver counts the same 40 locations" {
+    let program = parse(example())?
+    assert part_two(program)? == 40
+    let ranges = preimage(program, 2026)?
+    let values = individual(program, 2026)?
+    for x in values {
+        let found = false
+        for r in ranges {
+            if r.low <= x && x <= r.high { found = true }
+        }
+        assert found
+    }
+}
+
+test "the guard is evaluated on the predecessor, and equality skips" {
+    let program = parse("acc = 10 - acc if acc < 5")?
+    assert preimage(program, 3)?.len() == 0
+    let one = preimage(program, 5)?
+    assert one.len() == 1 && one[0] == Interval { low: 5, high: 5 }
+    let two = preimage(program, 8)?
+    assert two.len() == 2
+    assert two[0] == Interval { low: 2, high: 2 }
+    assert two[1] == Interval { low: 8, high: 8 }
+}
+
+// Shrunk from letting the taken branch include the strict upper bound.
+test "a reflection cannot take the equality case" {
+    let program = parse("acc = -1 - acc if acc < 1")?
+    assert preimage(program, -2)?.len() == 0
+}
+
+test "merge adjacent predecessors across zero and count both endpoints" {
+    let program = parse("acc=acc+1 if acc<0\nacc=acc+2026")?
+    let ranges = preimage(program, 2026)?
+    assert ranges.len() == 1
+    assert ranges[0] == Interval { low: -1, high: 0 }
+    assert part_two(program)? == 2
+}
+
+test "strict comparisons at the i64 limits have no representable taken branch" {
+    let program = parse("acc=acc+1 if acc<-9223372036854775808\nacc=acc+-1 if acc>9223372036854775807")?
+    for target in [std.i64.MIN, std.i64.MAX] {
+        let ranges = preimage(program, target)?
+        assert ranges.len() == 1 && ranges[0] == Interval { low: target, high: target }
+    }
+}
+
+test "three folds can produce eight disjoint singleton intervals" {
+    let program = parse("acc=0-acc if acc<0\nacc=8-acc if acc<4\nacc=12-acc if acc<6")?
+    let ranges = preimage(program, 7)?
+    assert ranges.len() == 8
+    for i in 0..8 {
+        let x = 2 * i.to_i64() - 7
+        assert ranges[i] == Interval { low: x, high: x }
+    }
+}
+
+@tag("vm")
+test "both reverse solvers recover exactly the inputs found by forward execution" (seed: u64, mut t: std.Tape) {
+    let target = t.int_span(-4, 4)
+    let program = t.vec(8) { mut draw =>
+        let a = draw.int_span(-4, 4)
+        let threshold = draw.int_span(-8, 8)
+        let condition: Option<Condition> = match draw.pick(3) {
+            0 => .None
+            1 => .Some(.LessThan(threshold))
+            _ => .Some(.GreaterThan(threshold))
+        }
+        Instruction { operation: if draw.bool() { .Add(a) } else { .SubtractFrom(a) }, condition }
+    }
+
+    // Each step changes the absolute value by at most 4, even for a reflection.
+    // Thus |target| + 8 * 4 <= 36 covers every possible input.
+    let seen = [false; 73]
+    for x in individual(program, target)? {
+        assert -36 <= x && x <= 36
+        let i = (x + 36).to_u64()
+        assert !seen[i]
+        seen[i] = true
+    }
+    let ranges = preimage(program, target)?
+    let last = -38i64
+    for r in ranges {
+        assert last + 1 < r.low && r.low <= r.high && r.high <= 36
+        last = r.high
+    }
+    for i in 0..73 {
+        let x = i.to_i64() - 36
+        let reaches = execute(program, x)? == target
+        let covered = false
+        for r in ranges {
+            if r.low <= x && x <= r.high { covered = true }
+        }
+        assert seen[i] == reaches
+        assert covered == reaches
+    }
+}

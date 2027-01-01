@@ -1,0 +1,80 @@
+namespace advent.day11
+
+@derive(Copy, Eq, Show)
+priv struct Interval { low: i64, high: i64 }
+
+// Each branch is injective and the two guards are disjoint. Only adjacency
+// can join two intervals, never overlap.
+priv fn append_interval(mut out: Vec<Interval>, range: Interval) {
+    if out.len() > 0 {
+        let last = out.len() - 1
+        if out[last].high < std.i64.MAX && out[last].high + 1 == range.low {
+            out[last].high = range.high
+            return
+        }
+    }
+    out.push(range)
+}
+
+// Invert the operation in ascending predecessor order, then intersect with
+// the branch's input domain. A reflection reverses both order and endpoints.
+priv fn branch(outputs: [Interval], operation: Operation, domain: Interval, mut out: Vec<Interval>)
+    fails { std.Overflow }
+{
+    for i in 0..outputs.len() {
+        let candidate = match operation {
+            .Add(a) => {
+                let y = outputs[i]
+                Interval { low: y.low.checked_sub(a)?, high: y.high.checked_sub(a)? }
+            }
+            .SubtractFrom(a) => {
+                let y = outputs[outputs.len() - 1 - i]
+                Interval { low: a.checked_sub(y.high)?, high: a.checked_sub(y.low)? }
+            }
+        }
+        if candidate.low > domain.high { break }
+        if candidate.high < domain.low { continue }
+        append_interval(mut out, Interval {
+            low: std.num.max(domain.low, candidate.low)
+            high: std.num.min(domain.high, candidate.high)
+        })
+    }
+}
+
+priv fn preimage(program: [Instruction], target: i64) -> Vec<Interval> fails { std.Overflow } {
+    let ranges: Vec<Interval> = [Interval { low: target, high: target }]
+    let previous: Vec<Interval> = []
+    let min = std.i64.MIN
+    let max = std.i64.MAX
+    for step in 0..program.len() {
+        let instruction = program[program.len() - 1 - step]
+        previous.clear()
+        // Emit the lower half first. A skipped instruction is the identity.
+        let op = instruction.operation
+        match instruction.condition {
+            .None => branch(ranges, op, Interval { low: min, high: max }, mut previous)?
+            .Some(.LessThan(t)) => {
+                if t > min { branch(ranges, op, Interval { low: min, high: t - 1 }, mut previous)? }
+                branch(ranges, .Add(0), Interval { low: t, high: max }, mut previous)?
+            }
+            .Some(.GreaterThan(t)) => {
+                branch(ranges, .Add(0), Interval { low: min, high: t }, mut previous)?
+                if t < max { branch(ranges, op, Interval { low: t + 1, high: max }, mut previous)? }
+            }
+        }
+        std.mem.swap(mut ranges, mut previous)
+        if ranges.len() == 0 { break }
+    }
+    ranges
+}
+
+priv fn part_two(program: [Instruction]) -> u64 fails { std.Overflow } {
+    let ranges = preimage(program, 2026)?
+    let count = 0u64
+    for range in ranges {
+        // The nonnegative difference fits in u64 even across the sign boundary.
+        let distance = range.high.to_u64().wrapping_sub(range.low.to_u64())
+        count = count.checked_add(distance.checked_add(1)?)?
+    }
+    count
+}
