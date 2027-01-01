@@ -3,7 +3,7 @@ namespace advent.day12
 priv bundle Graphics = { bgpu.Gpu, std.Log, std.sys.Env }
 
 @derive(Copy, Eq)
-priv enum RouteStyle { Glow, Core, Tight, Full, Half }
+priv enum RouteStyle { Glow, Core, Tight, Full, Half, PairedFull, PairedHalf }
 
 priv struct Renderer {
     pipeline: bgpu.RenderPipeline
@@ -25,8 +25,8 @@ priv fn renderer(d: bgpu.Device, format: bgpu_types.TextureFormat, source: str,
         fail error
     }
     let validation = d.push_error_scope(.Validation)
-    let use_blur = style == .Full || style == .Half
-    let effect: Option<Bloom> = if use_blur { .Some(bloom(d,module,format,style == .Half)) } else { .None }
+    let use_blur = style is .Full | .Half | .PairedFull | .PairedHalf
+    let effect: Option<Bloom> = if use_blur { .Some(bloom(d,module,format,style)) } else { .None }
     let pipeline = d.create_render_pipeline(
         primitive: .{ topology: .TriangleStrip },
         vertex: .{ module, entry_point: if style == .Tight || use_blur { "tight" } else { "vertex" } },

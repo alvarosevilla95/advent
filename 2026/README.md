@@ -1526,3 +1526,28 @@ On the M5 Max across three runs of 31 sweeps, half-resolution bloom beat
 the default at 14 of 181 depths at 1536 × 960, comparing median GPU times.
 At 768 × 480 the default won at every depth. The extra passes cost time
 even when the path is short.
+
+#### Pairing Gaussian taps
+
+`day12/workshop/run.sh --profile-pairs` compares the 15-tap blur and the
+[paired shader](day12/workshop/pairs.wgsl) at both mask sizes. The profiler
+writes `.blood/day12/workshop/pairs.csv` and compares 24 pairs of rendered
+frames. Each output channel must agree within 3/255 to allow for rounding
+by the texture filter and the two single-channel intermediate textures.
+
+A linear sample at fraction `t` between texels A and B returns
+`(1-t)A + tB`. Choose `t = b/(a+b)` and multiply by `a+b` to recover
+`aA + bB` in one sample. Our Gaussian weights are positive, so this
+position always lies between the two texels.
+
+- **Full resolution.** Split the centre weight equally between the left
+  and right sides. Each side now has eight weights, or four pairs.
+  That takes eight samples per pass.
+- **Half resolution.** Each odd tap already falls halfway between two
+  texels. Add half its weight to each neighbour before pairing. This
+  leaves nine texel weights, or a centre sample and four pairs.
+
+These offsets assume exactly one or half a texel per output pixel.
+The two fixed benchmark resolutions satisfy that condition. Arbitrary
+window sizes round the mask extent, so the interactive viewer keeps the
+original blur. The GPU times include all four render passes.

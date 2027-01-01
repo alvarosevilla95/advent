@@ -39,9 +39,9 @@ struct Layer {
 
 // exp(-i² / (2 * 2.4²)) normalized over [-7,7]. The UV step is one
 // output pixel even on the smaller texture, where it spans half a texel.
-fn gaussian(uv: vec2f, axis: vec2f) -> f32 {
-    let weight = array<f32,8>(.166500017,.152656433,.117656951,.076229263,
+const weight = array<f32,8>(.166500017,.152656433,.117656951,.076229263,
                               .041517147,.019007935,.007315500,.002366763);
+fn gaussian(uv: vec2f, axis: vec2f) -> f32 {
     let delta = axis/(620.*min(screen.x/1280,screen.y/800));
     var sum = weight[0]*textureSampleLevel(image,linear_sampler,uv,0.).r;
     for (var i=1u; i<=7u; i++) {

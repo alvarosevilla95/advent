@@ -34,13 +34,19 @@ priv fn layer_pipeline(d: bgpu.Device, module: bgpu.ShaderModule, vertex: str, f
 }
 
 priv fn bloom(d: bgpu.Device, module: bgpu.ShaderModule, format: bgpu_types.TextureFormat,
-    half: bool) -> Bloom needs { Graphics }
+    style: RouteStyle) -> Bloom needs { Graphics }
 {
+    let half = style is .Half | .PairedHalf
+    let (x, y) = match style {
+        .PairedFull => ("full_x", "full_y")
+        .PairedHalf => ("half_x", "half_y")
+        _ => ("horizontal", "vertical")
+    }
     Bloom {
         half, sampler: d.create_sampler(mag_filter: .Linear, min_filter: .Linear),
         mask: layer_pipeline(d,module,"mask_vertex","mask_coverage",.R8Unorm,true),
-        horizontal: layer_pipeline(d,module,"surface","horizontal",.R8Unorm,false),
-        vertical: layer_pipeline(d,module,"surface","vertical",.R8Unorm,false),
+        horizontal: layer_pipeline(d,module,"surface",x,.R8Unorm,false),
+        vertical: layer_pipeline(d,module,"surface",y,.R8Unorm,false),
         composite: layer_pipeline(d,module,"map_layer","composite",format,true)
     }
 }

@@ -125,10 +125,13 @@ priv fn profile(source: str, plan: Schematic, j: Journey, mode: str)
     let enabled = queries is .Some(_)
     std.sys.Stdio.write_out("${info.name} / ${info.backend.to_str()}  GPU timestamps: $enabled\n")?
     let compare = mode != "--profile"
-    let variants = if compare { 3u64 } else { 1u64 }
     let blur = mode == "--profile-bloom"
-    let styles = if blur { [RouteStyle.Glow, .Full, .Half] } else { [RouteStyle.Glow, .Core, .Tight] }
-    let names = if blur { ["glow", "full", "half"] } else { ["glow", "core", "tight"] }
+    let pairs = mode == "--profile-pairs"
+    let styles: Vec<RouteStyle> = if pairs { [.Full, .PairedFull, .Half, .PairedHalf] }
+        else if blur { [.Glow, .Full, .Half] }
+        else if compare { [.Glow, .Core, .Tight] }
+        else { [.Glow] }
+    let variants = styles.len()
     let pipelines: Vec<Renderer> = []
     let targets: Vec<bgpu.TextureView> = []
     for scale in [1u32, 2] {
@@ -145,13 +148,22 @@ priv fn profile(source: str, plan: Schematic, j: Journey, mode: str)
     // Warm both targets before sampling. Alternate their order to reduce drift.
     for run in 0..(SWEEPS+1) {
         for k in 0..2u64 {
-            let index = (run/2+k)%2
+            // Let every pair order run with each resolution going first.
+            let index = if pairs { (run/4+k)%2 } else { (run/2+k)%2 }
             let scale = index.to_u32()+1
             // Rotate the first pipeline and reverse the order on alternate
             // runs. Each sees the same camera, time and uploaded quads.
             for slot in 0..variants {
                 let i = if run%2 == 0 { (run+slot)%variants } else { (run+variants-slot)%variants }
-                let variant = if compare { names[i] } else { "" }
+                let variant = match styles[i] {
+                    .Glow => if compare { "glow" } else { "" }
+                    .Core => "core"
+                    .Tight => "tight"
+                    .Full => "full"
+                    .Half => "half"
+                    .PairedFull => "paired_full"
+                    .PairedHalf => "paired_half"
+                }
                 invalid += sweep(d,mut pipelines[index*variants+i],plan,j,targets[index],768*scale,480*scale,
                     queries,run,variant,mut csv,mut overlaps)?
             }
@@ -159,9 +171,16 @@ priv fn profile(source: str, plan: Schematic, j: Journey, mode: str)
     }
     if enabled { std.sys.Stdio.write_out("Overlapping consecutive GPU intervals: $overlaps\n")? }
     if invalid > 0 { std.sys.Stdio.eprintln("Left $invalid invalid timestamp pairs blank.") }
-    let path = if blur { ".blood/day12/workshop/bloom.csv" } else if compare { ".blood/day12/workshop/glow.csv" } else { ".blood/day12/workshop/profile.csv" }
+    let path = if pairs { ".blood/day12/workshop/pairs.csv" }
+        else if blur { ".blood/day12/workshop/bloom.csv" }
+        else if compare { ".blood/day12/workshop/glow.csv" }
+        else { ".blood/day12/workshop/profile.csv" }
     std.sys.write_text(path,csv)?
-    if blur {
+    if pairs {
+        check_pairs(d,mut pipelines.slice_mut(0,4),plan,j,768,480)?
+        check_pairs(d,mut pipelines.slice_mut(4,8),plan,j,1536,960)?
+        check_lines(d,mut pipelines[3])?
+    } else if blur {
         check_bloom(d,mut pipelines.slice_mut(3,6),plan,j)?
         check_lines(d,mut pipelines[2])?
     }
