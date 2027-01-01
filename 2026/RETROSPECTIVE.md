@@ -179,6 +179,10 @@ each guard without constructing the full set of intervals.
 
 ## What we'd do next
 
+We chose to revisit all twelve performance changes before starting the
+larger projects below. [The second Advent](SECOND_ADVENT.md) records
+the order of work, the vision for the site and our decisions for each day.
+
 1. **Give one finding back.** Start with the [unused UI dependency](COMPILER.md#day-3--an-unused-ui-dependency-changes-vm-eligibility)
    that prevented seeded VM scheduling tests. Reproduce it on current
    Blood, check upstream and agree on the expected behaviour before

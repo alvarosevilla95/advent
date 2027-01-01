@@ -8,7 +8,9 @@ What does it return? Which services does it need? How can it fail?
 Start with the [2026 retrospective](RETROSPECTIVE.md) for a tour of all
 twelve days, the one-millisecond experiment and what we'd build next.
 The [learning log](LEARNING.md) keeps the detailed experiments, failed
-predictions and open questions. Setup and run commands are below.
+predictions and open questions. [The second Advent](SECOND_ADVENT.md)
+tracks the performance walkthrough, essay ideas and plans for the site.
+Setup and run commands are below.
 
 ## Setup
 
