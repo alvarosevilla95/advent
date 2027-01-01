@@ -57,9 +57,10 @@ already in memory. All 23 answers were checked after each pass.
 
 ## Checklist for each day
 
-Use the questions below during the walkthrough. End with a short decision
-note under the day's heading here. Link to the implementation, tests and
-measurements so the essay can draw on them later.
+Keep the walkthrough short. Cover the main trick, its trade-off, one
+revealing test and a recommendation for the site. Use the checklist
+below as prompts when useful. Save deeper experiments for later unless
+they could change a correctness or integration decision.
 
 ### Engineering
 
@@ -106,7 +107,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Current stop · Day 1.** The ideas below are candidates. Day 12 is the
+**Current stop · Day 2.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -157,7 +158,13 @@ still called `bzero` twice for 8,000 bytes each. The smaller arrays helped
 most on four rows. The last two variants remain experiments. These
 standalone timings use a different harness from the twelve-day run.
 
-**Story candidate.** Let a reader predict who wins a four-way tie in
-[North Pole Express](README.md#north-pole-express), then change only the
-arrival order. This could explain why the order of a map matters before
-we show how to replace it. The implementation and site decisions are open.
+**Recommendation.** Keep the map as the teaching solution and fallback,
+and the direct counters for fixed-width input. The original frequency
+properties call the map directly. The four-way tie above exercises the
+fast path and should select the first three arrivals for both rankings.
+Scanning counters in numeric order would pick a different trio.
+
+**Site idea.** Use a short [North Pole Express](README.md#north-pole-express)
+recording with a public fixture. Ask readers to predict who wins the tie
+before revealing the ranking. Save sparse sets and component storage
+for the future game.
