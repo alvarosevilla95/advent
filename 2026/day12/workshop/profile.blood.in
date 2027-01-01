@@ -51,7 +51,7 @@ priv fn read_times(d: bgpu.Device, queries: Option<Queries>) -> Vec<u64>
 
 priv fn sweep(d: bgpu.Device, mut r: Renderer, plan: Schematic, j: Journey,
     view: bgpu.TextureView, width: u32, height: u32, queries: Option<Queries>,
-    run: u64, mut csv: str) -> u64 needs { Graphics, std.sys.Clock } fails { bgpu.Error }
+    run: u64, variant: str, mut csv: str) -> u64 needs { Graphics, std.sys.Clock } fails { bgpu.Error }
 {
     let times = Vec.with_capacity<Timing>(FRAMES)
     let p = player(j)
@@ -87,6 +87,7 @@ priv fn sweep(d: bgpu.Device, mut r: Renderer, plan: Schematic, j: Journey,
     for i in 0..FRAMES {
         let t = times[i]
         let bytes = 16 + 48*t.quads
+        if variant.len() > 0 { csv.push("$variant,") }
         csv.push("$width,$height,$run,${t.depth_x100},${t.traversal.tested},${t.traversal.culled},")
         csv.push("${t.traversal.grid_quads},${t.traversal.path_quads},${t.quads},$bytes,")
         csv.push("${t.scene_ns},${t.write_ns},${t.submit_ns},")
@@ -105,7 +106,7 @@ priv fn sweep(d: bgpu.Device, mut r: Renderer, plan: Schematic, j: Journey,
     invalid
 }
 
-priv fn profile(source: str, plan: Schematic, j: Journey)
+priv fn profile(source: str, plan: Schematic, j: Journey, compare_glow: bool)
     needs { Graphics, std.sys.Clock, std.sys.Stdio, std.sys.Fs }
     fails { bgpu.Error, std.sys.IoError }
 {
@@ -122,25 +123,37 @@ priv fn profile(source: str, plan: Schematic, j: Journey)
     let queries = make_queries(d)
     let enabled = queries is .Some(_)
     std.sys.Stdio.write_out("${info.name} / ${info.backend.to_str()}  GPU timestamps: $enabled\n")?
-    let r = renderer(d, .Rgba8Unorm, source)?
+    let variants = if compare_glow { 3u64 } else { 1u64 }
+    let styles = [RouteStyle.Glow, .Core, .Tight]
+    let names = ["glow", "core", "tight"]
+    let pipelines: Vec<Renderer> = []
+    for i in 0..variants { pipelines.push(renderer(d, .Rgba8Unorm, source, styles[i])?) }
     let targets: Vec<bgpu.TextureView> = []
     for scale in [1u32, 2] {
         let texture = d.create_texture(size: .{ width: 768*scale, height: 480*scale },
             format: .Rgba8Unorm, usage: bgpu_types.TextureUsages.RENDER_ATTACHMENT)
         targets.push(d.create_view(texture))
     }
-    let csv = "width,height,run,depth_x100,rooms_tested,rooms_culled,grid_quads,path_quads,quads,upload_bytes,scene_ns,write_ns,submit_ns,gpu_ns\n"
+    let csv = if compare_glow { "variant," } else { "" }
+    csv.push("width,height,run,depth_x100,rooms_tested,rooms_culled,grid_quads,path_quads,quads,upload_bytes,scene_ns,write_ns,submit_ns,gpu_ns\n")
     let invalid = 0u64
     // Warm both targets before sampling. Alternate their order to reduce drift.
     for run in 0..(SWEEPS+1) {
         for k in 0..2u64 {
             let index = (run/2+k)%2
             let scale = index.to_u32()+1
-            invalid += sweep(d,mut r,plan,j,targets[index],768*scale,480*scale,queries,run,mut csv)?
+            // Rotate the first pipeline and reverse the order on alternate
+            // runs. Each sees the same camera, time and uploaded quads.
+            for slot in 0..variants {
+                let i = if run%2 == 0 { (run+slot)%variants } else { (run+variants-slot)%variants }
+                let variant = if compare_glow { names[i] } else { "" }
+                invalid += sweep(d,mut pipelines[i],plan,j,targets[index],768*scale,480*scale,
+                    queries,run,variant,mut csv)?
+            }
         }
     }
     if invalid > 0 { std.sys.Stdio.eprintln("Left $invalid invalid timestamp pairs blank.") }
-    let path = ".blood/day12/workshop/profile.csv"
+    let path = if compare_glow { ".blood/day12/workshop/glow.csv" } else { ".blood/day12/workshop/profile.csv" }
     std.sys.write_text(path,csv)?
     std.sys.Stdio.write_out("$SWEEPS sweeps per resolution, $FRAMES frames per sweep. Wrote $path\n")?
 }

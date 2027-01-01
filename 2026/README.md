@@ -1470,3 +1470,22 @@ wait. Group rows by resolution and depth before taking medians.
 For a useful comparison, inspect depths 0.40 and 0.55. The grid and the
 route fade between levels of detail at different times. Compare the
 number of quads attributed to each with the time spent in the pass.
+
+#### Isolating the cost of the route glow
+
+Run `day12/workshop/run.sh --profile-glow` to write
+`.blood/day12/workshop/glow.csv`. It adds a `variant` column and leaves
+the ordinary profile and the interactive viewer unchanged. Each sweep
+rotates the pipeline order. Match rows by resolution, run and depth.
+
+- `glow` draws the usual line with seven logical pixels of padding.
+- `core` removes the halo in the [fragment shader](day12/workshop/chart.wgsl)
+  while keeping the same rectangles, line radius, antialiasing and blending.
+- `tight` uses the same core shader. The vertex shader trims each path
+  rectangle to its radius plus half a pixel, remapping the UVs so the
+  distance calculation still refers to the original segment.
+
+Compare the first two to measure the shading change. Compare the last two
+to measure the effect of reducing rasterized area while drawing the same
+line. The timings cover the entire pass. They cannot isolate how much
+of a change came from fragment execution, blending or other GPU work.

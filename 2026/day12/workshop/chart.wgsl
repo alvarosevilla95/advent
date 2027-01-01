@@ -6,19 +6,32 @@ struct Pixel {
     @location(0) uv: vec2f,
     @location(1) @interpolate(flat) index: u32,
 }
-@vertex fn vertex(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Pixel {
-    let uv = vec2f(f32(v%2u),f32(v/2u));
+fn project_quad(uv: vec2f, i: u32) -> Pixel {
     let scale = min(screen.x/1280,screen.y/800);
     let rect = quads[i].rect;
     let pos = (rect.xy+uv*rect.zw-vec2f(640,400))*scale;
     return Pixel(vec4f(pos/screen.xy*vec2f(2,-2),0,1),uv,i);
+}
+@vertex fn vertex(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Pixel {
+    return project_quad(vec2f(f32(v%2u),f32(v/2u)),i);
+}
+// Profile only. Crop the rasterized rectangle while preserving the original
+// distance field. The antialiased core reaches zero at radius + 0.45.
+@vertex fn tight(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Pixel {
+    let uv = vec2f(f32(v%2u),f32(v/2u));
+    let q = quads[i];
+    if u32(q.mask.z)==4u {
+        let inset = (7.0 - (q.color.x + 0.5)) / q.rect.zw;
+        return project_quad(mix(inset, vec2f(1)-inset, uv), i);
+    }
+    return project_quad(uv,i);
 }
 fn hash(p: vec2f) -> f32 {
     let a = fract(vec3f(p.xyx)*vec3f(.1031,.103,.0973));
     let b = a + dot(a,a.yzx+33.33);
     return fract((b.x+b.y)*b.z);
 }
-@fragment fn paint(f: Pixel) -> @location(0) vec4f {
+fn shade(f: Pixel, halo: bool) -> vec4f {
     let q = quads[f.index];
     let kind = u32(q.mask.z);
     let uv = f.uv;
@@ -76,8 +89,10 @@ fn hash(p: vec2f) -> f32 {
         let a = max(abs(p)-(q.rect.zw*.5-7.),vec2f(0));
         let dist = length(a);
         let core = 1.-smoothstep(q.color.x-.45,q.color.x+.45,dist);
+        let ink = mix(vec3f(1,.37,.046),vec3f(1,.837,.42),core);
+        if !halo { return vec4f(ink,core*q.color.a); }
         let glow = exp(-max(0.,dist-q.color.x)*.58);
-        return vec4f(mix(vec3f(1,.37,.046),vec3f(1,.837,.42),core),(core+.4*glow*(1.-core))*q.color.a);
+        return vec4f(ink,(core+.4*glow*(1.-core))*q.color.a);
     }
     if kind==5u || kind==6u {
         let pulse = 10.5+1.5*sin(3.*screen.z);
@@ -94,3 +109,6 @@ fn hash(p: vec2f) -> f32 {
     }
     return q.color;
 }
+
+@fragment fn paint(f: Pixel) -> @location(0) vec4f { return shade(f,true); }
+@fragment fn core_only(f: Pixel) -> @location(0) vec4f { return shade(f,false); }

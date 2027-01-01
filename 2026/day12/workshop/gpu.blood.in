@@ -2,6 +2,9 @@ namespace advent.day12
 
 priv bundle Graphics = { bgpu.Gpu, std.Log, std.sys.Env }
 
+@derive(Copy, Eq)
+priv enum RouteStyle { Glow, Core, Tight }
+
 priv struct Renderer {
     pipeline: bgpu.RenderPipeline
     uniforms: bgpu.Buffer
@@ -9,7 +12,8 @@ priv struct Renderer {
     group: bgpu.BindGroup
 }
 
-priv fn renderer(d: bgpu.Device, format: bgpu_types.TextureFormat, source: str) -> Renderer
+priv fn renderer(d: bgpu.Device, format: bgpu_types.TextureFormat, source: str,
+    style: RouteStyle = .Glow) -> Renderer
     needs { Graphics } fails { bgpu.Error }
 {
     let scope = d.push_error_scope(.Validation)
@@ -22,8 +26,8 @@ priv fn renderer(d: bgpu.Device, format: bgpu_types.TextureFormat, source: str) 
     let validation = d.push_error_scope(.Validation)
     let pipeline = d.create_render_pipeline(
         primitive: .{ topology: .TriangleStrip },
-        vertex: .{ module, entry_point: "vertex" },
-        fragment: .Some(.{ module, entry_point: "paint",
+        vertex: .{ module, entry_point: if style == .Tight { "tight" } else { "vertex" } },
+        fragment: .Some(.{ module, entry_point: if style == .Glow { "paint" } else { "core_only" },
             targets: [.Some(.{ format, blend: .Some(bgpu_types.BlendState.ALPHA_BLENDING) })] }))
     if validation.pop(d) is .Some(error) { fail error }
     let uniforms = d.create_buffer(size: 16, usage: bgpu_types.BufferUsages.UNIFORM | bgpu_types.BufferUsages.COPY_DST)

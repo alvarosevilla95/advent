@@ -40,8 +40,8 @@ priv fn capture(source: str, plan: Schematic, j: Journey)
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let mode = std.sys.Env.arg(0) ?? ""
-    if mode != "" && mode != "--capture" && mode != "--smoke" && mode != "--sample" && mode != "--profile" {
-        std.sys.Stdio.eprintln("Usage: run.sh [--sample | --smoke | --capture | --profile]")
+    if mode != "" && mode != "--capture" && mode != "--smoke" && mode != "--sample" && mode != "--profile" && mode != "--profile-glow" {
+        std.sys.Stdio.eprintln("Usage: run.sh [--sample | --smoke | --capture | --profile | --profile-glow]")
         return 2
     }
     provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null } {
@@ -57,7 +57,9 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             let tile = tile_at(j, probe)
             std.sys.Stdio.write_out("$last steps, ${j.routes.len()} shared routes, step $probe at ${tile.x},${tile.y}\n")?
             if mode == "--capture" { capture(source, plan, j)? }
-            else if mode == "--profile" { profile(source, plan, j)? }
+            else if mode == "--profile" || mode == "--profile-glow" {
+                profile(source, plan, j, mode == "--profile-glow")?
+            }
             else { play(source, plan, j, mode == "--smoke")? }
             0u8
         } catch {
