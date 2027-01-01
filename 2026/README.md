@@ -18,6 +18,19 @@ language is changing. On Apple Silicon, install the Xcode Command Line Tools
 if you don't already have them. Run `blood pkg fetch` on a fresh checkout and
 whenever `package.lock` changes.
 
+## Time all twelve days
+
+With all twelve inputs downloaded, run `blood run advent.benchmark.main --release`
+from this directory. The [benchmark](benchmark.blood) runs the same solvers as
+the daily commands on one thread, from Day 1 through Day 12. Each pass
+includes parsing. Loading the files, computing reference answers, checking
+all 23 answers and printing the results happen outside the timed interval.
+
+After 15 warm-ups it reports the median of 101 passes in nanoseconds.
+The runner times each full sequence directly. Individual medians can add
+up to a different number. The per-day comparisons below still measure the named
+algorithms, including the general solvers used as references and fallbacks.
+
 ## Day 0 · The sock drawer
 
 Each line of [the sample](inputs/day0.txt) counts socks of a different color.
@@ -72,8 +85,10 @@ Input filenames use the unpadded number. Day 3 is our example here.
 IDs, then the three least common. The [entry point](day01/main.blood) uses
 the example until you run `./get_input 1`. Both parts and the monitor share
 the ranking rules in [the solver](day01/solver.blood).
-The `beats` callback in `top_3` compares counts. Strict `>` and
-`<` keep tied entries in first-seen order.
+With three-digit IDs and LF endings the CLI indexes counters directly and
+records the order in which IDs first appear. Other formats use the same
+map as the monitor. The `beats` callback in `top_3` compares counts.
+Strict `>` and `<` keep tied entries in first-seen order.
 
 The [leaderboard storage](bounded.blood) separates two kinds of reuse.
 Blood 0.0.25 requires literal array lengths, so `BoundedVec3<T>` owns three
@@ -163,14 +178,14 @@ distance of all 36 transitions. Run `blood test day02/solver_tests.blood`.
 From this directory, ask Blood for assembly interleaved with source lines.
 
 ```sh
-blood profile advent.day02.main --release --fn advent.day02.solve --asm
+blood profile advent.day02.main --release --fn advent.day02.solve_both --asm
 ```
 
-Search for `COLOR_BY_BYTE` and `target.index()`. Blood 0.0.25 inlined
-`distance` into `solve` on Apple Silicon, so filtering for `distance` alone
-found no function. The compiler evaluates `build_color_table()` in the
-`const` initializer. The loop loads a single byte from the table and checks
-for `.None` before calculating the distance.
+The [combined solver](day02/simd.blood) compares adjacent penalties in
+blocks of 16. A move costs the previous penalty minus the next, plus a
+lap if the next penalty is at least as large. These differences telescope.
+The lap count and last penalty give Part 1, while the maximum gives Part 2.
+Programs beyond the byte counters’ capacity use the separate solvers.
 
 ### Comparing the two decoders
 
@@ -200,7 +215,8 @@ violet on the way from red to blue changes two losses of one to a single
 loss of two. Either way, the losses add up to the largest position present.
 
 The [SIMD solvers](day02/simd.blood) share a loop that finds the maximum
-16 bytes at a time. The CLI uses `part_two_swizzle`. Compare `bench_two_simd`
+16 bytes at a time. The separate Part 2 solver uses `part_two_swizzle`.
+Compare `bench_two_simd`
 (six comparisons), `bench_two_swizzle` (two register lookups) and
 `bench_two_gather` (16 indexed byte loads from a 256-byte table) on the
 same 932 instructions. The `_long` variants use 32,768 instructions.
@@ -215,7 +231,7 @@ checks every possible step on every move.
 
 To inspect the software gather on Apple Silicon, change `part_two_swizzle`
 to `part_two_gather` in a scratch copy of [main.blood](day02/main.blood)
-and rerun the assembly command. NEON has no general memory gather
+and profile `advent.day02.reference`. NEON has no general memory gather
 instruction. Look for `umov.b` extracting the indices and `ld1.b` loading
 individual lanes. Use `--hw` on the benchmark for a separate counter run.
 
@@ -257,6 +273,9 @@ opening a window.
 `blood run advent.day03.main` prints the [grid-aligned count](day03/solver.blood)
 and the [count at all angles](day03/part_two.blood), including aligned squares.
 It uses the example until `inputs/day3.txt` exists. The example gives 5 and 6.
+The [ray solver](day03/rays.blood) intersects three words to check up to
+64 horizontal offsets at once. Zero vertical offset gives Part 1. Including
+all offsets gives Part 2. Maps wider or taller than 512 use the pair scan.
 Run `blood test day03` to check both parts against all 65,536 possible 4×4
 forests. The [tests](day03/solver_tests.blood) use 14 aligned square masks
 and 6 tilted ones.
@@ -282,9 +301,9 @@ Edits live in memory until the window closes.
 Start in [main.blood](day03/grove/main.blood). The [editor state](day03/grove/model.blood)
 stores nine bit masks per undo snapshot and caches the matching squares.
 The [board](day03/grove/board.blood) maps pointer positions back to grid
-cells using the same spacing it uses to draw them. Both the CLI and editor
-call the same [pair scan](day03/part_two.blood). The CLI increments a
-counter while the editor keeps the clockwise corners of each match.
+cells using the same spacing it uses to draw them. The editor uses the
+[pair scan](day03/part_two.blood) to keep the clockwise corners of each
+match. The reference solver counts those matches without saving them.
 
 Run `blood test day03/grove` for the headless interaction tests. To
 inspect a rendered frame on macOS, run
@@ -418,6 +437,11 @@ otherwise uses the first example for both parts. It prints the sum of the
 individual costs, then the cost of printing the joined barcode. The second
 example has its own [test](day04/solver_tests.blood).
 
+For LF-terminated rows of up to eight stripes, the [SIMD solver](day04/simd.blood)
+marks periods ruled out by pairs of conflicting colours. It removes line
+breaks while scanning, then screens 16 candidate periods at a time for the
+joined barcode. Other formats go through the general parser.
+
 The [barcode model](day04/barcode.blood) rejects empty documents, empty
 rows and bytes outside `roygbv?`. Each `Barcode` borrows a validated row.
 For two or more rows, `first.concat(second, input.len())` reserves space for
@@ -532,8 +556,11 @@ blood test day05 --tag vm --seeds 1000
 
 The CLI reads `inputs/day5.txt` when present. The example gives `4268` and
 `35332647`. The [first search](day05/solver.blood) uses insertion order
-to visit three layers. The [second](day05/part_two.blood) explores the
-four-digit display until the queue is empty. The [reverse graph](day05/reverse.blood)
+to visit three layers. For Part 2 the [closure solver](day05/closure.blood)
+first tries to prove that every value up to the largest possible quotient
+is reachable. If the remaining operations can only move forward, it visits
+four-digit displays in rows of 100. Otherwise the [general search](day05/part_two.blood)
+explores the display until the queue is empty. The [reverse graph](day05/reverse.blood)
 answers which starting values could reach a particular display.
 
 ### Testing a microwave
@@ -602,7 +629,13 @@ Run `blood run advent.day06.main --release` for the centre ID and the
 target's `x,y` coordinates. Without `inputs/day6.txt` the [entry point](day06/main.blood)
 uses the example's anchors and target 7, giving `6` and `12,22`.
 
-[Part 1](day06/solver.blood) starts one BFS from all four corners.
+For labels from 1 through 2047, the [combined solver](day06/compact.blood)
+indexes the lights directly. It checks that the distances from two adjacent
+corners describe a square grid. On an N×N grid only the centre lies N−1
+steps from both corners. Duplicate wires, other labels or failed checks
+send the input to the map parser.
+
+The general [Part 1 solver](day06/solver.blood) starts one BFS from all four corners.
 [Part 2](day06/part_two.blood) keeps the distances from two adjacent
 corners separately. Only the three reference lights and the target
 need local coordinates. For each of the [eight symmetries](day06/geometry.blood),
@@ -685,6 +718,11 @@ Run `blood run advent.day07.main --release` for both answers. Until
 `./get_input 7` saves your input, the [entry point](day07/main.blood)
 prints only Part 1 because the example has no `X`.
 
+The [combined solver](day07/packed.blood) packs names of up to six capital
+letters into integer keys. It shares the equation rows between parts and
+uses the last definition of each name for Part 1. It tries a verified sparse
+solution for Part 2 before falling back to the general solvers below.
+
 [Part 1](day07/solver.blood) follows only
 the dependencies of `SHOVEL`, caching resolved locations and reporting a
 cycle if it reaches a location still being evaluated.
@@ -746,8 +784,11 @@ the weighted original equations, checks that only `X` survives with the
 expected scale, then divides the two coordinates exactly.
 
 This proves the value of `X` in every solution. It does not establish that
-a solution exists. The regular solver still checks the entire system for
-contradictions and works on graphs outside the BFS assumptions.
+a solution exists. The CLI therefore checks that pruning and BFS
+cover every row. Each pruned row has a private pivot. The root has `X`
+and each other row has a distinct edge to its parent. Those pivots give
+full row rank and establish consistency over the rationals. If any check
+fails, elimination checks the entire system for contradictions.
 
 ### Caldera · An equation graph on the GPU
 
@@ -853,7 +894,9 @@ On macOS, render a Metal frame without opening a window with
 until you download the input. The [parser](day08/request.blood) borrows
 the ASCII seed and converts the one-based start and length into a checked
 half-open range. Only the model namespace can construct or change a
-`Request`. The [solver](day08/solver.blood) reserves the exact prefix
+`Request`. The CLI [traces contiguous runs](day08/part_two.blood) back to
+the seed for both passwords. Each step reverses a run, and only a step
+boundary forces a split. The [Part 1 reference](day08/solver.blood) reserves the exact prefix
 length and stops partway through the last reversed block if necessary.
 
 [Part 2](day08/part_two.blood) traces each requested position back to
@@ -901,7 +944,13 @@ deduction across the board, a rotation through the GPU and a proof that
 each generated puzzle has a unique solution.
 
 `blood run advent.day09.main --release` prints both scores, using
-the example until you download the input. The [solver](day09/solver.blood)
+the example until you download the input. The [packed solver](day09/packed.blood)
+makes four SIMD sweeps and finishes local repairs with a worklist. It
+[pairs the endpoints](day09/endpoints.blood) of unfinished paths so each
+merge updates only the two surviving ends. The general solver handles
+larger boards, closed circuits and invalid or unresolved inputs.
+
+The [Part 1 reference](day09/solver.blood)
 pushes newly repaired tiles onto a stack. Each tile changes at most once
 and only its four neighbours need another look. A queue works too.
 
@@ -1046,7 +1095,21 @@ to 2,063 without improving elapsed time. The game keeps degree pruning.
 The [Day 10 retrospective](LEARNING.md#day-10--icy-expanse) follows one
 broadcast from a shortest path search to a 3D replay. The
 [end-of-Advent performance notes](LEARNING.md#after-advent--one-millisecond-for-all-twelve-days)
-keep the experimental tree search separate from the solver below.
+explain why the [combined solver](day10/trees.blood) checks for trees.
+Each robot has a unique route to its shelter on a tree. These lengths
+give Part 1. The shortest common supersequence of two routes gives a
+lower bound for Part 2. The search still simulates every broadcast.
+
+- [Two robots](day10/tree_pair.blood) use a bit-parallel longest common
+  subsequence table to look up bounds for the remaining route suffixes.
+- [Groups](day10/tree_group.blood) share pair bounds and use three priority
+  buckets. Three seven-bit positions and their bound fit in one queue word.
+- For twelve robots with five-bit positions, the [anchor search](day10/anchors.blood)
+  pairs the two longest routes with the other robots. Reverse BFS processes
+  a set of positions in one word. Distances saturate at 32. If the search
+  cannot finish within that budget, the general solver takes over.
+
+Cycles and unsupported sizes also use the general algorithms below.
 
 ```sh
 blood run advent.day10.main --release
@@ -1163,7 +1226,7 @@ of 29.00 ms for Part 2. That prompted a separate experiment.
 
 ### Two robots · Bidirectional BFS
 
-For two robots, [Part 2](day10/astar.blood) now uses
+For two robots, the [general Part 2 solver](day10/astar.blood) uses
 [bidirectional BFS](day10/pair_search.blood). We only need one distance.
 Each joint state gets one byte indicating unseen, reached from the start,
 or reached from the goal. The smaller frontier grows one layer at a time.
@@ -1303,7 +1366,9 @@ blood test day11 --skip-tag vm --engine native --release
 blood test day11 --tag vm --engine vm --seeds 1000
 ```
 
-The [lexer](day11/lexer.blood) scans ASCII bytes on demand. The
+A compact parser handles the standard spacing first. Other spellings and
+diagnostics use the full parser. The [lexer](day11/lexer.blood) scans
+ASCII bytes on demand. The
 [recursive descent parser](day11/parser.blood) accepts one instruction
 per line and reports the first error with a byte span. It parses a
 literal's magnitude as `u64` so that `-9223372036854775808` is valid.
@@ -1313,8 +1378,13 @@ Both parts use the same vector of instructions.
   It checks the guard before doing arithmetic. A skipped operation cannot
   overflow. The [trace tests](day11/interpreter_tests.blood) exercise the
   lexer, parser and interpreter together.
-- **Part 2** starts at the singleton `[2026,2026]`. The [reverse solver](day11/preimage.blood)
-  finds the inputs that reach those outputs. For each instruction it
+- **Part 2** [counts preimages](day11/rank.blood) by asking how many
+  starting values below a threshold reach 2026. At each guard, translations
+  shift the threshold and reflections reverse the count. This avoids
+  materializing the intervals. For large operands the solver falls back
+  to checked interval arithmetic.
+- The [reference solver](day11/preimage.blood) starts at `[2026,2026]` and
+  finds the inputs that reach that interval. For each instruction it
   inverts the arithmetic on the taken branch and keeps the output unchanged
   on the skipped branch. It intersects each result with the corresponding
   guard on the input.
@@ -1328,10 +1398,10 @@ intervals in reverse order keeps the result sorted.
 The [tests](day11/preimage_tests.blood) retain an individual-value solver
 for small programs. The real result occupies 116,298 inclusive intervals.
 One local release benchmark on the M5 Max with Blood 0.0.25 measured
-1.19 ms for Part 2 alone (31-sample median, excluding parsing and file I/O).
+1.19 ms for the interval solver alone (31-sample median, excluding parsing and file I/O).
 Interval counts can still grow exponentially on other programs.
 
-The solver uses checked `i64` arithmetic for endpoints and counts in
+The interval solver uses checked `i64` arithmetic for endpoints and counts in
 `u64`. Each reverse step increases the magnitude by at most the absolute
 value of its operand. Adding those magnitudes to 2026 bounds every
 candidate on our input by 220,700,228,671,678, safely inside `i64`.
@@ -1347,8 +1417,13 @@ blood test day12 --tag vm --engine vm --seeds 1000
 blood run advent.day12.compare.main --release
 ```
 
-The [entry point](day12/main.blood) falls back to the example. The
-[benchmark](day12/bench.blood) needs the real input. It compares the
+The [entry point](day12/main.blood) falls back to the example. For 19×19
+rooms with the expected lattice, [bit masks](day12/lattice.blood) hold
+alternating colours of junctions. [One traversal](day12/lattice_routes.blood)
+per relevant tree component supplies paths for all door pairs. Other
+layouts, cycles or changing connectivity use the general solver below.
+
+The [benchmark](day12/bench.blood) needs the real input. It compares the
 reference searches with dense and sparse matrix multiplication, checking
 every answer against heap Dijkstra. The parse + solve measurement excludes
 file I/O. The evaluation measurement starts with a prepared recurrence and

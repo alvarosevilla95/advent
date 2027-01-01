@@ -170,7 +170,7 @@ largest penalty present**, with zero penalty for an empty program.
 
 That turns a sequence of decisions into independent lookups and a maximum.
 We kept [five implementations](README.md#skipping-colors-in-part-2).
-The CLI uses two SIMD register lookups per 16 bytes. Red pads the last
+The separate Part 2 solver uses two register lookups per 16 bytes. Red pads the last
 block with zero penalties. Invalid bytes score six, so even one bad byte
 survives the maximum and triggers a scalar pass to locate it.
 
@@ -715,10 +715,14 @@ lower bound before it costs more than the search it saves?
 
 #### After Advent · One millisecond for all twelve days
 
-Aim to finish both parts of all twelve days in under 1 ms on one thread.
-Load the inputs before timing, include parsing, share work between parts
-and check every answer against the original solvers. Measure the entire
-sequence together. The following experiments ran separately on the M5 Max.
+Run `blood run advent.benchmark.main --release` with all twelve inputs.
+The [runner](benchmark.blood) loads the input before timing and includes
+parsing on every pass. It checks all 23 answers against the original
+solvers and measures the entire sequence on one thread. On the M5 Max
+with Blood 0.0.25, an initial set of five release runs gave a median of
+868 µs across the five run medians, each based on 101 measured passes.
+A later set on the same machine reached 1.30 ms. Repeat the measurement
+on your machine before drawing conclusions about small changes.
 
 - Days 1–8 took 463 µs together in the local prototypes. Start with
   Day 3's bit-parallel square counting and Day 7's sparse certificate.
@@ -730,17 +734,21 @@ sequence together. The following experiments ran separately on the M5 Max.
   `a` and `b`, subtract their longest common subsequence length from
   `a + b`. That gives a lower bound of 444 commands in Region 5. The
   actual 454 shows the cost of commands that move a robot trying to wait.
-- The prototype projects branches onto their route junctions and uses
+- The [pair solver](day10/tree_pair.blood) projects branches onto their
+  route junctions and uses
   bit-parallel LCS on reversed routes for suffix queries. Combining the
   bound with individual distances keeps successor priorities in
   `{f, f+1, f+2}`, so three rotating buckets suffice. Region 5 took
   127 µs including route extraction and LCS setup. It agreed with the
   exact searches on all 86 real pairs and 1,024 tiny tree pairs.
-- Next, can we avoid building all of Region 4's pair tables? Before
-  adopting the prototype, handle cycles with the existing solver, preserve
-  typed failures and test longer random routes across 64-bit word boundaries.
-  The local experiment notes and runners remain under
-  `.blood/optimisation-95ef6dc/` and `.blood/day10/sub-ms-88c2dd0/`.
+- In Region 2, twelve robots give 66 pairs. Taking just the pairs with
+  either of the two longest routes leaves 21. The [anchor search](day10/anchors.blood)
+  uses bit masks to compute those distances. The maximum remains a lower
+  bound, so the final search still proves the joint optimum. Cycles and
+  unsupported layouts fall back to the general solver.
+- Day 11 showed why counting can be cheaper than listing. The [rank
+  solver](day11/rank.blood) queries the cumulative count at each guard
+  instead of storing 116,298 intervals.
 
 ### Day 11 · Sprawling Warehouse
 

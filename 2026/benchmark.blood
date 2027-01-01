@@ -1,0 +1,99 @@
+namespace advent.benchmark
+
+pub fn main() needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio }
+    fails {
+        std.sys.IoError, std.Malformed, std.Overflow, std.NotFound,
+        advent.day01.TooFewIds, advent.day02.InvalidInstruction, advent.day03.InvalidMap,
+        advent.day04.InvalidBarcode, advent.day05.ZeroDivisor, advent.day06.InvalidGrid,
+        advent.day07.UndefinedLocation, advent.day07.Cycle, advent.day07.HalfStep,
+        advent.day07.Inconsistent, advent.day07.Underdetermined, advent.day07.NonIntegral,
+        advent.day08.model.InvalidRequest, advent.day09.InvalidBoard, advent.day09.Unresolved,
+        advent.day10.InvalidRegion, advent.day10.NotIsolated, advent.day10.NoBroadcast,
+        advent.day11.ParseError, advent.day12.InvalidSchematic, advent.day12.UnsupportedBoundary, advent.day12.NoCrossing,
+    }
+{
+    let input1 = std.sys.Fs.read_text("inputs/day1.txt")?
+    let ref1 = advent.day01.reference(input1)?
+    let input2 = std.sys.Fs.read("inputs/day2.txt")?
+    let ref2 = advent.day02.reference(input2)?
+    let input3 = std.sys.Fs.read_text("inputs/day3.txt")?
+    let ref3 = advent.day03.reference(input3)?
+    let input4 = std.sys.Fs.read_text("inputs/day4.txt")?
+    let ref4 = advent.day04.reference(input4)?
+    let input5 = std.sys.Fs.read_text("inputs/day5.txt")?
+    let ref5 = advent.day05.reference(input5)?
+    let input6 = std.sys.Fs.read_text("inputs/day6.txt")?
+    let ref6 = advent.day06.reference(input6)?
+    let input7 = std.sys.Fs.read_text("inputs/day7.txt")?
+    let ref7 = advent.day07.reference(input7)?
+    let input8 = std.sys.Fs.read_text("inputs/day8.txt")?
+    let ref8 = advent.day08.reference(input8)?
+    let input9 = std.sys.Fs.read_text("inputs/day9.txt")?
+    let ref9 = advent.day09.reference(input9)?
+    let input10 = std.sys.Fs.read_text("inputs/day10.txt")?
+    let ref10 = advent.day10.reference(input10)?
+    let input11 = std.sys.Fs.read_text("inputs/day11.txt")?
+    let ref11 = advent.day11.reference(input11)?
+    let input12 = std.sys.Fs.read_text("inputs/day12.txt")?
+    let ref12 = advent.day12.reference(input12)?
+
+    // Each row records all twelve days in order. Only the input and reference
+    // answers survive from setup. No parsed state is shared between passes.
+    let samples: Vec<[u64; 13]> = []
+    for round in 0..116u64 {
+        let t0 = std.sys.Clock.now()
+        let v1 = advent.day01.solve_both(input1)?
+        let t1 = std.sys.Clock.now()
+        let v2 = advent.day02.solve_both(input2)?
+        let t2 = std.sys.Clock.now()
+        let v3 = advent.day03.solve_both(input3)?
+        let t3 = std.sys.Clock.now()
+        let v4 = advent.day04.solve_both(input4)?
+        let t4 = std.sys.Clock.now()
+        let v5 = advent.day05.solve_both(input5)?
+        let t5 = std.sys.Clock.now()
+        let v6 = advent.day06.solve_both(input6)?
+        let t6 = std.sys.Clock.now()
+        let v7 = advent.day07.solve_both(input7)?
+        let t7 = std.sys.Clock.now()
+        let v8 = advent.day08.solve_both(input8)?
+        let t8 = std.sys.Clock.now()
+        let v9 = advent.day09.solve_both(input9)?
+        let t9 = std.sys.Clock.now()
+        let v10 = advent.day10.solve_both(input10)?
+        let t10 = std.sys.Clock.now()
+        let v11 = advent.day11.solve_both(input11)?
+        let t11 = std.sys.Clock.now()
+        let v12 = advent.day12.solve_puzzle(input12)?
+        let t12 = std.sys.Clock.now()
+        assert v1 == ref1
+        assert v2 == ref2
+        assert v3 == ref3
+        assert v4 == ref4
+        assert v5 == ref5
+        assert v6 == ref6
+        assert v7 == ref7
+        assert v8 == ref8
+        assert v9 == ref9
+        assert v10 == ref10
+        assert v11 == ref11
+        assert v12 == ref12
+        if round >= 15 {
+            samples.push([
+                t1 - t0, t2 - t1, t3 - t2, t4 - t3, t5 - t4, t6 - t5,
+                t7 - t6, t8 - t7, t9 - t8, t10 - t9, t11 - t10, t12 - t11, t12 - t0,
+            ])
+        }
+    }
+
+    // Take the median of whole passes, independently of the individual days.
+    let times = Vec.with_capacity<u64>(samples.len())
+    for i in 0..13u64 {
+        times.clear()
+        for sample in samples { times.push(sample[i]) }
+        times.sort_by { a, b => a.cmp(b) }
+        let label = if i == 12 { "Total" } else { "Day ${i + 1}" }
+        let median = times[times.len() / 2]
+        std.sys.Stdio.write_out("$label  $median ns\n")?
+    }
+}
