@@ -1104,6 +1104,9 @@ lower bound for Part 2. The search still simulates every broadcast.
   subsequence table to look up bounds for the remaining route suffixes.
 - [Groups](day10/tree_group.blood) share pair bounds and use three priority
   buckets. Three seven-bit positions and their bound fit in one queue word.
+  For three to five robots, the solver switches to exact pair distances
+  after 12,000 expansions. This limits the time spent searching when two
+  robots cannot reach their shelters together.
 - For twelve robots with five-bit positions, the [anchor search](day10/anchors.blood)
   pairs the two longest routes with the other robots. Reverse BFS processes
   a set of positions in one word. Distances saturate at 32. If the search

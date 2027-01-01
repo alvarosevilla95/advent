@@ -107,3 +107,108 @@ test "every anchor distance agrees with scalar reverse BFS up to the cutoff" {
         }
     }
 }
+
+// Opposing robots in parallel vertical corridors can never swap ends.
+// Independent horizontal moves still create a large reachable product.
+priv fn opposing_corridors(n: u64, side: u64) -> str {
+    let input = ""
+    for y in 0..side {
+        let a = if y == 0 { "@" } else if y == side - 1 { "S" } else { "." }
+        let b = if y == 0 { "S" } else if y == side - 1 { "@" } else { "." }
+        input.push("$a#$b#")
+        if y % 2 == 0 && y / 2 < n - 2 {
+            input.push(if y == 2 { "S" } else { "@" })
+            for _ in 2..side { input.push(".") }
+            input.push(if y == 2 { "@" } else { "S" })
+        } else {
+            for _ in 0..side { input.push("#") }
+        }
+        input.push("\n")
+    }
+    input
+}
+
+test "the packed triple, bitset and set searches defer large products to exact pair distances" {
+    for (n, side) in [(3u64, 65u64), (4, 31), (5, 31)] {
+        let input = opposing_corridors(n, side)
+        let rows = std.text.lines_views(input)
+        let robots = robots_for(rows.view_of())?
+        assert robots.len() == n
+        let limited = try {
+            let _ = tree_region(robots)?
+            false
+        } catch {
+            SearchLimit {} => true
+            _ => ?
+        }
+        assert limited
+        let rejected = try {
+            let _ = solve_both(input)?
+            false
+        } catch {
+            NoBroadcast {} => true
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+test "four and five robots finish together on either side of the bitset cutoff" {
+    let input = ""
+    for n in 1..6u64 {
+        input.push("@................S#")
+        if n < 4 { continue }
+        let rows = std.text.lines_views(input)
+        let robots = robots_for(rows.view_of())?
+        assert tree_region(robots)? == reference(input)?
+    }
+}
+
+test "the anchor cutoff falls back to a solvable 33-command broadcast" {
+    // One vertical route needs 17 south commands, the rest need 16 east.
+    let input = ""
+    for y in 0..18u64 {
+        input.push(if y == 0 { "@" } else if y == 17 { "S" } else { "." })
+        for _ in 0..11u64 {
+            input.push(if y == 0 { "#@...............S" } else { "##################" })
+        }
+        input.push("\n")
+    }
+    let rows = std.text.lines_views(input)
+    let robots = robots_for(rows.view_of())?
+    assert robots.len() == 12
+    let declined = try {
+        let _ = tree_region(robots)?
+        false
+    } catch {
+        NoBroadcast {} => true
+        _ => ?
+    }
+    assert declined
+    let expected = reference(input)?
+    assert expected.1 == 33 && solve_both(input)? == expected
+}
+
+test "branched routes cross LCS word boundaries with turns and dead ends" {
+    for length in [63u64, 64, 65, 127, 128, 129] {
+        let input = ""
+        for y in 0..3u64 {
+            for room in 0..2u64 {
+                for x in 0..length {
+                    let end = if room == 0 { length - 1 } else { 0 }
+                    let start = length - 1 - end
+                    let tile = if y == 0 && x == start { "@" }
+                        else if y == 1 && x == end { "S" }
+                        else if y == 0 || (y == 1 && x % 4 == 2 && x + 2 < length) { "." }
+                        else { "#" }
+                    input.push(tile)
+                }
+                input.push("#")
+            }
+            input.push("\n")
+        }
+        let rows = std.text.lines_views(input)
+        let robots = robots_for(rows.view_of())?
+        assert tree_region(robots)? == reference(input)?
+    }
+}

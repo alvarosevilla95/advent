@@ -122,10 +122,17 @@ priv fn advance(g: TreeGroup, state: u64) -> [u64; 4] {
     out
 }
 
+// Route bounds cannot rule out an incompatible pair. Switch to exact
+// pair distances before a failed search exhausts the whole product.
+priv const GROUP_LIMIT: u64 = 12000
+@derive(Copy)
+priv struct SearchLimit {}
+
 // Each broadcast can remove at most one letter from the common
 // supersequence, or prepend one letter to it. The maximum over pairs
 // has the same property, so three consecutive priority buckets suffice.
-priv fn group_search(g: TreeGroup) -> u64 fails { NoBroadcast } {
+priv fn group_search(g: TreeGroup) -> u64 fails { NoBroadcast, SearchLimit } {
+    let expanded = 0u64
     let direct = g.n * g.bits <= 22
     let seen = Vec.filled<u64>(if direct { 1u64 << (g.n * g.bits - 6) } else { 0 }, 0)
     let closed = Set.new<u64>()
@@ -144,10 +151,10 @@ priv fn group_search(g: TreeGroup) -> u64 fails { NoBroadcast } {
                 seen[at] |= bit
             } else {
                 if closed.contains(state) { continue }
-                // Bound storage when many states survive the estimate.
-                if closed.len() >= 12000 { fail NoBroadcast {} }
                 let _ = closed.insert(state)
             }
+            if expanded == GROUP_LIMIT { fail SearchLimit {} }
+            expanded += 1
             let targets = advance(g, state)
             for t in targets {
                 if direct && seen[t >> 6].bit(t & 63) { continue }
@@ -177,7 +184,8 @@ priv fn triple_bound(c: [u8], s: u64) -> u64 {
     std.num.max(std.num.max(xy, yz), xz).to_u64()
 }
 
-priv fn triple_search(g: TreeGroup) -> u64 fails { NoBroadcast } {
+priv fn triple_search(g: TreeGroup) -> u64 fails { NoBroadcast, SearchLimit } {
+    let expanded = 0u64
     let seen = Vec.filled<u64>(32768, 0)
     let f = triple_bound(g.lower, g.initial)
     let cur = Vec.with_capacity<u32>(2048)
@@ -194,6 +202,8 @@ priv fn triple_search(g: TreeGroup) -> u64 fails { NoBroadcast } {
             let bit = 1u64 << (s & 63)
             if (seen[index] & bit) != 0 { continue }
             seen[index] |= bit
+            if expanded == GROUP_LIMIT { fail SearchLimit {} }
+            expanded += 1
             let x = g.jumps[s & 127]
             let y = g.jumps[128 + ((s >> 7) & 127)]
             let z = g.jumps[256 + (s >> 14)]
