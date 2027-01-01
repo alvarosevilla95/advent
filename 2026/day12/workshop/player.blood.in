@@ -40,8 +40,8 @@ priv fn start_tour(j: Journey) -> Player {
 // Add the local fraction separately, even on a quadrillion-step journey.
 priv fn tour_frame(mut p: Player, j: Journey) {
     let seconds = p.elapsed
-    let t = std.num.clamp(std.num.min((seconds-1.0)/10.0,(24.0-seconds)/7.0),0.0,1.0)
-    p.camera.goal = 9.0*t*t*(3.0-2.0*t)
+    let t = std.num.clamp(std.num.min((seconds-1.0)/DIVE_SECONDS,(24.0-seconds)/RISE_SECONDS),0.0,1.0)
+    p.camera.goal = 9.0*smoothstep(t)
     let last = j.routes[j.root].count-1
     let lead = std.num.clamp(1.0-seconds/2.0,0.0,1.0)
     let anchor = player(j).step
@@ -106,12 +106,10 @@ priv fn activate(mut p: Player, key: bgpu_window.Key, last: u64) {
         .Char('T') => {
             // Pull back from the current view, even when panned away from the light.
             p.tour = false
-            p.camera.goal = 0.0
-            p.camera.anchor_x = 0.0
-            p.camera.anchor_y = 0.0
+            cinematic_zoom(mut p.camera,0.0)
         }
         .Char('C') => { p.camera.following = true }
-        .Char('F') => { p.tour = false; p.camera.goal = 9.0; p.camera.following = true }
+        .Char('F') => { p.tour = false; cinematic_zoom(mut p.camera,9.0); p.camera.following = true }
         _ => {}
     }
 }
@@ -180,6 +178,7 @@ priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, heig
         .Key { key, pressed: true } => match key {
             .Up | .Down => {
                 p.tour = false
+                cancel_zoom(mut p.camera)
                 let delta = if key == .Up { 1.0f64 } else { -1.0f64 }
                 p.camera.goal = std.num.clamp(p.camera.goal+delta, 0.0, 9.0)
                 p.camera.anchor_x = 0.0

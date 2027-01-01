@@ -1449,7 +1449,10 @@ repeating shapes. Zooming turns the gears even when playback is paused.
 **Use the controls.** Click a button or press its key. Space plays or
 pauses and M toggles sound. Ceiling (T) pulls back to the whole workshop,
 Follow (C) centres the light and Floor (F) dives to tile level. All three
-camera controls preserve your place and playback state.
+camera controls preserve your place and playback state. A full dive takes
+10 seconds and the return takes 7. Both ease in and out like the tour.
+Shorter trips take proportionally less time. Scroll, pan, click the map
+or use Up and Down to take over mid-move.
 
 **Explore freely.** Scroll over the map to zoom around the cursor, or click
 to dive one level. Drag the map to pan without changing the current step.
@@ -1507,7 +1510,7 @@ backwards. Nine descents and one tile lookup locate any step. The real input
 takes 720 shared routes.
 
 The [camera](day12/camera.blood) moves at constant speed through fractional
-depths. At depth `z`, the visible width is `side / width^z`. Zooming from
+depths for manual zoom. At depth `z`, the visible width is `side / width^z`. Zooming from
 a 1,000-tile view to a 10-tile view passes through 100 tiles halfway.
 The camera preserves the point under the cursor until it reaches a map
 edge. At the far wall of the real workshop, consecutive absolute `f32`

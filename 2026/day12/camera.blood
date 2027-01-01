@@ -1,5 +1,13 @@
 namespace advent.day12
 
+priv const DIVE_SECONDS: f64 = 10.0
+priv const RISE_SECONDS: f64 = 7.0
+
+@derive(Copy)
+priv struct ZoomTransition { start: f64, duration: f64, elapsed: f64 = 0.0 }
+
+priv fn smoothstep(t: f64) -> f64 { t*t*(3.0-2.0*t) }
+
 // One unit of zoom is a factor of width in magnification. World coordinates
 // stay in double precision until we have subtracted the camera origin.
 @derive(Copy)
@@ -8,6 +16,7 @@ priv struct Camera {
     y: f64
     zoom: f64 = 0.0
     goal: f64 = 0.0
+    transition: Option<ZoomTransition> = .None
     anchor_x: f64 = 0.0
     anchor_y: f64 = 0.0
     following: bool = true
@@ -29,8 +38,30 @@ priv fn constrain(mut c: Camera, j: Journey, span: f64) {
     c.y = std.num.clamp(c.y, half, limit)
 }
 
+// Floor and Ceiling use the tour's pacing over the remaining depth.
+priv fn cinematic_zoom(mut c: Camera, goal: f64) {
+    if c.transition is .Some(_) && goal == c.goal { return }
+    c.goal = goal
+    c.anchor_x = 0.0
+    c.anchor_y = 0.0
+    let seconds = if goal > c.zoom { DIVE_SECONDS } else { RISE_SECONDS }
+    let duration = seconds * std.f64.abs(goal-c.zoom) / 9.0
+    c.transition = if duration == 0.0 { .None } else {
+        .Some(ZoomTransition { start: c.zoom, duration })
+    }
+}
+
+// Manual input takes over at the visible depth, not the distant target.
+priv fn cancel_zoom(mut c: Camera) {
+    if c.transition is .Some(_) {
+        c.transition = .None
+        c.goal = c.zoom
+    }
+}
+
 // Anchors are fractions of the viewport measured from its centre.
 priv fn zoom_at(mut c: Camera, amount: f64, x: f64, y: f64) {
+    cancel_zoom(mut c)
     let goal = std.num.clamp(c.goal + amount, 0.0, 9.0)
     if goal == c.goal { return }
     c.goal = goal
@@ -40,6 +71,7 @@ priv fn zoom_at(mut c: Camera, amount: f64, x: f64, y: f64) {
 }
 
 priv fn pan(mut c: Camera, j: Journey, dx: f64, dy: f64) {
+    c.transition = .None
     let span = visible_width(j, c.zoom)
     c.following = false
     c.goal = c.zoom
@@ -62,8 +94,19 @@ priv fn light_at(j: Journey, step: u64, fraction: f64) -> (f64, f64) {
 
 priv fn move_camera(mut c: Camera, j: Journey, step: u64, dt: f64, fraction: f64 = 0.0) {
     let before = visible_width(j, c.zoom)
-    let delta = 2.5*dt
-    c.zoom = std.num.clamp(c.goal, c.zoom-delta, c.zoom+delta)
+    if c.transition is .Some(shot) {
+        let elapsed = shot.elapsed+dt
+        if elapsed >= shot.duration {
+            c.zoom = c.goal
+            c.transition = .None
+        } else {
+            c.zoom = shot.start+(c.goal-shot.start)*smoothstep(elapsed/shot.duration)
+            c.transition = .Some(ZoomTransition { start: shot.start, duration: shot.duration, elapsed })
+        }
+    } else {
+        let delta = 2.5*dt
+        c.zoom = std.num.clamp(c.goal, c.zoom-delta, c.zoom+delta)
+    }
     let span = visible_width(j, c.zoom)
     if c.following {
         let (x,y) = light_at(j,step,fraction)

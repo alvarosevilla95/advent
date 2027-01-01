@@ -1,5 +1,38 @@
 namespace advent.day12
 
+test "cinematic zoom eases, ignores repeat and reverses at the current depth" {
+    let j = journey(parse(example())?, 8)?
+    let c = overview(j)
+    cinematic_zoom(mut c,9.0)
+    move_camera(mut c,j,0,2.5)
+    assert c.zoom == 1.40625
+    cinematic_zoom(mut c,9.0)
+    for _ in 0..40u64 { move_camera(mut c,j,0,0.0625) }
+    assert c.zoom == 4.5
+    cinematic_zoom(mut c,0.0)
+    assert c.zoom == 4.5
+    move_camera(mut c,j,0,1.75)
+    assert c.zoom == 2.25
+    move_camera(mut c,j,0,1.75)
+    assert c.zoom == 0.0 && c.transition is .None
+}
+
+test "scroll and pan interrupt a cinematic move without jumping to its destination" {
+    let j = journey(parse(example())?, 8)?
+    let c = overview(j)
+    cinematic_zoom(mut c,9.0)
+    move_camera(mut c,j,0,5.0)
+    zoom_at(mut c,-1.0,0.0,0.0)
+    move_camera(mut c,j,0,0.4)
+    assert c.zoom == 3.5 && c.goal == 3.5
+    cinematic_zoom(mut c,0.0)
+    move_camera(mut c,j,0,0.5)
+    let at = c.zoom
+    pan(mut c,j,0.1,0.0)
+    move_camera(mut c,j,0,7.0)
+    assert c.zoom == at && c.transition is .None
+}
+
 test "equal time intervals give equal ratios of visible widths" {
     let j = journey(parse(example())?, 8)?
     let c = overview(j)

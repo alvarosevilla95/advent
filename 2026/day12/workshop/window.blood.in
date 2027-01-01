@@ -64,12 +64,14 @@ priv fn check_buttons(j: Journey) {
     let step = p.step
     p.fraction = 0.75
     click_at(mut p,j,1150.0,650.0)
-    advance(mut p,j,4.0)
+    advance(mut p,j,5.0)
+    assert p.camera.zoom == 4.5
+    advance(mut p,j,5.0)
     assert p.camera.zoom == 9.0 && p.camera.following
     click_at(mut p,j,800.0,650.0)
-    advance(mut p,j,0.1)
-    assert p.camera.zoom > 0.0 && p.camera.zoom < 9.0
-    advance(mut p,j,4.0)
+    advance(mut p,j,3.5)
+    assert p.camera.zoom == 4.5
+    advance(mut p,j,3.5)
     assert p.camera.zoom == 0.0 && !p.playing
     assert p.step == step && p.fraction == 0.75
 
