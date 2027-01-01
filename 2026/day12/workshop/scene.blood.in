@@ -61,15 +61,7 @@ priv fn scene(plan: Schematic, j: Journey, p: Player, mut stats: Traversal) -> V
     label(mut out,720.0,492.0,1.85,PAPER,"${grouped(local)} / ${grouped(count-1)}")
     rect(mut out,720.0,519.0,510.0,2.0,RULE,1.0)
     rect(mut out,720.0,519.0,510.0*(local.to_f64()/(count-1).to_f64()).to_f32(),2.0,RED,1.0)
-    let state = if p.playing { "PLAYING" } else { "PAUSED" }
-    let sound = if !p.available { "NO AUDIO" } else if p.muted { "MUTED" } else { "SOUND ON" }
-    sprite(mut out,717.0,544.0,96.0,27.0,7.0)
-    label(mut out,729.0,552.0,1.8,INK,state)
-    label(mut out,837.0,552.0,1.8,PAPER,"SPACE   PLAY / PAUSE")
-    label(mut out,1090.0,552.0,1.8,RED,"M   $sound")
-    label(mut out,720.0,599.0,1.7,PAPER,"T   TOUR         SCROLL   ZOOM     DRAG   PAN")
-    label(mut out,720.0,635.0,1.7,PAPER,"F   FLOOR        C   FOLLOW        R    RESET")
-    label(mut out,720.0,671.0,1.7,PAPER,"UP DOWN   DEPTH           LEFT RIGHT   STEP")
+    for b in BUTTONS { draw_button(mut out,p,b) }
     let progress = (p.step.to_f64()/last.to_f64()).to_f32()
     for i in 0..81u64 {
         let size = if i%8 == 0 { 11.0f32 } else { 4.0f32 }
@@ -79,4 +71,40 @@ priv fn scene(plan: Schematic, j: Journey, p: Player, mut stats: Traversal) -> V
     rect(mut out,48.0,744.0,1184.0*progress,3.0,RED,1.0)
     sprite(mut out,24.0+1184.0*progress,722.0,48.0,48.0,5.0)
     out
+}
+
+priv fn draw_button(mut out: Vec<f32>, p: Player, b: Button) {
+    let primary = b.key == .Space
+    let sound = b.key == .Char('M')
+    let disabled = sound && !p.available
+    let hover = !disabled && !p.dragging && !p.map_down && over_button(p,b)
+    let held = hover && p.pressed_button is .Some(key) && key == b.key
+    let y = b.y + if held { 2.0f32 } else { 0.0f32 }
+    let (title, shortcut) = match b.key {
+        .Space => (if p.playing { "PAUSE" } else { "PLAY" }, "SPACE")
+        .Char('M') => (if disabled { "NO AUDIO" } else if p.muted { "MUTED" } else { "SOUND ON" }, "M")
+        .Char('T') => ("CEILING","T")
+        .Char('C') => ("FOLLOW","C")
+        .Char('F') => ("FLOOR","F")
+        _ => return
+    }
+    if primary {
+        sprite(mut out,b.x,y,b.width,BUTTON_HEIGHT,7.0)
+        if hover { rect(mut out,b.x,y,b.width,BUTTON_HEIGHT,PAPER,0.22) }
+    } else {
+        rect(mut out,b.x,y,b.width,BUTTON_HEIGHT,if hover { PAPER } else { RULE },1.0)
+        rect(mut out,b.x+1.0,y+1.0,b.width-2.0,BUTTON_HEIGHT-2.0,if hover { 0x30292a } else { 0x171616 },1.0)
+    }
+    let ink = if primary { INK } else if disabled { MUTED } else { PAPER }
+    if primary || sound {
+        let icon = if primary { if p.playing { 5u8 } else { 4u8 } }
+            else if p.muted || disabled { 7u8 } else { 6u8 }
+        rect(mut out,b.x+17.0,y+17.0,16.0,16.0,ink,1.0,icon)
+    }
+    label(mut out,b.x+if primary || sound { 46.0 } else { 16.0 },y+18.0,2.0,ink,title)
+    if disabled { return }
+    let w = 14.0+shortcut.len().to_f32()*9.0
+    let x = b.x+b.width-w-13.0
+    rect(mut out,x,y+13.0,w,24.0,if primary { INK } else { PAPER },if primary { 0.15 } else { 0.09 })
+    label(mut out,x+8.0,y+20.0,1.5,if primary { INK } else { MUTED },shortcut)
 }

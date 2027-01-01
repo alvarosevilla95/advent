@@ -1423,6 +1423,7 @@ the initial room searches from route discovery and matrix construction.
 ```sh
 day12/workshop/run.sh
 day12/workshop/run.sh --sample
+day12/workshop/run.sh --tour
 day12/workshop/run.sh --smoke
 day12/workshop/run.sh --capture
 ```
@@ -1432,26 +1433,30 @@ The [launcher](day12/workshop/run.sh) stages a separate workspace in
 `.blood/day12/workshop` using the same pinned bgpu as Day 10. It uses the
 public example when the real input is absent. The smoke test opens a
 temporary window and checks stepping, diving, resetting under the cursor,
-key repeat, tour timing, muting, resizing and presentation. It also checks
+button clicks in a letterboxed window, key repeat, tour timing, muting,
+resizing and presentation. It also checks
 that the synthesizer produces the same samples in blocks of 256 and 512
 frames without allocating in the render loop.
 Capture renders all ten depths to 1536 × 960 RGBA files in that workspace.
 
-**Take the tour.** Press T for a 24-second descent to the workshop floor
-and back. Space pauses the shot, M mutes the music and T returns to manual
-playback. The [illustration](day12/workshop/press.wgsl) borrows its black
+**Take the tour.** Launch with `--tour` for a 24-second descent to the
+workshop floor and back. Pause at any point or take over by zooming,
+panning, stepping or seeking. The [illustration](day12/workshop/press.wgsl) borrows its black
 paper, crimson ink and worn stamps from [Blood](https://blood-lang.org/).
 The shader builds the skyline, clock, snow and gears from distances and
 repeating shapes. Zooming turns the gears even when playback is paused.
 
-**Follow the light.** Drag the bottom timeline to seek. Space plays or
-pauses. Left and Right move exactly one step. Up and Down zoom one level,
-F dives to the floor, R resets to the start and Escape closes the viewer.
+**Use the controls.** Click a button or press its key. Space plays or
+pauses and M toggles sound. Ceiling (T) pulls back to the whole workshop,
+Follow (C) centres the light and Floor (F) dives to tile level. All three
+camera controls preserve your place and playback state.
 
 **Explore freely.** Scroll over the map to zoom around the cursor, or click
 to dive one level. Drag the map to pan without changing the current step.
-C centres the camera on the light again. The right panel always reports
-the light's position and room, even when the camera has moved away.
+Drag the timeline to seek. Left and Right step one tile, Up and Down zoom
+one level, R resets to the start and Escape closes the viewer. The right
+panel always reports the light's position and room, even when the camera
+has moved away.
 
 #### A music box with two clocks
 

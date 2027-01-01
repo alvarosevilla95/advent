@@ -131,8 +131,8 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     let blur = pairs || mode == "--bloom" || mode == "--profile-bloom" || mode == "--smoke-bloom"
     let smoke = mode == "--smoke" || mode == "--smoke-bloom"
     let recording = mode == "--frames" || mode == "--soundtrack" || mode == "--check-audio"
-    if !recording && mode != "" && mode != "--capture" && mode != "--sample" && !blur && !smoke && !profiling {
-        std.sys.Stdio.eprintln("Usage: run.sh [--frames | --soundtrack | --check-audio | --sample | --smoke | --capture | --profile | --profile-glow | --profile-bloom | --profile-pairs | --bloom | --smoke-bloom]")
+    if !recording && mode != "--tour" && mode != "" && mode != "--capture" && mode != "--sample" && !blur && !smoke && !profiling {
+        std.sys.Stdio.eprintln("Usage: run.sh [--tour | --frames | --soundtrack | --check-audio | --sample | --smoke | --capture | --profile | --profile-glow | --profile-bloom | --profile-pairs | --bloom | --smoke-bloom]")
         return 2
     }
     provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null, Speaker } {
@@ -153,13 +153,12 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             let tile = tile_at(j, probe)
             std.sys.Stdio.eprintln("$last steps, ${j.routes.len()} shared routes, step $probe at ${tile.x},${tile.y}")
             if mode == "--soundtrack" { soundtrack(plan,j)? }
-            else if mode == "--check-audio" { play(source,plan,j,false,false,true)? }
             else if mode == "--frames" { film(source,plan,j)? }
             else if mode == "--capture" { capture(source, plan, j)? }
             else if profiling {
                 profile(source, plan, j, mode)?
             }
-            else { play(source, plan, j, smoke, blur)? }
+            else { play(source, plan, j, smoke, blur, mode)? }
             0u8
         } catch {
             bgpu_window.Error { message } => { std.sys.Stdio.eprintln(message); 1u8 }

@@ -1,6 +1,6 @@
 namespace advent.day12
 
-// Five bits per row, top to bottom. Four extra glyphs are the compass arrows.
+// Five bits per row, top to bottom. The low codes draw arrows and playback icons.
 priv fn glyph(ch: u8) -> [u32; 7] {
     match ch {
         'A' => [14,17,17,31,17,17,17]
@@ -46,6 +46,10 @@ priv fn glyph(ch: u8) -> [u32; 7] {
         1 => [0,4,2,31,2,4,0]
         2 => [4,4,4,4,31,14,4]
         3 => [0,4,8,31,8,4,0]
+        4 => [16,28,30,31,30,28,16]
+        5 => [27; 7]
+        6 => [4,12,29,29,29,12,4]
+        7 => [4,12,28,28,28,12,4]
         _ => [0; 7]
     }
 }

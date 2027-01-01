@@ -32,13 +32,6 @@ priv fn check_score() {
     assert std.f32.abs(whole[100]) > std.f32.abs(whole[101])
 }
 
-priv fn start_tour(j: Journey) -> Player {
-    let p = player(j)
-    handle(mut p,j,.Key { key: .Char(84), pressed: true },1280,800)
-    assert p.tour && p.playing
-    p
-}
-
 // One video frame at 30 fps spans exactly 1,600 stereo frames.
 priv fn soundtrack(plan: Schematic, j: Journey) needs { std.sys.Fs } fails { audio.Error } {
     check_score()

@@ -9,7 +9,7 @@ priv struct Player {
     tour: bool = false
     elapsed: f64 = 0.0
     music_down: bool = false
-    tour_down: bool = false
+    pressed_button: Option<bgpu_window.Key> = .None
     playing: bool = false
     space_down: bool = false
     fraction: f64 = 0.0
@@ -25,6 +25,14 @@ priv fn player(j: Journey) -> Player {
     let count = j.routes[j.root].count
     let step = if count > 500_000_000_000_000 { 500_000_000_000_000u64 } else { count / 2 }
     Player { step, camera: overview(j) }
+}
+
+priv fn start_tour(j: Journey) -> Player {
+    let p = player(j)
+    p.tour = true
+    p.playing = true
+    tour_frame(mut p,j)
+    p
 }
 
 // Ease over a long span near the surface, then follow five tiles a second.
@@ -71,35 +79,53 @@ priv fn zoom_pointer(mut p: Player, amount: f64) {
     zoom_at(mut p.camera, amount, (p.x.to_f64()-358.0)/620.0, (p.y.to_f64()-390.0)/620.0)
 }
 
+// The same rectangles drive painting and hit testing in design coordinates.
+@derive(Copy)
+priv struct Button { key: bgpu_window.Key, x: f32, y: f32, width: f32 }
+
+priv const BUTTON_HEIGHT: f32 = 50.0
+priv const BUTTONS: [Button; 5] = [
+    Button { key: .Space, x: 720.0, y: 562.0, width: 249.0 },
+    Button { key: .Char('M'), x: 981.0, y: 562.0, width: 249.0 },
+    Button { key: .Char('T'), x: 720.0, y: 626.0, width: 162.0 },
+    Button { key: .Char('C'), x: 894.0, y: 626.0, width: 162.0 },
+    Button { key: .Char('F'), x: 1068.0, y: 626.0, width: 162.0 },
+]
+
+priv fn over_button(p: Player, b: Button) -> bool {
+    p.x >= b.x && p.x < b.x+b.width && p.y >= b.y && p.y < b.y+BUTTON_HEIGHT
+}
+
+priv fn activate(mut p: Player, key: bgpu_window.Key, last: u64) {
+    match key {
+        .Space => {
+            if p.step == last { p.step = 0; p.fraction = 0.0 }
+            p.playing = !p.playing
+        }
+        .Char('M') => { if p.available { p.muted = !p.muted } }
+        .Char('T') => {
+            // Pull back from the current view, even when panned away from the light.
+            p.tour = false
+            p.camera.goal = 0.0
+            p.camera.anchor_x = 0.0
+            p.camera.anchor_y = 0.0
+        }
+        .Char('C') => { p.camera.following = true }
+        .Char('F') => { p.tour = false; p.camera.goal = 9.0; p.camera.following = true }
+        _ => {}
+    }
+}
+
 priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, height: u32) {
     let last = j.routes[j.root].count - 1
     if e is .Key { key: .Space, pressed } {
         if pressed && p.space_down { return }
         p.space_down = pressed
     }
-    if e is .Key { key: .Char(77), pressed } {
-        if pressed && !p.music_down { p.muted = !p.muted }
+    if e is .Key { key: .Char('M'), pressed } {
+        if pressed && p.music_down { return }
         p.music_down = pressed
-        return
     }
-    if e is .Key { key: .Char(84), pressed } {
-        if pressed && !p.tour_down {
-            p.tour = !p.tour
-            if p.tour {
-                p.camera = overview(j)
-                p.elapsed = 0.0
-                p.motion = 0.0
-                tour_frame(mut p,j)
-                p.playing = true
-                p.dragging = false
-                p.map_down = false
-                p.panning = false
-            }
-        }
-        p.tour_down = pressed
-        return
-    }
-    if e is .Key { key: .Up | .Down | .Left | .Right | .Char(70), pressed: true } { p.tour = false }
     let w = width.to_f32()
     let h = height.to_f32()
     let scale = std.num.min(w/1280.0,h/800.0)
@@ -120,10 +146,20 @@ priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, heig
         }
         .MouseButton { button: .Left, pressed } => {
             if pressed {
+                for b in BUTTONS {
+                    if over_button(p,b) { p.pressed_button = .Some(b.key); return }
+                }
                 p.dragging = p.y >= 714.0 && p.y <= 772.0
                 p.map_down = over_map(p)
                 if p.dragging || p.map_down { p.tour = false }
             } else {
+                if p.pressed_button is .Some(key) {
+                    p.pressed_button = .None
+                    for b in BUTTONS {
+                        if b.key == key && over_button(p,b) { activate(mut p,key,last) }
+                    }
+                    return
+                }
                 if p.map_down && !p.panning && over_map(p) { zoom_pointer(mut p, 1.0) }
                 p.dragging = false
                 p.map_down = false
@@ -143,22 +179,20 @@ priv fn handle(mut p: Player, j: Journey, e: bgpu_window.Event, width: u32, heig
         }
         .Key { key, pressed: true } => match key {
             .Up | .Down => {
+                p.tour = false
                 let delta = if key == .Up { 1.0f64 } else { -1.0f64 }
                 p.camera.goal = std.num.clamp(p.camera.goal+delta, 0.0, 9.0)
                 p.camera.anchor_x = 0.0
                 p.camera.anchor_y = 0.0
             }
-            .Left => { p.playing = false; p.fraction = 0.0; if p.step > 0 { p.step -= 1 } }
-            .Right => { p.playing = false; p.fraction = 0.0; if p.step < last { p.step += 1 } }
-            .Space => { if p.step == last { p.step = 0; p.fraction = 0.0 }; p.playing = !p.playing }
-            .Char(82) => {
+            .Left => { p.tour = false; p.playing = false; p.fraction = 0.0; if p.step > 0 { p.step -= 1 } }
+            .Right => { p.tour = false; p.playing = false; p.fraction = 0.0; if p.step < last { p.step += 1 } }
+            .Char('R') => {
                 p = Player { step: 0, camera: overview(j), x: p.x, y: p.y,
                     space_down: p.space_down, muted: p.muted, available: p.available,
-                    music_down: p.music_down, tour_down: p.tour_down }
+                    music_down: p.music_down }
             }
-            .Char(70) => { p.camera.goal = 9.0; p.camera.following = true }
-            .Char(67) => { p.camera.following = true }
-            _ => {}
+            _ => activate(mut p,key,last)
         }
         _ => {}
     }

@@ -52,10 +52,55 @@ priv fn check_controls(j: Journey) {
     assert !p.playing
 }
 
-priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool, check_audio: bool = false)
+priv fn click_at(mut p: Player, j: Journey, x: f32, y: f32) {
+    // A 960 x 600 picture with 60 pixels of letterboxing above and below.
+    handle(mut p,j,.MouseMoved { x: x*0.75, y: y*0.75+60.0 },960,720)
+    handle(mut p,j,.MouseButton { button: .Left, pressed: true },960,720)
+    handle(mut p,j,.MouseButton { button: .Left, pressed: false },960,720)
+}
+
+priv fn check_buttons(j: Journey) {
+    let p = player(j)
+    let step = p.step
+    p.fraction = 0.75
+    click_at(mut p,j,1150.0,650.0)
+    advance(mut p,j,4.0)
+    assert p.camera.zoom == 9.0 && p.camera.following
+    click_at(mut p,j,800.0,650.0)
+    advance(mut p,j,0.1)
+    assert p.camera.zoom > 0.0 && p.camera.zoom < 9.0
+    advance(mut p,j,4.0)
+    assert p.camera.zoom == 0.0 && !p.playing
+    assert p.step == step && p.fraction == 0.75
+
+    click_at(mut p,j,340.0,390.0)
+    assert !p.camera.following
+    click_at(mut p,j,975.0,650.0)
+    assert p.camera.following
+    click_at(mut p,j,845.0,587.0)
+    click_at(mut p,j,1110.0,587.0)
+    assert p.playing && p.muted
+    // Press Play/Pause but release over Sound. Neither should toggle.
+    handle(mut p,j,.MouseMoved { x: 845.0, y: 587.0 },1280,800)
+    handle(mut p,j,.MouseButton { button: .Left, pressed: true },1280,800)
+    handle(mut p,j,.MouseMoved { x: 1110.0, y: 587.0 },1280,800)
+    handle(mut p,j,.MouseButton { button: .Left, pressed: false },1280,800)
+    assert p.playing && p.muted
+
+    let shot = start_tour(j)
+    advance(mut shot,j,3.0)
+    let at = shot.step
+    let zoom = shot.camera.zoom
+    for _ in 0..2u64 { handle(mut shot,j,.Key { key: .Char('T'), pressed: true },1280,800) }
+    assert !shot.tour && shot.playing && shot.step == at && shot.motion == 3.0
+    assert shot.camera.goal == 0.0 && shot.camera.zoom == zoom && zoom > 0.0
+}
+
+priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool, mode: str)
     needs { Graphics, bgpu_window.System, std.sys.Clock, std.sys.Threads, Speaker, std.sys.Stdio } fails { bgpu.Error, bgpu_window.Error }
 {
-    if smoke { check_controls(j); check_tour(plan,j); check_score() }
+    let check_audio = mode == "--check-audio"
+    if smoke { check_controls(j); check_buttons(j); check_tour(plan,j); check_score() }
     let window = bgpu_window.Window.open(title: "The Long Way In", width: 1440, height: 900, takes_focus: !smoke && !check_audio)?
     defer window.close()
     let instance = bgpu.Instance.from_env(window.handle().display)
@@ -74,7 +119,7 @@ priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool, 
     config.view_formats = [format]
     surface.configure(device, config)
     let r = renderer(device, format, source, if blur { .Half } else { .Glow })?
-    let p = if check_audio { start_tour(j) } else { player(j) }
+    let p = if check_audio || mode == "--tour" { start_tour(j) } else { player(j) }
     let controls = std.sync.Shared.new_atomic(0u64)
     defer controls.release_atomic()
     let worker: Option<std.sys.Thread<u64>> = if smoke { .None } else { start_music(controls,if check_audio { 1 } else { 0 }) }
@@ -150,7 +195,7 @@ priv fn play(source: str, plan: Schematic, j: Journey, smoke: bool, blur: bool, 
     }
 }
 
-// Repeated key-down events must not toggle sound or restart a shot.
+// The tour has its own starting position and yields to manual navigation.
 priv fn check_tour(plan: Schematic, j: Journey) {
     let a = start_tour(j)
     let b = start_tour(j)
@@ -167,7 +212,6 @@ priv fn check_tour(plan: Schematic, j: Journey) {
         advance(mut b,j,0.03125)
         assert a.step == b.step && a.fraction == b.fraction
     }
-    handle(mut a,j,.Key { key: .Char(84), pressed: true },1280,800)
     assert a.tour && a.camera.zoom == 9.0 && a.elapsed == 12.0
     handle(mut a,j,.Key { key: .Space, pressed: true },1280,800)
     advance(mut a,j,0.05)
