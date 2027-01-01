@@ -1,0 +1,127 @@
+namespace advent.day11
+
+@derive(Copy, Eq, Show)
+priv enum Operation { Add(i64), SubtractFrom(i64) }
+
+@derive(Copy, Eq, Show)
+priv enum Condition { LessThan(i64), GreaterThan(i64) }
+
+@derive(Copy, Eq, Show)
+priv struct Instruction {
+    operation: Operation
+    condition: Option<Condition>
+}
+
+@derive(Copy, Eq, Show)
+priv enum Problem {
+    UnknownLexeme
+    Expected(TokenKind)
+    ExpectedComparison
+    ExpectedLineEnd
+    IntegerOutOfRange
+}
+
+@derive(Copy, Eq, Show)
+priv struct ParseError { span: Span, problem: Problem }
+
+priv struct Parser {
+    lexer: Lexer
+    current: Option<Token>
+}
+
+priv fn parser(source: view str) -> Parser {
+    Parser { lexer: lexer(source), current: .None }
+}
+
+// Fill on demand. Consuming a token never reports a lexical error from the next one.
+priv fn peek(mut p: Parser) -> Token fails { ParseError } {
+    if p.current is .Some(token) { return token }
+    let token = try { next(mut p.lexer)? } catch {
+        LexError { span } => fail ParseError { span, problem: .UnknownLexeme }
+    }
+    p.current = .Some(token)
+    token
+}
+
+priv fn accept(mut p: Parser, kind: TokenKind) -> bool fails { ParseError } {
+    if peek(mut p)?.kind != kind { return false }
+    p.current = .None
+    true
+}
+
+priv fn expect(mut p: Parser, kind: TokenKind) -> Token fails { ParseError } {
+    let token = peek(mut p)?
+    if token.kind != kind { fail ParseError { span: token.span, problem: .Expected(kind) } }
+    p.current = .None
+    token
+}
+
+priv fn parse_integer(mut p: Parser) -> i64 fails { ParseError } {
+    let first = peek(mut p)?
+    let negative = accept(mut p, .Minus)?
+    let digits = expect(mut p, .Digits)?
+    let span = Span { start: first.span.start, end: digits.span.end }
+    let bytes: [u8] = p.lexer.source
+    let at = digits.span.start
+    let magnitude = try { std.bytes.parse_u64(bytes, 10, mut at)? } catch {
+        std.Overflow {} => fail ParseError { span, problem: .IntegerOutOfRange }
+        std.Malformed { .. } => fail ParseError { span, problem: .Expected(.Digits) }
+    }
+
+    // Only the negative range includes 2^63, which cannot be cast to i64 first.
+    let max = std.i64.MAX.to_u64()
+    if negative && magnitude == max + 1 { return std.i64.MIN }
+    if magnitude > max { fail ParseError { span, problem: .IntegerOutOfRange } }
+    if negative { -magnitude.to_i64() } else { magnitude.to_i64() }
+}
+
+priv fn parse_operation(mut p: Parser) -> Operation fails { ParseError } {
+    if accept(mut p, .Acc)? {
+        let _ = expect(mut p, .Plus)?
+        return .Add(parse_integer(mut p)?)
+    }
+    let value = parse_integer(mut p)?
+    let _ = expect(mut p, .Minus)?
+    let _ = expect(mut p, .Acc)?
+    .SubtractFrom(value)
+}
+
+priv fn parse_condition(mut p: Parser) -> Option<Condition> fails { ParseError } {
+    if !accept(mut p, .If)? { return .None }
+    let _ = expect(mut p, .Acc)?
+    if accept(mut p, .Less)? { return .Some(.LessThan(parse_integer(mut p)?)) }
+    if accept(mut p, .Greater)? { return .Some(.GreaterThan(parse_integer(mut p)?)) }
+    fail ParseError { span: peek(mut p)?.span, problem: .ExpectedComparison }
+}
+
+priv fn parse_instruction(mut p: Parser) -> Instruction fails { ParseError } {
+    let _ = expect(mut p, .Acc)?
+    let _ = expect(mut p, .Equal)?
+    let operation = parse_operation(mut p)?
+    let condition = parse_condition(mut p)?
+    if !accept(mut p, .Newline)? && peek(mut p)?.kind != .Eof {
+        fail ParseError { span: peek(mut p)?.span, problem: .ExpectedLineEnd }
+    }
+    Instruction { operation, condition }
+}
+
+// The lexer has already advanced past a cached newline. Don't skip the next line too.
+priv fn synchronize(mut p: Parser) {
+    if p.current is .Some(token) {
+        p.current = .None
+        if token.kind == .Newline { return }
+    }
+    let bytes: [u8] = p.lexer.source
+    if p.lexer.position < bytes.len() {
+        let _ = std.bytes.next_line(bytes, mut p.lexer.position)
+    }
+}
+
+priv fn parse(source: view str) -> Vec<Instruction> fails { ParseError } {
+    let p = parser(source)
+    let program: Vec<Instruction> = []
+    while peek(mut p)?.kind != .Eof {
+        program.push(parse_instruction(mut p)?)
+    }
+    program
+}

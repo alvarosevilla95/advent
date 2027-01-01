@@ -1,0 +1,69 @@
+namespace advent.day11
+
+test "parse both operations with and without a guard" {
+    let program = parse("acc = acc + -359\r\nacc=1538-acc\nacc = -2 - acc if acc > 1055\nacc=acc+48 if acc < -1")?
+    assert program.len() == 4
+    assert program[0] == Instruction { operation: .Add(-359), condition: .None }
+    assert program[1] == Instruction { operation: .SubtractFrom(1538), condition: .None }
+    assert program[2] == Instruction { operation: .SubtractFrom(-2), condition: .Some(.GreaterThan(1055)) }
+    assert program[3] == Instruction { operation: .Add(48), condition: .Some(.LessThan(-1)) }
+}
+
+priv fn check_error(source: view str, problem: Problem, span: Span) {
+    let .Err(error) = try parse(source) else {
+        assert false
+        return
+    }
+    assert error.problem == problem
+    assert error.span == span
+}
+
+test "an invalid comparison wins over a later lexical error" {
+    check_error("acc=acc+1 if acc = hello", .ExpectedComparison, Span { start: 17, end: 18 })
+}
+
+test "the whole signed literal must fit in i64" {
+    let program = parse("acc=acc+-9223372036854775808 if acc<9223372036854775807\nacc=-0-acc\n")?
+    assert program[0].operation == .Add(std.i64.MIN)
+    assert program[0].condition == .Some(.LessThan(std.i64.MAX))
+    assert program[1].operation == .SubtractFrom(0)
+    for literal in ["9223372036854775808", "-9223372036854775809", "18446744073709551616"] {
+        check_error("acc=acc+$literal", .IntegerOutOfRange, Span { start: 8, end: 8 + literal.len() })
+    }
+}
+
+test "one instruction per line, with an optional final newline" {
+    check_error("acc=acc+1 acc=acc+2", .ExpectedLineEnd, Span { start: 10, end: 13 })
+    check_error("acc=acc+\n1", .Expected(.Digits), Span { start: 8, end: 9 })
+    check_error("acc=acc+-", .Expected(.Digits), Span { start: 9, end: 9 })
+    check_error("acc=4+acc", .Expected(.Minus), Span { start: 5, end: 6 })
+    check_error("acc=acc+1 if acc<2 if acc>0", .ExpectedLineEnd, Span { start: 19, end: 21 })
+    check_error("acc=acc+1 if acc>oops", .UnknownLexeme, Span { start: 17, end: 21 })
+}
+
+test "synchronize after a missing operand, a wrong operator or a lexical error" {
+    let p = parser("acc=acc+\r\nacc=acc+1\nacc=acc+2 if acc=hello\nacc=acc+2\n!@#\nacc=acc+3\nacc=acc+")
+    for value in 1..4 {
+        assert (try parse_instruction(mut p)).is_err()
+        synchronize(mut p)
+        assert parse_instruction(mut p)?.operation == .Add(value.to_i64())
+    }
+    assert (try parse_instruction(mut p)).is_err()
+    synchronize(mut p)
+    assert peek(mut p)?.kind == .Eof
+}
+
+@tag("vm")
+test "a malformed line cannot swallow the next instruction" (seed: u64, mut t: std.Tape) {
+    let junk = t.vec(64) { mut draw => (32 + draw.pick(95)).to_u8() }
+    let text = std.text.from_utf8_slice(junk.view_of())?
+    let value = t.pick(10000)
+    // An empty suffix leaves the newline in lookahead. Force other suffixes to fail before it.
+    let bad = if junk.len() == 0 { "acc=acc+" } else { "acc=acc+$text!" }
+    let input = "$bad\nacc=$value-acc"
+    let p = parser(input)
+    assert (try parse_instruction(mut p)).is_err()
+    synchronize(mut p)
+    assert parse_instruction(mut p)?.operation == .SubtractFrom(value.to_i64())
+    assert peek(mut p)?.kind == .Eof
+}
