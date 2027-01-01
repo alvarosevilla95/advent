@@ -1,0 +1,22 @@
+namespace advent.day11
+
+priv fn execute(program: [Instruction], initial: i64) -> i64 fails { std.Overflow } {
+    let acc = initial
+    for instruction in program {
+        let enabled = match instruction.condition {
+            .None => true
+            .Some(.LessThan(limit)) => acc < limit
+            .Some(.GreaterThan(limit)) => acc > limit
+        }
+        if !enabled { continue }
+        acc = match instruction.operation {
+            .Add(value) => acc.checked_add(value)?
+            .SubtractFrom(value) => value.checked_sub(acc)?
+        }
+    }
+    acc
+}
+
+priv fn part_one(program: [Instruction]) -> i64 fails { std.Overflow } {
+    execute(program, 2026)?
+}

@@ -1,0 +1,80 @@
+namespace advent.day11
+
+test "the warehouse example puts item 2026 at location 3545" {
+    let program = parse(example())?
+    assert part_one(program)? == 3545
+}
+
+test "reuse a program and evaluate each guard against the current accumulator" {
+    let program = parse("acc=acc+10 if acc<100\nacc=100-acc if acc>100")?
+    assert execute(program, 90)? == 100
+    assert execute(program, 91)? == -1
+    assert execute(program, 100)? == 100
+    assert execute(program[..0], -7)? == -7
+}
+
+// Shrunk from replacing < with <= in the interpreter.
+test "equality leaves the accumulator untouched" {
+    let program = parse("acc = 1 - acc if acc < 0")?
+    assert execute(program, 0)? == 0
+}
+
+test "only an executed operation can overflow" {
+    let add = parse("acc=acc+1 if acc<100")?
+    assert execute(add, std.i64.MAX)? == std.i64.MAX
+    let sub = parse("acc=0-acc if acc>0")?
+    assert execute(sub, std.i64.MIN)? == std.i64.MIN
+
+    let inc = parse("acc=acc+1")?
+    let negate = parse("acc=0-acc")?
+    assert (try execute(inc, std.i64.MAX)).is_err()
+    assert (try execute(negate, std.i64.MIN)).is_err()
+}
+
+test "running an already parsed program allocates nothing" {
+    let program = parse(example())?
+    let before = std.perf.heap_allocs()
+    let location = part_one(program)?
+    let allocations = std.perf.heap_allocs() - before
+    assert location == 3545
+    assert allocations == 0
+}
+
+// Signed 63-bit endpoints keep both after - before and after + before inside i64.
+priv fn endpoint(mut t: std.Tape) -> i64 {
+    let half = 1i64 << 62
+    t.int_span(-half, half - 1)
+}
+
+@tag("vm")
+test "every prefix of a generated source program reaches its chosen accumulator" (seed: u64, mut t: std.Tape) {
+    let initial = endpoint(mut t)
+    let steps = t.vec(16) { mut draw => (endpoint(mut draw), draw.bool(), draw.pick(7)) }
+    let source = ""
+    let expected: Vec<i64> = []
+    let before = initial
+    for (after, add, guard) in steps {
+        if add { source.push("acc = acc + ${after - before}") }
+        else { source.push("acc = ${after + before} - acc") }
+
+        // The first three choices execute. The others deliberately leave the state alone.
+        let suffix = match guard {
+            0 => ""
+            1 => " if acc < ${before + 1}"
+            2 => " if acc > ${before - 1}"
+            3 => " if acc < $before"
+            4 => " if acc > $before"
+            5 => " if acc < ${before - 1}"
+            _ => " if acc > ${before + 1}"
+        }
+        source.push("$suffix\n")
+        if guard < 3 { before = after }
+        expected.push(before)
+    }
+    let program = parse(source)?
+    assert program.len() == expected.len()
+    for i in 0..program.len() {
+        let actual = execute(program[..i + 1], initial)?
+        assert actual == expected[i]
+    }
+}
