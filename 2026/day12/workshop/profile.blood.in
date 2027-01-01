@@ -1,0 +1,146 @@
+namespace advent.day12
+
+// Two unique slots per frame. Resolve the whole sweep together, leaving
+// the CPU free to prepare subsequent frames before any readback.
+priv const FRAMES: u64 = 181
+priv const SWEEPS: u64 = 31
+
+@derive(Copy)
+priv struct Timing {
+    depth_x100: u64
+    traversal: Traversal
+    quads: u64
+    scene_ns: u64
+    write_ns: u64
+    submit_ns: u64
+}
+
+@derive(Copy)
+priv struct Queries { set: bgpu.QuerySet, buffer: bgpu.Buffer }
+
+priv fn make_queries(d: bgpu.Device) -> Option<Queries> needs { Graphics, std.sys.Stdio } {
+    if !d.features().contains(bgpu_types.Features.TIMESTAMP_QUERY) { return .None }
+    let memory = d.push_error_scope(.OutOfMemory)
+    let internal = d.push_error_scope(.Internal)
+    let validation = d.push_error_scope(.Validation)
+    let set = d.create_query_set(ty: .Timestamp, count: (2*FRAMES).to_u32())
+    let buffer = d.create_buffer(size: 16*FRAMES,
+        usage: bgpu_types.BufferUsages.QUERY_RESOLVE | bgpu_types.BufferUsages.COPY_SRC)
+    let invalid = validation.pop(d)
+    let failed = internal.pop(d)
+    let exhausted = memory.pop(d)
+    if invalid is .Some(_) || failed is .Some(_) || exhausted is .Some(_) {
+        std.sys.Stdio.eprintln("Could not allocate GPU timestamp resources. Recording CPU timings only.")
+        return .None
+    }
+    .Some(Queries { set, buffer })
+}
+
+priv fn read_times(d: bgpu.Device, queries: Option<Queries>) -> Vec<u64>
+    needs { Graphics } fails { bgpu.Error }
+{
+    let .Some(q) = queries else {
+        let _ = try { d.poll()? } catch { _ => fail bgpu.Error { kind: .Unavailable, message: "GPU wait failed" } }
+        return []
+    }
+    let encoder = d.create_command_encoder()
+    encoder.resolve_query_set(q.set, 0..(2*FRAMES), q.buffer, 0)
+    let _ = d.submit([encoder.finish()])
+    bgpu.to_u64s(d.download_buffer(q.buffer)?)
+}
+
+priv fn sweep(d: bgpu.Device, mut r: Renderer, plan: Schematic, j: Journey,
+    view: bgpu.TextureView, width: u32, height: u32, queries: Option<Queries>,
+    run: u64, mut csv: str) -> u64 needs { Graphics, std.sys.Clock } fails { bgpu.Error }
+{
+    let times = Vec.with_capacity<Timing>(FRAMES)
+    let p = player(j)
+    // Vary which depth comes just after the wait. Keep slots in submission
+    // order and record the actual camera depth separately.
+    let first = run*FRAMES/SWEEPS
+    for i in 0..FRAMES {
+        let index = if run%2 == 0 { (first+i)%FRAMES } else { (first+FRAMES-i)%FRAMES }
+        p.camera.goal = index.to_f64()/20.0
+        move_camera(mut p.camera,j,p.step,4.0)
+        assert p.camera.zoom == p.camera.goal
+        let marks: Option<bgpu.PassTimestampWrites> = match queries {
+            .None => .None
+            .Some(q) => .Some(.{ query_set: q.set,
+                beginning_of_pass_write_index: .Some((2*i).to_u32()),
+                end_of_pass_write_index: .Some((2*i+1).to_u32()) })
+        }
+        let stats = Traversal {}
+        let start = std.sys.Clock.now()
+        let panel = scene(plan,j,p,mut stats)
+        let ready = std.sys.Clock.now()
+        upload(d,mut r,width,height,2.0,panel)
+        let sent = std.sys.Clock.now()
+        render_pass(d,r,view,panel.len()/12,marks)
+        let submitted = std.sys.Clock.now()
+        times.push(Timing { depth_x100: index*5, traversal: stats, quads: panel.len()/12,
+            scene_ns: ready-start, write_ns: sent-ready, submit_ns: submitted-sent })
+    }
+    let ticks = read_times(d,queries)?
+    if run == 0 { return 0 }
+    let invalid = 0u64
+    let period = if queries is .Some(_) { d.get_timestamp_period().to_f64() } else { 0.0f64 }
+    for i in 0..FRAMES {
+        let t = times[i]
+        let bytes = 16 + 48*t.quads
+        csv.push("$width,$height,$run,${t.depth_x100},${t.traversal.tested},${t.traversal.culled},")
+        csv.push("${t.traversal.grid_quads},${t.traversal.path_quads},${t.quads},$bytes,")
+        csv.push("${t.scene_ns},${t.write_ns},${t.submit_ns},")
+        if queries is .Some(_) {
+            let a = ticks[2*i]
+            let b = ticks[2*i+1]
+            if a == 0 || b <= a || b == std.u64.MAX || period <= 0.0 {
+                invalid += 1
+            } else {
+                let ns = ((b-a).to_f64()*period).to_u64()
+                csv.push("$ns")
+            }
+        }
+        csv.push("\n")
+    }
+    invalid
+}
+
+priv fn profile(source: str, plan: Schematic, j: Journey)
+    needs { Graphics, std.sys.Clock, std.sys.Stdio, std.sys.Fs }
+    fails { bgpu.Error, std.sys.IoError }
+{
+    let instance = bgpu.Instance.from_env()
+    defer instance.close()
+    let adapter = instance.request_adapter_from_env()?
+    defer adapter.close()
+    let timestamp = bgpu_types.Features.TIMESTAMP_QUERY
+    let supported = adapter.features().contains(timestamp)
+    let features = if supported { timestamp } else { bgpu_types.Features.empty() }
+    let d = adapter.request_device(required_features: features)?
+    defer d.close()
+    let info = adapter.get_info()
+    let queries = make_queries(d)
+    let enabled = queries is .Some(_)
+    std.sys.Stdio.write_out("${info.name} / ${info.backend.to_str()}  GPU timestamps: $enabled\n")?
+    let r = renderer(d, .Rgba8Unorm, source)?
+    let targets: Vec<bgpu.TextureView> = []
+    for scale in [1u32, 2] {
+        let texture = d.create_texture(size: .{ width: 768*scale, height: 480*scale },
+            format: .Rgba8Unorm, usage: bgpu_types.TextureUsages.RENDER_ATTACHMENT)
+        targets.push(d.create_view(texture))
+    }
+    let csv = "width,height,run,depth_x100,rooms_tested,rooms_culled,grid_quads,path_quads,quads,upload_bytes,scene_ns,write_ns,submit_ns,gpu_ns\n"
+    let invalid = 0u64
+    // Warm both targets before sampling. Alternate their order to reduce drift.
+    for run in 0..(SWEEPS+1) {
+        for k in 0..2u64 {
+            let index = (run/2+k)%2
+            let scale = index.to_u32()+1
+            invalid += sweep(d,mut r,plan,j,targets[index],768*scale,480*scale,queries,run,mut csv)?
+        }
+    }
+    if invalid > 0 { std.sys.Stdio.eprintln("Left $invalid invalid timestamp pairs blank.") }
+    let path = ".blood/day12/workshop/profile.csv"
+    std.sys.write_text(path,csv)?
+    std.sys.Stdio.write_out("$SWEEPS sweeps per resolution, $FRAMES frames per sweep. Wrote $path\n")?
+}

@@ -16,7 +16,7 @@ priv fn grouped(value: u64) -> str {
     out
 }
 
-priv fn scene(plan: Schematic, j: Journey, p: Player) -> Vec<f32> {
+priv fn scene(plan: Schematic, j: Journey, p: Player, mut stats: Traversal) -> Vec<f32> {
     let out = Vec.with_capacity<f32>(12*2400)
     let depth = (p.camera.zoom+0.5).to_u64()
     let f = focus(plan,j,p.step,depth)
@@ -30,7 +30,7 @@ priv fn scene(plan: Schematic, j: Journey, p: Player) -> Vec<f32> {
     label(mut out,378.0,39.0,1.5,MUTED,"NORTH POLE    /    WORKSHOP 12")
     rect(mut out,44.0,76.0,628.0,628.0,0x548885,0.8)
     rect(mut out,45.0,77.0,626.0,626.0,INK,1.0)
-    chart(mut out,plan,j,p.camera,light_at(j,p.step,p.fraction))
+    chart(mut out,plan,j,p.camera,light_at(j,p.step,p.fraction),mut stats)
     let mode = if p.camera.following { "FOLLOW" } else { "EXPLORE" }
     let zoom = std.text.fmt_f64_fixed(p.camera.zoom, 2)
     label(mut out,732.0,92.0,1.8,GOLD,"$mode   /   DEPTH $zoom OF 9")

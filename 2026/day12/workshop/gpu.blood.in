@@ -44,7 +44,15 @@ priv fn quad_buffer(d: bgpu.Device, pipeline: bgpu.RenderPipeline, uniforms: bgp
 priv fn draw(d: bgpu.Device, mut r: Renderer, view: bgpu.TextureView, w: u32, h: u32,
     plan: Schematic, j: Journey, p: Player, time: f32) needs { Graphics }
 {
-    let panel = scene(plan, j, p)
+    let stats = Traversal {}
+    let panel = scene(plan, j, p, mut stats)
+    upload(d, mut r, w, h, time, panel)
+    render_pass(d, r, view, panel.len()/12, .None)
+}
+
+priv fn upload(d: bgpu.Device, mut r: Renderer, w: u32, h: u32, time: f32, panel: [f32])
+    needs { Graphics }
+{
     let bytes = panel.len() * 4
     if bytes > r.quads.size() {
         let (quads, group) = quad_buffer(d, r.pipeline, r.uniforms, std.num.max(bytes, 2*r.quads.size()))
@@ -55,14 +63,19 @@ priv fn draw(d: bgpu.Device, mut r: Renderer, view: bgpu.TextureView, w: u32, h:
     }
     let values = [w.to_f32(), h.to_f32(), time, 0.0f32]
     d.write_buffer(r.uniforms, 0, bgpu.bytes_of(values))
-    d.write_buffer(r.quads, 0, bgpu.bytes_of(panel.view_of()))
+    d.write_buffer(r.quads, 0, bgpu.bytes_of(panel))
+}
+
+priv fn render_pass(d: bgpu.Device, r: Renderer, view: bgpu.TextureView,
+    quads: u64, timestamps: Option<bgpu.PassTimestampWrites>) needs { Graphics }
+{
     let encoder = d.create_command_encoder()
-    let pass = encoder.begin_render_pass(color_attachments: [.Some(.{
+    let pass = encoder.begin_render_pass(timestamp_writes: timestamps, color_attachments: [.Some(.{
         view, ops: .{ load: .Clear(.{ r: 0.014, g: 0.048, b: 0.063, a: 1.0 }) }
     })])
     pass.set_pipeline(r.pipeline)
     pass.set_bind_group(0, r.group)
-    pass.draw(0..4, 0..(panel.len()/12))
+    pass.draw(0..4, 0..quads)
     pass.end(mut encoder)
     let _ = d.submit([encoder.finish()])
 }

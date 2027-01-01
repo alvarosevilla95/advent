@@ -1443,3 +1443,30 @@ coordinates are 524,288 tiles apart. The [map renderer](day12/workshop/map.blood
 subtracts the camera in `f64` before narrowing to screen coordinates.
 It skips invisible branches, fades between levels of detail, and lifts
 the pen across gaps so a path leaving the viewport can re-enter elsewhere.
+
+#### Profiling the zoom
+
+Run `day12/workshop/run.sh --profile` from this directory. The
+[offscreen profiler](day12/workshop/profile.blood.in) writes
+`.blood/day12/workshop/profile.csv`. Each row is a frame. Divide
+`depth_x100` by 100 for the camera depth. The profiler holds the step and
+animation clock fixed, warms both targets, then visits 181 depths in each
+of 31 sweeps at 768 × 480 and 1536 × 960. Sweeps rotate the starting point
+and alternate direction so that the same depth doesn't always follow a
+wait. Group rows by resolution and depth before taking medians.
+
+- `rooms_tested` and `rooms_culled` count grid squares including floor
+  tiles, excluding the separate path traversal. Rejecting one square
+  skips its whole subtree. Total quads also include the HUD and markers.
+- `scene_ns`, `write_ns` and `submit_ns` measure CPU wall time to build the
+  scene, stage the uniforms and quad data, and encode and submit commands.
+  Sum the three **per frame** to get the measured CPU interval.
+- `gpu_ns` measures the render pass with two GPU timestamps. On Metal
+  these bracket the start of vertex work and the end of fragment work.
+  The upload copy, presentation and query readback are outside this
+  interval. Each sweep resolves all 362 timestamps in one batch. Missing
+  or invalid GPU samples are blank. CPU and GPU intervals can overlap.
+
+For a useful comparison, inspect depths 0.40 and 0.55. The grid and the
+route fade between levels of detail at different times. Compare the
+number of quads attributed to each with the time spent in the pass.

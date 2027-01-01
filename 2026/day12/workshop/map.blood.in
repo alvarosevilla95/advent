@@ -29,17 +29,28 @@ priv fn visible(viewport: View, square: Square, margin: f64) -> bool {
         square.y.to_f64() < viewport.y+half && (square.y+square.side).to_f64() > viewport.y-half
 }
 
+// Count child squares tested, including floor tiles. A rejected square
+// counts once, regardless of how many descendants we skip.
+@derive(Copy)
+priv struct Traversal {
+    tested: u64 = 0
+    culled: u64 = 0
+    grid_quads: u64 = 0
+    path_quads: u64 = 0
+}
+
 // Draw the parent first during the transition, then fade in its children.
 // Only squares intersecting the camera can contribute any finer detail.
 priv fn rooms(mut out: Vec<f32>, plan: Schematic, j: Journey, viewport: View,
-    square: Square, room: u64, depth: u64, alpha: f32)
+    square: Square, room: u64, depth: u64, alpha: f32, mut stats: Traversal)
 {
     let layer = viewport.zoom - depth.to_f64()
     let t = std.num.clamp((layer.to_f32()-0.38)/0.24,0.0,1.0)
     let blend = t*t*(3.0-2.0*t)
+    stats.tested += j.width*j.width
     for i in 0..(j.width*j.width) {
         let box = child(square,j.width,i)
-        if !visible(viewport,box,0.0) { continue }
+        if !visible(viewport,box,0.0) { stats.culled += 1; continue }
         let (x,y,unit) = project(viewport,box)
         if box.side == 1 {
             let wall = if plan.rooms[room].tiles[i] == '#' { 1.0f32 } else { 0.0f32 }
@@ -50,7 +61,7 @@ priv fn rooms(mut out: Vec<f32>, plan: Schematic, j: Journey, viewport: View,
                 let mask = j.links[(8-depth)*plan.rooms.len()+id]
                 sprite(mut out,x,y,unit,unit,2.0,id.to_f32(),mask.to_f32(),alpha)
             }
-            if blend > 0.0 { rooms(mut out,plan,j,viewport,box,id,depth+1,blend) }
+            if blend > 0.0 { rooms(mut out,plan,j,viewport,box,id,depth+1,blend,mut stats) }
         }
     }
 }
@@ -88,11 +99,14 @@ priv fn path_points(mut out: Vec<f32>, mut pen: Pen, j: Journey, id: u64, revers
     }
 }
 
-priv fn chart(mut out: Vec<f32>, plan: Schematic, j: Journey, camera: Camera, light: (f64, f64)) {
+priv fn chart(mut out: Vec<f32>, plan: Schematic, j: Journey, camera: Camera, light: (f64, f64), mut stats: Traversal) {
     let viewport = View { x: camera.x, y: camera.y, zoom: camera.zoom,
         scale: 620.0/visible_width(j,camera.zoom) }
     let world = Square { x: 0, y: 0, side: j.side }
-    rooms(mut out,plan,j,viewport,world,plan.start,0,1.0)
+    let start = out.len()
+    rooms(mut out,plan,j,viewport,world,plan.start,0,1.0,mut stats)
+    let grid_end = out.len()
+    stats.grid_quads = (grid_end-start)/12
     // The path stays legible below the scale of a room glyph. Blend two
     // adjacent approximations as the finer segments grow past one pixel.
     let detail = 0u64
@@ -110,6 +124,7 @@ priv fn chart(mut out: Vec<f32>, plan: Schematic, j: Journey, camera: Camera, li
         pen = Pen {}
         path_points(mut out,mut pen,j,j.root,false,viewport,world,detail+1,blend)
     }
+    stats.path_quads = (out.len()-grid_end)/12
     let px = ((light.0-viewport.x)*viewport.scale+358.0).to_f32()
     let py = ((light.1-viewport.y)*viewport.scale+390.0).to_f32()
     if px >= 24.0 && px <= 692.0 && py >= 56.0 && py <= 724.0 {
