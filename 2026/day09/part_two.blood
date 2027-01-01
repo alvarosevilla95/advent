@@ -7,16 +7,15 @@ priv fn points(tile: u8, direction: u8) -> bool {
     tile != DAMAGED && (tile & direction) != 0
 }
 
-priv fn connect(mut sets: UnionFind, a: u64, b: u64, total: u64, stride: u64) fails { InvalidBoard } {
-    if unite(mut sets, a, b) { return }
-    let root = find(mut sets, a)
-    if sets.size[root] != total {
+priv fn connect(mut sets: advent.UnionFind, a: u64, b: u64, total: u64, stride: u64) fails { InvalidBoard } {
+    if sets.unite(a, b) { return }
+    if sets.component_size(a) != total {
         fail InvalidBoard { x: a % stride - 1, y: a / stride - 1 }
     }
 }
 
-priv fn connections(board: Board, total: u64) -> UnionFind fails { InvalidBoard } {
-    let sets = union_find(board.cells.len())
+priv fn connections(board: Board, total: u64) -> advent.UnionFind fails { InvalidBoard } {
+    let sets = advent.UnionFind.new(board.cells.len())
     // Visit each edge once, even when the only evidence comes from the far end.
     for i in 0..board.cells.len() {
         let tile = board.cells[i]
@@ -33,7 +32,7 @@ priv fn connections(board: Board, total: u64) -> UnionFind fails { InvalidBoard 
     sets
 }
 
-priv fn repair_gap(mut board: Board, mut sets: UnionFind, i: u64, total: u64) -> bool
+priv fn repair_gap(mut board: Board, mut sets: advent.UnionFind, i: u64, total: u64) -> bool
     fails { InvalidBoard }
 {
     let stride = board.stride
@@ -41,10 +40,10 @@ priv fn repair_gap(mut board: Board, mut sets: UnionFind, i: u64, total: u64) ->
     let neighbours = [
         (i - stride, NORTH), (i + 1, EAST), (i + stride, SOUTH), (i - 1, WEST),
     ]
-    let root = find(mut sets, i)
-    if sets.size[root] < total {
+    let root = sets.find(i)
+    if sets.component_size(root) < total {
         for (j, direction) in neighbours {
-            if board.cells[j] == DAMAGED && find(mut sets, j) == root {
+            if board.cells[j] == DAMAGED && sets.find(j) == root {
                 clues.blocked = clues.blocked | direction
             }
         }

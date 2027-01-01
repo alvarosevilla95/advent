@@ -46,13 +46,13 @@ test "a gap can learn an edge from the right or below, but never from another ga
     let sets = connections(board, 6)?
     let a = board.stride + 1
     let b = a + 1
-    let left = find(mut sets, a)
-    let right = find(mut sets, b)
+    let left = sets.find(a)
+    let right = sets.find(b)
     assert left != right
-    assert find(mut sets, a + board.stride) == left
-    assert find(mut sets, b + 1) == right
-    assert sets.size[left] == 3
-    assert sets.size[right] == 3
+    assert sets.find(a + board.stride) == left
+    assert sets.find(b + 1) == right
+    assert sets.component_size(left) == 3
+    assert sets.component_size(right) == 3
 }
 
 test "the last edge of a complete circuit is legal, two separate loops are not" {

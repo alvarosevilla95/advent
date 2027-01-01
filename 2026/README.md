@@ -906,7 +906,7 @@ pushes newly repaired tiles onto a stack. Each tile changes at most once
 and only its four neighbours need another look. A queue works too.
 
 [Part 2](day09/part_two.blood) visits each east and south edge once.
-Either endpoint can establish the connection. [Union-find](day09/union_find.blood)
+Either endpoint can establish the connection. [Union-find](union_find.blood)
 tracks which tiles already share a path. An edge that would close a loop
 before it spans all traces becomes a blocked direction for Part 1's rule.
 Each pass keeps only the remaining gaps. If a pass makes no progress,

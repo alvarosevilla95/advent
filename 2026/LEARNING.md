@@ -597,7 +597,7 @@ In the [larger example](day09/part_two_tests.blood), we joined paths of
 79 and 13 tiles. Connecting their far ends would have closed a 92-tile
 loop, stranding six other tiles.
 One endpoint was five steps from the repair. Its four neighbours were
-unchanged, yet its orientation was now forced. [Union-find](day09/union_find.blood)
+unchanged, yet its orientation was now forced. [Union-find](union_find.blood)
 turns that global fact into one more blocked direction for the same
 deduction function. On the real board, [Part 2](day09/part_two.blood)
 filled all 1,989 gaps in ten passes without guessing. A board that stalls

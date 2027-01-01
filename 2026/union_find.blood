@@ -1,0 +1,44 @@
+namespace advent
+
+pub struct UnionFind {
+    priv parent: Vec<u64>
+    // Only roots have an authoritative size.
+    priv size: Vec<u64>
+}
+
+pub fn UnionFind.new(n: u64) -> UnionFind {
+    let parent = Vec.with_capacity<u64>(n)
+    for i in 0..n { parent.push(i) }
+    UnionFind { parent: move parent, size: Vec.filled<u64>(n, 1) }
+}
+
+pub fn UnionFind.find(mut sets: UnionFind, i: u64) -> u64 {
+    let parent = sets.parent[i]
+    if parent == i { return i }
+    let root = sets.find(parent)
+    sets.parent[i] = root
+    root
+}
+
+// False means the endpoints were already connected before this edge.
+pub fn UnionFind.unite(mut sets: UnionFind, a: u64, b: u64) -> bool {
+    let x = sets.find(a)
+    let y = sets.find(b)
+    if x == y { return false }
+    let (large, small) = if sets.size[x] >= sets.size[y] { (x, y) } else { (y, x) }
+    sets.parent[small] = large
+    sets.size[large] += sets.size[small]
+    true
+}
+
+pub fn UnionFind.component_size(mut sets: UnionFind, i: u64) -> u64 {
+    let root = sets.find(i)
+    sets.size[root]
+}
+
+pub fn UnionFind.reset(mut sets: UnionFind) {
+    for i in 0..sets.parent.len() {
+        sets.parent[i] = i
+        sets.size[i] = 1
+    }
+}
