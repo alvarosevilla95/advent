@@ -1,0 +1,100 @@
+namespace advent.day11
+
+test "a signed operand uses two tokens and byte spans exclude whitespace" {
+    let l = lexer("acc = acc + -359 if acc > 1554")
+    let expected = [
+        (TokenKind.Acc, 0u64, 3u64), (.Equal, 4, 5), (.Acc, 6, 9),
+        (.Plus, 10, 11), (.Minus, 12, 13), (.Digits, 13, 16),
+        (.If, 17, 19), (.Acc, 20, 23), (.Greater, 24, 25), (.Digits, 26, 30),
+    ]
+    for (kind, start, end) in expected {
+        let token = next(mut l)?
+        assert token.kind == kind
+        assert token.span == Span { start, end }
+    }
+    assert next(mut l)?.kind == .Eof
+}
+
+test "operators need no spaces and CRLF is one newline" {
+    let l = lexer("\tacc=2-acc\r\nif acc<0\n")
+    for kind in [TokenKind.Acc, .Equal, .Digits, .Minus, .Acc] {
+        assert next(mut l)?.kind == kind
+    }
+    let newline = next(mut l)?
+    assert newline.kind == .Newline
+    assert newline.span == Span { start: 10, end: 12 }
+    for kind in [TokenKind.If, .Acc, .Less, .Digits, .Newline, .Eof] {
+        assert next(mut l)?.kind == kind
+    }
+}
+
+test "an unknown word consumes its whole span and recovery keeps the following token" {
+    let l = lexer("  accumulator+if2=acc_x-!<")
+    for (start, end, following) in [
+        (2u64, 13u64, TokenKind.Plus), (14, 17, .Equal), (18, 23, .Minus), (24, 25, .Less),
+    ] {
+        let span = try {
+            let _ = next(mut l)?
+            Span { start: 0, end: 0 }
+        } catch {
+            LexError { span } => span
+        }
+        assert span == Span { start, end }
+        assert next(mut l)?.kind == following
+    }
+}
+
+// Shrunk from a lexer that reported an invalid byte without consuming it.
+test "a NUL byte is an error followed by EOF" {
+    let source = ""
+    source.push_byte(0)
+    let l = lexer(source)
+    let rejected = try {
+        let _ = next(mut l)?
+        false
+    } catch {
+        LexError { span } => span.start == 0 && span.end == 1
+    }
+    assert rejected
+    assert next(mut l)?.kind == .Eof
+}
+
+test "streaming a long operand allocates no token text" {
+    let source = "acc=92233720368547758081234567890-acc if acc<1"
+    let before = std.perf.heap_allocs()
+    let l = lexer(source)
+    let count = 0u64
+    while next(mut l)?.kind != .Eof { count += 1 }
+    let allocations = std.perf.heap_allocs() - before
+    assert count == 9
+    assert allocations == 0
+}
+
+@tag("vm")
+test "every token or lexical error advances until a stable EOF" (seed: u64, mut t: std.Tape) {
+    let bytes = t.vec(80) { mut draw => draw.pick(128).to_u8() }
+    let source = std.text.from_utf8_slice(bytes.view_of())?
+    let l = lexer(source)
+    for _ in 0..source.len() + 1 {
+        let before = l.position
+        let (span, eof) = try {
+            let token = next(mut l)?
+            (token.span, token.kind == .Eof)
+        } catch {
+            LexError { span } => (span, false)
+        }
+        assert before <= span.start && span.end == l.position
+        assert l.position <= source.len()
+        for i in before..span.start {
+            assert source.byte(i) == ' ' || source.byte(i) == '\t'
+        }
+        if eof {
+            assert span.start == source.len() && span.end == source.len()
+            let again = next(mut l)?
+            assert again.kind == .Eof && again.span == span
+            return
+        }
+        assert span.start < span.end
+    }
+    assert false
+}

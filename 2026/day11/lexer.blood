@@ -1,0 +1,75 @@
+namespace advent.day11
+
+@derive(Copy, Eq, Show)
+priv enum TokenKind { Acc, If, Equal, Plus, Minus, Less, Greater, Digits, Newline, Eof }
+
+@derive(Copy, Eq, Show)
+priv struct Span { start: u64, end: u64 }
+
+@derive(Copy, Eq, Show)
+priv struct Token { kind: TokenKind, span: Span }
+
+@derive(Copy, Show)
+priv struct LexError { span: Span }
+
+priv struct Lexer {
+    source: view str
+    position: u64
+}
+
+priv fn lexer(source: view str) -> Lexer {
+    Lexer { source, position: 0 }
+}
+
+priv fn word_start(b: u8) -> bool {
+    std.text.is_ascii_alpha(b) || b == '_'
+}
+
+priv fn next(mut lexer: Lexer) -> Token fails { LexError } {
+    let bytes: [u8] = lexer.source
+    while lexer.position < bytes.len() {
+        let b = bytes[lexer.position]
+        if b != ' ' && b != '\t' { break }
+        lexer.position += 1
+    }
+
+    let start = lexer.position
+    if start == bytes.len() {
+        return Token { kind: .Eof, span: Span { start, end: start } }
+    }
+
+    // Consume before classifying so even an error leaves the cursor further along.
+    let first = bytes[start]
+    lexer.position += 1
+    let kind: TokenKind = match first {
+        '=' => .Equal
+        '+' => .Plus
+        '-' => .Minus
+        '<' => .Less
+        '>' => .Greater
+        '\n' => .Newline
+        '\r' if lexer.position < bytes.len() && bytes[lexer.position] == '\n' => {
+            lexer.position += 1
+            .Newline
+        }
+        _ if std.text.is_ascii_digit(first) => {
+            while lexer.position < bytes.len() && std.text.is_ascii_digit(bytes[lexer.position]) {
+                lexer.position += 1
+            }
+            .Digits
+        }
+        _ if word_start(first) => {
+            while lexer.position < bytes.len() {
+                let b = bytes[lexer.position]
+                if !word_start(b) && !std.text.is_ascii_digit(b) { break }
+                lexer.position += 1
+            }
+            let word = bytes[start..lexer.position]
+            if std.slice.eq(word, "acc") { .Acc }
+            else if std.slice.eq(word, "if") { .If }
+            else { fail LexError { span: Span { start, end: lexer.position } } }
+        }
+        _ => fail LexError { span: Span { start, end: lexer.position } }
+    }
+    Token { kind, span: Span { start, end: lexer.position } }
+}
