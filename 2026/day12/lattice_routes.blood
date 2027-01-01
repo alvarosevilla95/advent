@@ -1,0 +1,180 @@
+namespace advent.day12
+
+// A one-cell border lets a search step out of the room and stop at a
+// zero mask. Encode each arrival as 4 * cell + the side used to enter.
+priv const STRIDE: u64 = SIDE + 2
+priv const FIRST: u64 = STRIDE + 1
+priv const CENTRES: [u64; 4] = [
+    FIRST + SIDE / 2,
+    FIRST + SIDE / 2 * STRIDE + SIDE - 1,
+    FIRST + (SIDE - 1) * STRIDE + SIDE / 2,
+    FIRST + SIDE / 2 * STRIDE,
+]
+
+// Offsets from the cell directly north, in N, E, S, W order.
+priv const NEIGHBOURS: [u64; 4] = [0, STRIDE + 1, 2 * STRIDE, STRIDE - 1]
+
+@derive(Copy)
+priv struct Exits {
+    count: u64 = 0
+    edges: [u64; 4] = [0; 4]
+}
+
+priv fn exit_table() -> [Exits; 16] {
+    let result = [Exits {}; 16]
+    for mask in 0..16u64 {
+        for side in 0..4u64 {
+            if mask.bit(side) {
+                let i = result[mask].count
+                result[mask].edges[i] = 4 * NEIGHBOURS[side] + (side ^ 2)
+                result[mask].count += 1
+            }
+        }
+    }
+    result
+}
+
+priv const EXITS: [Exits; 16] = exit_table()
+
+// A child has one vertex when all doors with a partner belong to a
+// single component. Other doors are isolated. Encode that vertex as
+// its room's column base (16 * id) plus the four connected-door bits.
+priv fn lattice_routes(bytes: [u8], start: u64, base: [Matrix]) -> Option<u64>
+    fails { std.Overflow }
+{
+    let tags = [INF; 256]
+    let columns = Vec.filled<u64>(base.len() * 16, INF)
+    let values = Vec.with_capacity<u64>(base.len() * 6)
+    for id in 0..base.len() {
+        let name = bytes[id * ROOM_BYTES + 6]
+        let mask = 0u64
+        let pairs = 0u64
+        for a in 0..3u64 {
+            for b in (a + 1)..4u64 {
+                let distance = base[id].distance[a][b]
+                if distance == INF { continue }
+                mask |= (1u64 << a) | (1u64 << b)
+                pairs += 1
+                columns[16 * id + 4 * a + b] = values.len()
+                columns[16 * id + 4 * b + a] = values.len()
+                values.push(distance + 1)
+            }
+        }
+        // Every pair of doors in the mask must be reachable.
+        let doors = mask.popcount()
+        if doors * doors != 2 * pairs + doors { return .None }
+        tags[name.to_u64()] = (id << 4) | mask
+    }
+    let target = columns[start * 16 + 4 * W + E]
+    if target == INF { return .None }
+
+    let paths = Vec.with_capacity<u16>(base.len() * 100)
+    let offsets = Vec.with_capacity<u64>(values.len() + 1)
+    offsets.push(0)
+    // A traversal processes each of 361 children at most once and
+    // enqueues at most three exits besides the incoming side.
+    let queue = [0u64; 1084]
+    let cells = [0u64; 441]
+    let rank = [0u64; 441]
+    let entry_side = [0u64; 441]
+    for id in 0..base.len() {
+        let at = ROOM_BYTES * id
+        let mask = tags[bytes[at + 6].to_u64()] & 15
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                let label = tags[bytes[at + HEADER + y * LINE + x].to_u64()]
+                if label == INF { return .None }
+                cells[FIRST + y * STRIDE + x] = label
+            }
+        }
+        // Require every off-centre exterior door to be isolated.
+        // The general solver can handle less restrictive boundaries.
+        for i in 0..SIDE {
+            if i == SIDE / 2 { continue }
+            if cells[FIRST + i].bit(N) || cells[FIRST + SIDE - 1 + STRIDE * i].bit(E) ||
+                cells[FIRST + (SIDE - 1) * STRIDE + i].bit(S) || cells[FIRST + STRIDE * i].bit(W) {
+                return .None
+            }
+        }
+        let open = 0u64
+        for side in 0..4u64 {
+            if cells[CENTRES[side]].bit(side) { open |= 1u64 << side }
+        }
+        if (open & mask) != mask { return .None }
+
+        // Reserve 512 visit ranks per source, enough for all 361 cells.
+        // A repeat within one room means a cycle. Check the new door
+        // connectivity against the old mask before reusing any route.
+        let room_stamp = 2048 * (id + 1)
+        for root in 0..3u64 {
+            if !open.bit(root) || rank[CENTRES[root]] >= room_stamp { continue }
+            let stamp = room_stamp + 512 * root
+            let order = stamp
+            queue[0] = 4 * CENTRES[root] + root
+            let tail = 1u64
+            let head = 0u64
+            while head < tail {
+                let edge = queue[head]
+                head += 1
+                let cell = edge >> 2
+                let side = edge & 3
+                if !cells[cell].bit(side) { continue }
+                if rank[cell] >= room_stamp { return .None }
+                order += 1
+                rank[cell] = order
+                entry_side[cell] = side
+                let exits = (cells[cell] & 15) ^ (1u64 << side)
+                let north = 4 * (cell - STRIDE)
+                queue[tail] = north + EXITS[exits].edges[0]
+                queue[tail + 1] = north + EXITS[exits].edges[1]
+                queue[tail + 2] = north + EXITS[exits].edges[2]
+                tail += EXITS[exits].count
+            }
+            for b in (root + 1)..4u64 {
+                if !open.bit(b) { continue }
+                let connected = rank[CENTRES[b]] >= stamp
+                if connected != (mask.bit(root) && mask.bit(b)) { return .None }
+            }
+        }
+        for a in 0..3u64 {
+            if !mask.bit(a) { continue }
+            for b in (a + 1)..4u64 {
+                if !mask.bit(b) { continue }
+                let x = CENTRES[a]
+                let y = CENTRES[b]
+                let u = a
+                let v = b
+                // The later vertex cannot be the ancestor. Walk it up
+                // to the common ancestor, recording one column per child.
+                while x != y {
+                    if rank[x] < rank[y] {
+                        std.mem.swap(mut x, mut y)
+                        std.mem.swap(mut u, mut v)
+                    }
+                    let parent = entry_side[x]
+                    let index = (cells[x] >> 4) * 16 + 4 * u + parent
+                    paths.push(columns[index].to_u16())
+                    x = x - STRIDE + NEIGHBOURS[parent]
+                    u = parent ^ 2
+                }
+                paths.push(columns[(cells[x] >> 4) * 16 + 4 * u + v].to_u16())
+                offsets.push(paths.len())
+            }
+        }
+    }
+
+    // As in tile_counts, counting tiles includes the seams automatically.
+    // The paths contain repeated columns, so each visit adds one value.
+    let next = Vec.filled<u64>(values.len(), 0)
+    for _ in 0..(EXPANSIONS + 1) {
+        for row in 0..values.len() {
+            let sum = 0u64
+            for i in offsets[row]..offsets[row + 1] {
+                sum = sum.checked_add(values[paths[i].to_u64()])?
+            }
+            next[row] = sum
+        }
+        std.mem.swap(mut next, mut values)
+    }
+    .Some(values[target] - 1)
+}

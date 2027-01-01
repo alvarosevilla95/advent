@@ -1,0 +1,112 @@
+namespace advent.day11
+
+// F_i(x) counts the numbers below x giving 2026 under the suffix i.
+// For each side of a guard, F_i(x) = sign * F_next(sign*x + shift) + bias.
+// Fold unconditional operations into one pending transformation.
+@derive(Copy)
+priv struct RankSide { sign: i64, shift: i64, bias: i64 }
+
+@derive(Copy)
+priv struct RankStep {
+    low: i64
+    high: i64
+    total: i64
+    cut: i64
+    left: RankSide
+    right: RankSide
+}
+
+priv fn rank_below(chain: [RankStep], value: i64) -> i64 {
+    let x = value
+    let sign = 1i64
+    let bias = 0i64
+    let i = chain.len()
+    while i > 0 {
+        i -= 1
+        let step = chain[i]
+        if x <= step.low { return bias }
+        if x > step.high { return bias + sign * step.total }
+        if step.high - step.low + 1 == step.total { return bias + sign * (x - step.low) }
+        let side = if x < step.cut { step.left } else { step.right }
+        bias += sign * side.bias
+        x = side.sign * x + side.shift
+        sign *= side.sign
+    }
+    if x > 2026 { bias + sign } else { bias }
+}
+
+priv fn rank_at(chain: [RankStep], side: RankSide, cut: i64) -> i64 {
+    side.bias + side.sign * rank_below(chain, side.sign * cut + side.shift)
+}
+
+priv fn rank_count(program: [Instruction]) -> u64 fails { std.Overflow } {
+    let identity = RankSide { sign: 1, shift: 0, bias: 0 }
+    let pending = identity
+    let chain = Vec.with_capacity<RankStep>(program.len())
+    let total = 1i64
+    let bound = 2026i64
+    let low = 2026i64
+    let high = 2026i64
+    for j in 0..program.len() {
+        let ins = program[program.len() - 1 - j]
+        let (offset, flip) = match ins.operation {
+            .Add(a) => (a, false)
+            .SubtractFrom(a) => (a, true)
+        }
+        // Leave ample room for the count of predecessors, even after reflection.
+        if offset.unsigned_abs() > (1u64 << 60) - bound.to_u64() { return part_two(program)? }
+        bound += offset.unsigned_abs().to_i64()
+        let a = if flip { offset - high } else { low - offset }
+        let b = if flip { offset - low } else { high - offset }
+        // A reflection sends the strict cut x to the cut offset - x + 1.
+        let action = if flip {
+            RankSide { sign: -pending.sign, shift: pending.shift + pending.sign * (offset + 1), bias: total - pending.bias }
+        } else {
+            RankSide { sign: pending.sign, shift: pending.shift + pending.sign * offset, bias: pending.bias }
+        }
+        let left = action
+        let right = action
+        let cut = 0i64
+        let guard = false
+        let next_low = a
+        let next_high = b
+        match ins.condition {
+            .None => {}
+            .Some(.LessThan(t)) => {
+                if t <= std.num.min(low, a) { continue }
+                if t <= std.num.max(high, b) {
+                    cut = t
+                    guard = true
+                    right = pending
+                    next_low = if a < cut { a } else { std.num.max(low, cut) }
+                    next_high = if high >= cut { high } else { std.num.min(b, cut - 1) }
+                }
+            }
+            .Some(.GreaterThan(t)) => {
+                if t >= std.num.max(high, b) { continue }
+                if t >= std.num.min(low, a) {
+                    cut = t + 1
+                    guard = true
+                    left = pending
+                    next_low = if low < cut { low } else { std.num.max(a, cut) }
+                    next_high = if b >= cut { b } else { std.num.min(high, cut - 1) }
+                }
+            }
+        }
+        low = next_low
+        high = next_high
+        if !guard {
+            pending = action
+            continue
+        }
+        // Count values strictly below the cut using the left branch. Shift
+        // the right branch by the difference, which also changes the total.
+        let change = rank_at(chain, left, cut) - rank_at(chain, right, cut)
+        right.bias += change
+        total += change
+        if total == 0 { return 0 }
+        chain.push(RankStep { low, high, total, cut, left, right })
+        pending = identity
+    }
+    total.to_u64()
+}

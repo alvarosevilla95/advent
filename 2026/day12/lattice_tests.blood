@@ -1,0 +1,103 @@
+namespace advent.day12
+
+priv fn random_floor(seed: u64) -> str {
+    let floor = ""
+    let bits = seed
+    for y in 0..19u64 {
+        for x in 0..19u64 {
+            bits ^= bits << 13
+            bits ^= bits >> 7
+            bits ^= bits << 17
+            let open = if x == 0 || x == 18 || y == 0 || y == 18 { x == 9 || y == 9 }
+                else if x % 2 == y % 2 { x % 2 == 1 }
+                else { (bits & 1) != 0 }
+            floor.push_byte(if open { '.' } else { '#' })
+        }
+        floor.push_byte('\n')
+    }
+    floor
+}
+
+test "two-colour lattice BFS agrees with tile BFS on all door pairs" {
+    for seed in 1..201u64 {
+        let floor = random_floor(seed)
+        let .Some(actual) = lattice_floor(floor) else { fail InvalidSchematic {} }
+        let tiles: Vec<u8> = []
+        for i in 0..floor.len() {
+            if i % 20 != 19 { tiles.push(floor.byte(i)) }
+        }
+        let expected = mundane(tiles, 19)
+        for a in 0..4u64 {
+            for b in 0..4u64 { assert actual.distance[a][b] == expected.distance[a][b] }
+        }
+    }
+}
+
+priv fn lattice_cross() -> str {
+    let input = ""
+    for name in ["T", "A"] {
+        if name == "A" { input.push("\n\n") }
+        input.push("Room \"$name\":\n\n")
+        for y in 0..19u64 {
+            for x in 0..19u64 {
+                input.push_byte(if name == "T" && (x == 9 || y == 9) { 'T' } else { 'A' })
+            }
+            input.push_byte('\n')
+        }
+        input.push_byte('\n')
+        for y in 0..19u64 {
+            for x in 0..19u64 {
+                let boundary = x == 0 || x == 18 || y == 0 || y == 18
+                let open = (x == 9 || y == 9) && (name == "T" || boundary)
+                input.push_byte(if open || (x % 2 == 1 && y % 2 == 1) { '.' } else { '#' })
+            }
+            input.push_byte('\n')
+        }
+    }
+    input
+}
+
+test "stable lattice paths match heap Dijkstra and other formats fall back" {
+    let input = lattice_cross()
+    let .Some(answer) = lattice_crossing(input)? else { fail InvalidSchematic {} }
+    assert answer == reference(input)?
+    let crlf = std.text.replace(input, "\n", "\r\n")
+    assert lattice_crossing(crlf)? is .None
+    assert solve_puzzle(crlf)? == answer
+    assert solve_puzzle(example())? == reference(example())?
+}
+
+test "unknown children, bad boundaries and cycles go through the general solver" {
+    let input = lattice_cross()
+    let bytes = std.bytes.of_str(input)
+    bytes[HEADER] = 'Z'
+    assert lattice_crossing(bytes)? is .None
+    let invalid = try {
+        let _ = solve_puzzle(std.text.from_utf8_slice(bytes)?)?
+        false
+    } catch {
+        InvalidSchematic {} => true
+        _ => ?
+    }
+    assert invalid
+
+    bytes[HEADER] = 'A'
+    let floor = HEADER + DIAGRAM + 1
+    bytes[floor] = '.'
+    assert lattice_crossing(bytes)? is .None
+    let shifted = try {
+        let _ = solve_puzzle(std.text.from_utf8_slice(bytes)?)?
+        false
+    } catch {
+        UnsupportedBoundary { room, level } => room == 'T' && level == 0
+        _ => ?
+    }
+    assert shifted
+
+    bytes[floor] = '#'
+    // One extra T adjacent to both arms of the cross closes a cycle.
+    bytes[HEADER + 8 * LINE + 8] = 'T'
+    assert lattice_crossing(bytes)? is .None
+    let cyclic = std.text.from_utf8_slice(bytes)?
+    assert solve_puzzle(cyclic)? == reference(cyclic)?
+}

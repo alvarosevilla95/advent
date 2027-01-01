@@ -22,7 +22,7 @@ priv enum Problem {
 }
 
 @derive(Copy, Eq, Show)
-priv struct ParseError { span: Span, problem: Problem }
+pub struct ParseError { priv span: Span, priv problem: Problem }
 
 priv struct Parser {
     lexer: Lexer
@@ -124,4 +124,53 @@ priv fn parse(source: view str) -> Vec<Instruction> fails { ParseError } {
         program.push(parse_instruction(mut p)?)
     }
     program
+}
+
+priv fn canonical_integer(bytes: [u8], mut at: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let negative = at < bytes.len() && bytes[at] == '-'
+    if negative { at += 1 }
+    if at == bytes.len() || !std.text.is_ascii_digit(bytes[at]) { fail std.Malformed { at } }
+    let n = std.bytes.parse_u64(bytes, 10, mut at)?
+    if n > std.i64.MAX.to_u64() { fail std.Malformed { at } }
+    if negative { -n.to_i64() } else { n.to_i64() }
+}
+
+// The compact parser handles the canonical spelling. Use the original lexer
+// for optional spaces, unusual integers or diagnostics.
+priv fn read_canonical(bytes: [u8]) -> Vec<Instruction> fails { std.Malformed, std.Overflow } {
+    let out = Vec.with_capacity<Instruction>(bytes.len() / 24)
+    let at = 0u64
+    while at < bytes.len() {
+        if !std.bytes.starts_with(bytes[at..], "acc = ") { fail std.Malformed { at } }
+        at += 6
+        let operation: Operation = if std.bytes.starts_with(bytes[at..], "acc + ") {
+            at += 6
+            .Add(canonical_integer(bytes, mut at)?)
+        } else {
+            let n = canonical_integer(bytes, mut at)?
+            if !std.bytes.starts_with(bytes[at..], " - acc") { fail std.Malformed { at } }
+            at += 6
+            .SubtractFrom(n)
+        }
+        let condition: Option<Condition> = .None
+        if at < bytes.len() && bytes[at] != '\n' {
+            if !std.bytes.starts_with(bytes[at..], " if acc ") { fail std.Malformed { at } }
+            at += 8
+            if at + 1 >= bytes.len() || bytes[at + 1] != ' ' { fail std.Malformed { at } }
+            let symbol = bytes[at]
+            at += 2
+            let n = canonical_integer(bytes, mut at)?
+            condition = match symbol {
+                '<' => .Some(.LessThan(n))
+                '>' => .Some(.GreaterThan(n))
+                _ => fail std.Malformed { at }
+            }
+        }
+        if at < bytes.len() {
+            if bytes[at] != '\n' { fail std.Malformed { at } }
+            at += 1
+        }
+        out.push(Instruction { operation, condition })
+    }
+    out
 }
