@@ -1,0 +1,42 @@
+namespace advent.day01
+
+pub fn solve_both(input: str) -> (u64, u64) fails { std.Malformed, std.Overflow, TooFewIds } {
+    if direct(input)? is .Some(answers) { return answers }
+    reference(input)?
+}
+
+// Exactly three digits and LF per row. Other formats go back to the
+// general parser so it can accept them or report the original error.
+priv fn direct(input: str) -> Option<(u64, u64)> fails { std.Overflow, TooFewIds } {
+    if input.len() % 4 != 0 { return .None }
+    let counts: [u64; 1000] = [0; 1000]
+    let order: [u64; 1000] = [0; 1000]
+    let distinct = 0u64
+    let i = 0u64
+    while i < input.len() {
+        let a = input.byte(i)
+        let b = input.byte(i + 1)
+        let c = input.byte(i + 2)
+        if !std.text.is_ascii_digit(a) || !std.text.is_ascii_digit(b) ||
+            !std.text.is_ascii_digit(c) || input.byte(i + 3) != '\n' {
+            return .None
+        }
+        let id = 100 * (a - '0').to_u64() + 10 * (b - '0').to_u64() + (c - '0').to_u64()
+        // Append once, so tied IDs reach both rankings in first-seen order.
+        if counts[id] == 0 {
+            order[distinct] = id
+            distinct += 1
+        }
+        counts[id] += 1
+        i += 4
+    }
+    let most = advent.BoundedVec3.new((0u64, 0u64))
+    let least = advent.BoundedVec3.new((0u64, 0u64))
+    for j in 0..distinct {
+        let id = order[j]
+        let pair = (id, counts[id])
+        most.insert_top_k(pair) { a, b => a.1 > b.1 }
+        least.insert_top_k(pair) { a, b => a.1 < b.1 }
+    }
+    .Some((id_product(most.view_of())?, id_product(least.view_of())?))
+}

@@ -63,9 +63,9 @@ test "three containers with only two distinct IDs" {
 }
 
 test "product overflow is a typed failure" {
-    let counts = frequencies("18446744073709551615\n2\n3\n")?
+    let input = "18446744073709551615\n2\n3\n"
     let overflowed = try {
-        let _ = part_one(counts)?
+        let _ = solve_both(input)?
         false
     } catch {
         std.Overflow {} => true
@@ -107,5 +107,7 @@ test "both rankings agree with full stable sorts" {
 }
 
 test "benchmark input has a known answer" {
-    assert solve_part_one(benchmark_input())? == 101 * 233 * 499
+    let input = benchmark_input()
+    assert reference(input)? == PRODUCTS
+    assert direct(input)? == .Some(PRODUCTS)
 }

@@ -13,18 +13,35 @@ priv fn benchmark_input() -> str {
     input
 }
 
-priv fn solve_part_one(input: str) -> u64 fails { std.Malformed, std.Overflow, TooFewIds } {
-    part_one(frequencies(input)?)?
-}
-
-pub fn bench_part_one(mut b: std.perf.Bencher) -> u64 {
-    let input = benchmark_input()
+priv fn measure(mut b: std.perf.Bencher, input: str, expected: (u64, u64),
+    solve: str -> (u64, u64)) -> u64
+{
     b.set_bytes_per_iter(input.len())
-    let checksum: u64 = 0
+    let checksum = 0u64
     while b.step() {
-        let answer = (solve_part_one(input) ?? 0).black_box()
-        assert answer == 101 * 233 * 499
-        checksum = checksum.wrapping_add(answer)
+        let (one, two) = solve(input)
+        assert one.black_box() == expected.0
+        assert two.black_box() == expected.1
+        checksum = checksum.wrapping_add(one).wrapping_add(two)
     }
     checksum
+}
+
+priv const PRODUCTS: (u64, u64) = (101 * 233 * 499, 100 * 102 * 103)
+priv const FIRST_THREE: u64 = 951 * 122 * 723
+
+pub fn bench_map(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, benchmark_input(), PRODUCTS) { input => reference(input) ?? (0, 0) }
+}
+
+pub fn bench_direct(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, benchmark_input(), PRODUCTS) { input => solve_both(input) ?? (0, 0) }
+}
+
+pub fn bench_map_tie(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, tie_example(), (FIRST_THREE, FIRST_THREE)) { input => reference(input) ?? (0, 0) }
+}
+
+pub fn bench_direct_tie(mut b: std.perf.Bencher) -> u64 {
+    measure(mut b, tie_example(), (FIRST_THREE, FIRST_THREE)) { input => solve_both(input) ?? (0, 0) }
 }

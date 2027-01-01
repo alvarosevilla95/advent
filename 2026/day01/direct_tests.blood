@@ -1,0 +1,84 @@
+namespace advent.day01
+
+test "a four-way tie keeps the first three arrivals in both rankings" {
+    let input = tie_example()
+    let product = 951u64 * 122 * 723
+    let before = std.perf.heap_allocs()
+    let answers = solve_both(input)?
+    let allocations = std.perf.heap_allocs() - before
+    assert answers == (product, product)
+    assert allocations == 0
+    let changed = 405u64 * 122 * 723
+    assert solve_both("405\n122\n723\n951\n")? == (changed, changed)
+}
+
+@tag("vm")
+test "three-digit inventories take the direct path and agree with the map" (seed: u64, mut t: std.Tape) {
+    // Guarantee three distinct IDs even after shrinking away the whole tail.
+    // A small alphabet gives frequent repeats and ties in both rankings.
+    let input = "999\n101\n100\n"
+    let ids = t.vec(64) { mut draw => draw.pick(12) }
+    for id in ids {
+        let n = if id == 11 { 999u64 } else { 100 + id }
+        input.push("$n\n")
+    }
+    let expected = reference(input)?
+    assert direct(input)? == .Some(expected)
+    assert solve_both(input)? == expected
+}
+
+test "direct indexing accepts zero, leading zeros and all 1000 distinct IDs" {
+    let input = ""
+    for i in 0..1000u64 {
+        let id = 999 - i
+        if id < 100 { input.push("0") }
+        if id < 10 { input.push("0") }
+        input.push("$id\n")
+    }
+    input.push("001\n002\n003\n")
+    assert direct(input)? == .Some((6u64, 999u64 * 998 * 997))
+    assert solve_both(input)? == reference(input)?
+}
+
+test "zero is a valid ID in the direct table" {
+    assert direct("000\n123\n456\n789\n")? == .Some((0u64, 0u64))
+}
+
+test "the public example falls back to the general parser" {
+    assert direct(example())? is .None
+    assert solve_both(example())? == (186276u64, 193050u64)
+}
+
+test "other row formats fall back even when the total length is a multiple of four" {
+    for input in ["1000\n22\n444\n", "789\r\n123\r\n456\r\n234\r\n", "111\n222\n3333", "123\n+01\n444\n"] {
+        assert input.len() % 4 == 0
+        assert direct(input)? is .None
+        assert solve_both(input)? == reference(input)?
+    }
+}
+
+test "a malformed fourth row keeps the general parser's error offset" {
+    for (last, offset) in [("x44", 0u64), ("4x4", 1), ("44x", 2)] {
+        let input = "111\n222\n333\n$last\n"
+        assert direct(input)? is .None
+        let rejected = try {
+            let _ = solve_both(input)?
+            false
+        } catch {
+            std.Malformed { at } => at == offset
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+test "the direct path counts distinct IDs before reporting too few" {
+    let rejected = try {
+        let _ = solve_both("100\n101\n100\n")?
+        false
+    } catch {
+        TooFewIds { found } => found == 2
+        _ => ?
+    }
+    assert rejected
+}

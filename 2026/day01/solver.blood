@@ -52,3 +52,8 @@ priv fn part_two(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds }
     let least = least_common(counts)
     id_product(least.view_of())?
 }
+
+pub fn reference(input: str) -> (u64, u64) fails { std.Malformed, std.Overflow, TooFewIds } {
+    let counts = frequencies(input)?
+    (part_one(counts)?, part_two(counts)?)
+}
