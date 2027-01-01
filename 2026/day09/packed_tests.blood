@@ -1,0 +1,86 @@
+namespace advent.day09
+
+test "all packed clue combinations preserve the original deduction rule" {
+    for i in 0..256u64 {
+        let expected = match deduce((i & 15).to_u8(), (i >> 4).to_u8()) {
+            .Contradiction => INVALID
+            .Forced(shape) => packed(shape)
+            .Unknown => 0
+        }
+        let observed_bits = ((i >> 2) & 0x33) | ((i << 2) & 0xcc)
+        assert REPAIR[observed_bits] == expected
+    }
+}
+
+test "path endpoints agree with union-find as missing traces are revealed" {
+    let rng = std.rand.seeded(42)
+    for (input, target) in [(example(), small_loop()), (larger_example(), large_loop())] {
+        let .Some(scores) = packed_scores(input) else { fail InvalidBoard { x: 0, y: 0 } }
+        assert scores == reference(input)?
+        for round in 0..200u64 {
+            let order: Vec<u64> = []
+            for i in 0..input.len() { order.push(i) }
+            rng.shuffle(mut order)
+            let data = ""
+            for i in 0..input.len() {
+                data.push_byte(if order[i] <= round % input.len() { target.byte(i) } else { input.byte(i) })
+            }
+            assert solve_both(data)? == reference(data)?
+        }
+    }
+}
+
+test "paired endpoints reject premature loops and preserve stalled gaps" {
+    for bad in ["F7#....\nLJ#....\n###....\n###....", "F7F7\nLJLJ", "F#", ".", "#?", "", "##\n#"] {
+        let rejected = try {
+            let _ = solve_both(bad)?
+            false
+        } catch {
+            InvalidBoard { .. } => true
+            _ => ?
+        }
+        assert rejected
+    }
+    let gaps = try {
+        let _ = solve_both("....\n....\n....\n....")?
+        0u64
+    } catch {
+        Unresolved { remaining } => remaining
+        _ => ?
+    }
+    assert gaps == 12
+    assert solve_both("F-7\r\n|#|\r\nL-J\r\n")? == (50104, 50104)
+}
+
+test "SIMD decoding rejects aliases of every tile byte" {
+    for i in 0..256u64 {
+        let row = Vec.filled<u8>(16, '.')
+        row[7] = i.to_u8()
+        let cells = Vec.filled<u8>(16, BLOCKED)
+        let valid = decode_row(row, mut cells, 0) && cells[7] != INVALID
+        let expected = match row[7] {
+            '#' | '.' | '|' | '-' | 'F' | '7' | 'L' | 'J' => true
+            _ => false
+        }
+        assert valid == expected
+    }
+}
+
+test "SIMD clues handle gaps straddling lanes and rows" {
+    let rows = std.text.lines_views(larger_example())
+    let scores = reference(larger_example())?
+    for width in [16u64, 17, 30, 31, 32, 33, 63, 64, 65, 137, 140, 256, 991] {
+        for offset in [0u64, 1, width / 2 - 5, width - 10] {
+            let data = ""
+            for row in rows {
+                for _ in 0..offset { data.push_byte('#') }
+                data.push(row)
+                for _ in (offset + row.len())..width { data.push_byte('#') }
+                data.push_byte('\n')
+            }
+            let expected = if offset == 0 { scores } else { reference(data)? }
+            if width > 990 { assert packed_scores(data) is .None }
+            assert solve_both(data)? == expected
+        }
+    }
+}
