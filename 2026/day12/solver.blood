@@ -1,0 +1,79 @@
+namespace advent.day12
+
+@derive(Copy, Show)
+pub struct NoCrossing {}
+
+priv const INF: u64 = std.u64.MAX
+priv const N: u64 = 0
+priv const E: u64 = 1
+priv const S: u64 = 2
+priv const W: u64 = 3
+
+@derive(Copy)
+priv struct Matrix {
+    distance: [[u64; 4]; 4] = [[INF; 4]; 4]
+}
+
+priv fn record(mut m: Matrix, a: u64, b: u64, cost: u64) {
+    m.distance[a][b] = cost
+    m.distance[b][a] = cost
+}
+
+// Cell touching each side at offset i, counting from the top or left.
+priv fn boundary(n: u64, i: u64) -> [u64; 4] {
+    [i, i * n + n - 1, (n - 1) * n + i, i * n]
+}
+
+priv fn mundane(tiles: [u8], n: u64) -> Matrix {
+    let doors = boundary(n, n / 2)
+    let result = Matrix {}
+    let queue = Vec.with_capacity<u64>(tiles.len())
+    let dist = Vec.filled<u64>(tiles.len(), INF)
+    for a in 0..3u64 {
+        queue.clear()
+        std.slice.fill(mut dist.view_of_mut(), INF)
+        queue.push(doors[a])
+        dist[doors[a]] = 0
+        let head = 0u64
+        while head < queue.len() {
+            let i = queue[head]
+            head += 1
+            let x = i % n
+            for j in [
+                if i >= n { i - n } else { i },
+                if x + 1 < n { i + 1 } else { i },
+                if i + n < tiles.len() { i + n } else { i },
+                if x > 0 { i - 1 } else { i },
+            ] {
+                if tiles[j] == '.' && dist[j] == INF {
+                    dist[j] = dist[i] + 1
+                    queue.push(j)
+                }
+            }
+        }
+        for b in a..4u64 { record(mut result, a, b, dist[doors[b]]) }
+    }
+    record(mut result, W, W, 0)
+    result
+}
+
+priv fn solve(plan: Schematic, expansions: u64, strategy: Strategy) -> u64
+    fails { UnsupportedBoundary, NoCrossing, std.Overflow }
+{
+    let previous = Vec.with_capacity<Matrix>(plan.rooms.len())
+    let next = Vec.with_capacity<Matrix>(plan.rooms.len())
+    for room in plan.rooms { previous.push(mundane(room.tiles, plan.width)) }
+    let graph = workshop_graph(plan.width)?
+    // T already starts in recursive mode, even with zero expansions.
+    for depth in 0..expansions.checked_add(1)? {
+        next.clear()
+        for room in plan.rooms {
+            build(mut graph, room, previous, depth + 1)?
+            next.push(summary(mut graph, strategy)?)
+        }
+        std.mem.swap(mut previous, mut next)
+    }
+    let steps = previous[plan.start].distance[W][E]
+    if steps == INF { fail NoCrossing {} }
+    steps
+}

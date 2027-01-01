@@ -1,0 +1,184 @@
+namespace advent.day12
+
+// Materialize every cell, so the oracle never relies on a doorway summary.
+priv fn expand(plan: Schematic, ids: [u8], width: u64, final: bool) -> Vec<u8> {
+    let n = plan.width
+    let out = Vec.with_capacity<u8>(ids.len() * n * n)
+    for y in 0..width {
+        for dy in 0..n {
+            for x in 0..width {
+                let r = ids[y * width + x].to_u64()
+                for dx in 0..n {
+                    let i = dy * n + dx
+                    out.push(if final { plan.rooms[r].tiles[i] } else { plan.rooms[r].children[i] })
+                }
+            }
+        }
+    }
+    out
+}
+
+// Pad with walls so the BFS can step in all four directions unconditionally.
+priv fn flood(tiles: [u8], width: u64, sources: [u64]) -> Vec<u64> {
+    let stride = width + 2
+    let floor = Vec.filled<u8>(stride * stride, '#')
+    for i in 0..tiles.len() { floor[(i / width + 1) * stride + i % width + 1] = tiles[i] }
+    let dist = Vec.filled<u64>(floor.len(), INF)
+    let queue: Vec<u64> = []
+    for source in sources {
+        let at = (source / width + 1) * stride + source % width + 1
+        if floor[at] == '.' {
+            dist[at] = 0
+            queue.push(at)
+        }
+    }
+    let head = 0u64
+    while head < queue.len() {
+        let at = queue[head]
+        head += 1
+        for next in [at - stride, at + 1, at + stride, at - 1] {
+            if floor[next] == '.' && dist[next] == INF {
+                dist[next] = dist[at] + 1
+                queue.push(next)
+            }
+        }
+    }
+    dist
+}
+
+priv fn crossing(plan: Schematic, expansions: u64) -> u64 {
+    let ids = plan.rooms[plan.start].children.view_of().to_vec()
+    let width = plan.width
+    for _ in 0..expansions {
+        ids = expand(plan, ids, width, false)
+        width *= plan.width
+    }
+    let tiles = expand(plan, ids, width, true)
+    width *= plan.width
+    let sources: Vec<u64> = []
+    for row in 0..width { sources.push(row * width) }
+    let dist = flood(tiles, width, sources)
+    let best = INF
+    for row in 0..width { best = std.num.min(best, dist[(row + 1) * (width + 2) + width]) }
+    best
+}
+
+test "three small workshops agree with a multi-source tile BFS" {
+    let plan = parse(example())?
+    let expected = [40u64, 222, 1168]
+    for i in 0..expected.len() {
+        let actual = crossing(plan, i)
+        assert actual == expected[i]
+        assert solve(plan, i, .Scan)? == actual
+        assert solve(plan, i, .Heap)? == actual
+    }
+}
+
+test "the initial recursive T plus eight expansions takes nine compositions" {
+    let plan = parse(example())?
+    assert solve(plan, 8, .Heap)? == 19472200
+    assert solve(plan, 8, .Scan)? == 19472200
+}
+
+test "a disconnected pair of off-centre doors is invisible to the central searches" {
+    let plan = parse(example())?
+    // Changing 92tt9 to 22tt9 creates N0-W0 and N1-W1. Lowercase t
+    // instead connects N0-N1 and W0-W1 on the same sides.
+    for id in [3u8, 1] {
+        plan.rooms[0].children[0] = id
+        assert crossing(plan, 0) == 40
+        let rejected = try {
+            let _ = solve(plan, 0, .Heap)?
+            false
+        } catch {
+            UnsupportedBoundary { room, level } => room == 'T' && level == 1
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+test "a valid summary can still have no crossing" {
+    let plan = parse(example())?
+    plan.start = 2
+    let rejected = try {
+        let _ = solve(plan, 0, .Heap)?
+        false
+    } catch { NoCrossing {} => true, _ => ? }
+    assert rejected
+}
+
+test "missing references and noncentral mundane doors fail during parsing" {
+    let unknown = try {
+        let _ = parse("Room \"T\":\n\nTTT\nTXT\nTTT\n\n#.#\n...\n#.#")?
+        false
+    } catch { InvalidSchematic {} => true, _ => ? }
+    assert unknown
+    let shifted = try {
+        let _ = parse("Room \"T\":\n\nTTT\nTTT\nTTT\n\n.##\n...\n#.#")?
+        false
+    } catch { UnsupportedBoundary { room, level } => room == 'T' && level == 0, _ => ? }
+    assert shifted
+}
+
+@tag("vm")
+test "all six distances match tile BFS through random room arrangements" (seed: u64, mut t: std.Tape) {
+    let plan = parse(example())?
+    // Room 9 isolates each door. Seal the outer ring except at the four
+    // centre rooms, so every draw admits the four-door summary.
+    for i in 0..25u64 {
+        let x = i % 5
+        let y = i / 5
+        let border = x == 0 || x == 4 || y == 0 || y == 4
+        plan.rooms[0].children[i] = if border && x != 2 && y != 2 { 2u8 }
+            else if t.pick(2) == 0 { 0u8 } else { t.pick(4).to_u8() }
+    }
+    let tiles = expand(plan, plan.rooms[0].children, 5, true)
+    let previous: Vec<Matrix> = []
+    for room in plan.rooms { previous.push(mundane(room.tiles, 5)) }
+    let graph = workshop_graph(5)?
+    build(mut graph, plan.rooms[0], previous, 1)?
+    let scan = summary(mut graph, .Scan)?
+    let heap = summary(mut graph, .Heap)?
+    let doors = [12u64, 324, 612, 300]
+    for a in 0..4u64 {
+        let dist = flood(tiles, 25, [doors[a]])
+        for b in 0..4u64 {
+            let expected = dist[(doors[b] / 25 + 1) * 27 + doors[b] % 25 + 1]
+            assert scan.distance[a][b] == expected
+            assert heap.distance[a][b] == expected
+        }
+    }
+}
+
+test "east-west seams cost one step even when the two doors line up" {
+    // Shrunk from the property above when horizontal crossings cost zero.
+    let plan = parse(example())?
+    let rows = ["99T99", "9TTT9", "TTTTT", "9TTT9", "99T99"]
+    for i in 0..25u64 {
+        plan.rooms[0].children[i] = if rows[i / 5].byte(i % 5) == 'T' { 0u8 } else { 2u8 }
+    }
+    let previous: Vec<Matrix> = []
+    for room in plan.rooms { previous.push(mundane(room.tiles, 5)) }
+    let graph = workshop_graph(5)?
+    build(mut graph, plan.rooms[0], previous, 1)?
+    assert summary(mut graph, .Heap)?.distance[N][E] == 28
+}
+
+test "a long detour can overflow even when the shortest path fits" {
+    let graph = workshop_graph(3)?
+    let north = 4 + N
+    let east = 4 * 5 + E
+    connect(mut graph, north, 0, 1)
+    connect(mut graph, 0, east, INF - 1)
+    let rejected = try {
+        let _ = summary(mut graph, .Heap)?
+        false
+    } catch { std.Overflow {} => true }
+    assert rejected
+
+    connect(mut graph, north, 1, 2)
+    connect(mut graph, 1, east, 3)
+    assert summary(mut graph, .Heap)?.distance[N][E] == 5
+    assert summary(mut graph, .Scan)?.distance[N][E] == 5
+}

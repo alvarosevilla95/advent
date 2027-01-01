@@ -1337,3 +1337,33 @@ value of its operand. Adding those magnitudes to 2026 bounds every
 candidate on our input by 220,700,228,671,678, safely inside `i64`.
 See the [Day 11 retrospective](LEARNING.md#day-11--sprawling-warehouse)
 for the verification strategy and the compiler project we saved for later.
+
+## Day 12 · Unfathomable Workshop
+
+```sh
+blood run advent.day12.main --release
+blood test day12 --skip-tag vm --engine native --release
+blood test day12 --tag vm --engine vm --seeds 1000
+blood run advent.day12.compare.main --release
+```
+
+The [entry point](day12/main.blood) falls back to the example. The
+[benchmark](day12/bench.blood) needs the real input and compares a full
+vertex scan with a reusable binary heap on both schematics. It times the
+mundane BFS and nine compositions, excluding parsing and file I/O.
+
+The [solver](day12/solver.blood) keeps one 4 × 4 distance matrix per room
+type in each of two generations. Each [composition](day12/graph.blood)
+joins adjacent doors with unit edges and runs Dijkstra from three sides.
+Symmetry gives us all six pairs. The initial recursive T accounts for
+one composition before the eight requested expansions.
+
+The compression has a checked precondition. Our [parser](day12/schematic.blood)
+expects both diagrams to share an odd side length of at least three, with
+centred mundane doors. At each level, [union-find](union_find.blood)
+counts exterior doors per component. If a noncentral exterior door reaches
+any other exterior door, the solver reports `UnsupportedBoundary` with the
+room and level. We validate the entire schematic, including unused rooms.
+A connected pair with no distance below the reserved `u64.MAX` sentinel
+raises `Overflow`. The [tests](day12/solver_tests.blood) expand small
+workshops into individual tiles and compare with ordinary BFS.

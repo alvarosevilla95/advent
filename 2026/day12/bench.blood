@@ -1,0 +1,32 @@
+namespace advent.day12
+
+priv fn measure(label: str, plan: Schematic, strategy: Strategy, expected: u64)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, UnsupportedBoundary, NoCrossing, std.Overflow }
+{
+    let b = std.perf.Bencher.with_config(label, .{ samples: 31 })
+    while b.step() {
+        assert solve(plan, 8, strategy)?.black_box() == expected
+    }
+    let stats = b.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
+    std.sys.Stdio.write_out("$label  $median µs  ${stats.allocs_per_iter} allocations\n")?
+}
+
+priv fn compare(label: str, input: str)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, InvalidSchematic, UnsupportedBoundary, NoCrossing, std.Overflow }
+{
+    let plan = parse(input)?
+    let expected = solve(plan, 8, .Scan)?
+    measure("$label scan", plan, .Scan, expected)?
+    measure("$label heap", plan, .Heap, expected)?
+}
+
+pub fn compare_input(input: str)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, InvalidSchematic, UnsupportedBoundary, NoCrossing, std.Overflow }
+{
+    compare("example", example())?
+    compare("real", input)?
+}

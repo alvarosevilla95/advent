@@ -1,0 +1,155 @@
+namespace advent.day12
+
+// Each doorway has at most three internal edges and one external step.
+@derive(Copy)
+priv struct Edges {
+    count: u64 = 0
+    to: [u64; 4] = [0; 4]
+    cost: [u64; 4] = [0; 4]
+}
+
+priv fn Edges.push(mut edges: Edges, to: u64, cost: u64) {
+    edges.to[edges.count] = to
+    edges.cost[edges.count] = cost
+    edges.count += 1
+}
+
+priv struct Graph {
+    width: u64
+    edges: Vec<Edges>
+    sets: advent.UnionFind
+    exterior: Vec<u64>
+    dist: Vec<u64>
+    settled: Vec<bool>
+    heap: std.BinaryHeap<Entry>
+}
+
+priv fn workshop_graph(n: u64) -> Graph fails { std.Overflow } {
+    let count = n.checked_mul(n)?.checked_mul(4)?
+    Graph {
+        width: n, edges: Vec.filled<Edges>(count, Edges {}),
+        sets: advent.UnionFind.new(count), exterior: Vec.filled<u64>(count, 0),
+        dist: Vec.filled<u64>(count, INF), settled: Vec.filled<bool>(count, false),
+        heap: std.BinaryHeap.new<Entry>()
+    }
+}
+
+priv fn connect(mut g: Graph, a: u64, b: u64, cost: u64) {
+    g.edges[a].push(b, cost)
+    g.edges[b].push(a, cost)
+    let _ = g.sets.unite(a, b)
+}
+
+priv fn build(mut g: Graph, room: Room, previous: [Matrix], level: u64)
+    fails { UnsupportedBoundary }
+{
+    let n = g.width
+    g.sets.reset()
+    for i in 0..g.edges.len() { g.edges[i].count = 0 }
+    for cell in 0..room.children.len() {
+        let base = 4 * cell
+        let child = room.children[cell].to_u64()
+        for a in 0..3u64 {
+            for b in (a + 1)..4u64 {
+                let cost = previous[child].distance[a][b]
+                if cost != INF { connect(mut g, base + a, base + b, cost) }
+            }
+        }
+        if cell % n + 1 < n { connect(mut g, base + E, base + 4 + W, 1) }
+        if cell + n < room.children.len() { connect(mut g, base + S, base + 4 * n + N, 1) }
+    }
+
+    // Count *all* exterior doors per component, including pairs on the
+    // same side and components no search from a central door could see.
+    std.slice.fill(mut g.exterior.view_of_mut(), 0)
+    for i in 0..n {
+        let cells = boundary(n, i)
+        for d in 0..4u64 {
+            let root = g.sets.find(4 * cells[d] + d)
+            g.exterior[root] += 1
+        }
+    }
+    for i in 0..n {
+        if i == n / 2 { continue }
+        let cells = boundary(n, i)
+        for d in 0..4u64 {
+            let root = g.sets.find(4 * cells[d] + d)
+            if g.exterior[root] > 1 { fail UnsupportedBoundary { room: room.name, level } }
+        }
+    }
+}
+
+@derive(Copy, Eq)
+priv enum Strategy { Scan, Heap }
+
+@derive(Copy, Ord)
+priv struct Entry { cost: std.Reverse<u64>, vertex: u64 }
+
+priv fn entry(cost: u64, vertex: u64) -> Entry {
+    Entry { cost: std.Reverse<u64> { value: cost }, vertex }
+}
+
+priv fn minimum(dist: [u64], settled: [bool]) -> u64 {
+    let best = INF
+    let at = dist.len()
+    for i in 0..dist.len() {
+        if dist[i] < best && !settled[i] {
+            best = dist[i]
+            at = i
+        }
+    }
+    at
+}
+
+priv fn Graph.search(mut g: Graph, start: u64, strategy: Strategy) {
+    std.slice.fill(mut g.dist.view_of_mut(), INF)
+    std.slice.fill(mut g.settled.view_of_mut(), false)
+    g.dist[start] = 0
+    // Every search drains the heap, retaining its capacity for the next source.
+    if strategy == .Heap { g.heap.push(entry(0, start)) }
+    loop {
+        let at = match strategy {
+            .Scan => {
+                let i = minimum(g.dist, g.settled)
+                if i == g.dist.len() { break }
+                i
+            }
+            .Heap => {
+                let .Some(item) = g.heap.pop() else { break }
+                if g.settled[item.vertex] { continue }
+                item.vertex
+            }
+        }
+        g.settled[at] = true
+        for i in 0..g.edges[at].count {
+            let to = g.edges[at].to[i]
+            if g.settled[to] { continue }
+            // A different route may still fit. All edge costs are positive.
+            let weight = g.edges[at].cost[i]
+            if weight >= INF - g.dist[at] { continue }
+            let cost = g.dist[at] + weight
+            if cost < g.dist[to] {
+                g.dist[to] = cost
+                if strategy == .Heap { g.heap.push(entry(cost, to)) }
+            }
+        }
+    }
+}
+
+priv fn summary(mut g: Graph, strategy: Strategy) -> Matrix fails { std.Overflow } {
+    let cells = boundary(g.width, g.width / 2)
+    let result = Matrix {}
+    for a in 0..3u64 {
+        let source = 4 * cells[a] + a
+        g.search(source, strategy)
+        for b in a..4u64 {
+            let target = 4 * cells[b] + b
+            let cost = g.dist[target]
+            // A reachable door left at INF has no representable path.
+            if cost == INF && g.sets.find(source) == g.sets.find(target) { fail std.Overflow {} }
+            record(mut result, a, b, cost)
+        }
+    }
+    record(mut result, W, W, 0)
+    result
+}

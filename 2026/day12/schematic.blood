@@ -1,0 +1,72 @@
+namespace advent.day12
+
+@derive(Copy, Show)
+pub struct InvalidSchematic {}
+
+@derive(Copy, Show)
+pub struct UnsupportedBoundary { room: u8, level: u64 }
+
+priv struct Room {
+    name: u8
+    children: Vec<u8>
+    tiles: Vec<u8>
+}
+
+priv struct Schematic {
+    rooms: Vec<Room>
+    start: u64
+    width: u64
+}
+
+priv fn parse(input: str) -> Schematic fails { InvalidSchematic, UnsupportedBoundary, std.Overflow } {
+    let lines = std.text.lines_views(input)
+    let rooms: Vec<Room> = []
+    let index = [std.u64.MAX; 256]
+    let width = 0u64
+    let i = 0u64
+    while i < lines.len() {
+        if lines[i].len() == 0 { i += 1; continue }
+        let header = lines[i]
+        if header.len() != 9 || !std.bytes.starts_with(header, "Room \"") ||
+            header.byte(7) != '"' || header.byte(8) != ':' { fail InvalidSchematic {} }
+        let name = header.byte(6)
+        if index[name.to_u64()] != std.u64.MAX { fail InvalidSchematic {} }
+        index[name.to_u64()] = rooms.len()
+        if i + 2 >= lines.len() || lines[i + 1].len() != 0 { fail InvalidSchematic {} }
+        i += 2
+        if rooms.len() == 0 { width = lines[i].len() }
+        if width < 3 || width % 2 == 0 || lines.len() - i < 2 * width + 1 ||
+            lines[i + width].len() != 0 { fail InvalidSchematic {} }
+        let area = width.checked_mul(width)?
+        let children = Vec.with_capacity<u8>(area)
+        let tiles = Vec.with_capacity<u8>(area)
+        for y in 0..width {
+            let row = lines[i + y]
+            let floor = lines[i + width + 1 + y]
+            if row.len() != width || floor.len() != width { fail InvalidSchematic {} }
+            for x in 0..width {
+                let tile = floor.byte(x)
+                if tile != '#' && tile != '.' { fail InvalidSchematic {} }
+                if x == 0 || y == 0 || x + 1 == width || y + 1 == width {
+                    let centre = x == width / 2 || y == width / 2
+                    if (tile == '.') != centre { fail UnsupportedBoundary { room: name, level: 0 } }
+                }
+                children.push(row.byte(x))
+                tiles.push(tile)
+            }
+        }
+        rooms.push(Room { name, children: move children, tiles: move tiles })
+        i += 2 * width + 1
+    }
+    let start = index['T']
+    if start == std.u64.MAX { fail InvalidSchematic {} }
+    // Resolve forward references once. A one-byte name admits at most 256 rooms.
+    for r in 0..rooms.len() {
+        for j in 0..rooms[r].children.len() {
+            let id = index[rooms[r].children[j].to_u64()]
+            if id == std.u64.MAX { fail InvalidSchematic {} }
+            rooms[r].children[j] = id.to_u8()
+        }
+    }
+    Schematic { rooms: move rooms, start, width }
+}
