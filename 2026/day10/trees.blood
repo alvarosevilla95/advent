@@ -1,7 +1,7 @@
 namespace advent.day10
 
 priv fn tree_region(robots: [Robot]) -> (u64, u64)
-    fails { InvalidRegion, NoBroadcast, std.Overflow }
+    fails { InvalidRegion, NoBroadcast }
 {
     if robots.len() == 2 {
         if robots[0].steps.len() > 4096 || robots[1].steps.len() > 4096 { fail InvalidRegion {} }

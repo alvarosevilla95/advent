@@ -21,10 +21,11 @@ test "path endpoints agree with union-find as missing traces are revealed" {
             let order: Vec<u64> = []
             for i in 0..input.len() { order.push(i) }
             rng.shuffle(mut order)
-            let data = ""
+            let bytes: Vec<u8> = []
             for i in 0..input.len() {
-                data.push_byte(if order[i] <= round % input.len() { target.byte(i) } else { input.byte(i) })
+                bytes.push(if order[i] <= round % input.len() { target.byte(i) } else { input.byte(i) })
             }
+            let data = std.text.from_utf8_slice(bytes.view_of())?
             assert solve_both(data)? == reference(data)?
         }
     }

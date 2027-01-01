@@ -40,7 +40,7 @@ pub fn reference(input: str) -> (str, str) fails { std.Malformed, std.Overflow, 
 }
 
 // Trace a contiguous run backwards until it crosses a step boundary.
-priv fn emit_range(seed: [u8], first: u64, length: u64, backwards: bool, mut out: str) fails { std.Overflow } {
+priv fn emit_range(seed: [u8], first: u64, length: u64, backwards: bool, mut out: str) fails { std.Malformed, std.Overflow } {
     let p = first
     let remaining = length
     while remaining > 0 {
@@ -49,7 +49,9 @@ priv fn emit_range(seed: [u8], first: u64, length: u64, backwards: bool, mut out
             n = std.num.min(remaining, if backwards { p } else { seed.len() - p + 1 })
             for i in 0..n {
                 let pos = if backwards { p - i } else { p + i }
-                out.push_byte(seed[pos - 1])
+                let byte = seed[pos - 1]
+                if byte >= 128 { fail std.Malformed { at: pos - 1 } }
+                out.push_byte(byte)
             }
         } else {
             let d = p - seed.len()

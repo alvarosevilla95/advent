@@ -81,6 +81,6 @@ priv fn solve(input: str) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
     (total, two)
 }
 
-pub fn reference(input: str) -> (u64, u64) fails { std.Malformed, InvalidBarcode, std.Overflow } {
+pub fn reference(input: str) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
     solve(input)?
 }

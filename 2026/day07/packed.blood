@@ -16,6 +16,7 @@ priv fn new_packed_names() -> PackedNames {
 
 // Any input outside this grammar goes to the general parser, which
 // reports the original errors and accepts longer names and coordinates.
+@derive(Copy)
 priv struct UnsupportedRule {}
 
 priv fn packed_name(bytes: [u8], mut at: u64, mut names: PackedNames) -> u64 fails { UnsupportedRule } {

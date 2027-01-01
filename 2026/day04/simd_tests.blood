@@ -15,12 +15,13 @@ test "all short rows of three colours and wildcards match the strided solver" {
 
 test "SIMD period candidates keep wildcard matches" {
     for period in 1..120u64 {
-        let input = ""
+        let data: Vec<u8> = []
         for i in 0..320u64 {
             let j = i % period
-            input.push_byte(if (i * 37 + period) % 11 < 6 { '?' } else { "roygbv".byte((j * j + j / 3) % 6) })
-            if i % 8 == 7 { input.push("\n") }
+            data.push(if (i * 37 + period) % 11 < 6 { '?' } else { "roygbv".byte((j * j + j / 3) % 6) })
+            if i % 8 == 7 { data.push('\n') }
         }
+        let input = std.text.from_utf8_slice(data.view_of())?
         assert solve_both(input)? == reference(input)?
     }
 }
@@ -29,14 +30,15 @@ test "segmented scan agrees across offsets, lengths and partial vectors" {
     let rng = std.rand.seeded(42)
     for offset in 0..16u64 {
         for tail in 0..16u64 {
-            let input = ""
-            for _ in 0..offset { input.push("r?\n") }
+            let data: Vec<u8> = []
+            for _ in 0..offset { data.push_str("r?\n") }
             for i in 0..40u64 {
                 let size = 1 + (i + tail) % 8
-                for _ in 0..size { input.push_byte("roygbv????".byte(rng.below(10))) }
-                input.push_byte('\n')
+                for _ in 0..size { data.push("roygbv????".byte(rng.below(10))) }
+                data.push('\n')
             }
-            for _ in 0..tail { input.push("??\n") }
+            for _ in 0..tail { data.push_str("??\n") }
+            let input = std.text.from_utf8_slice(data.view_of())?
             assert solve_both(input)? == reference(input)?
         }
     }

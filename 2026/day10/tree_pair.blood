@@ -42,6 +42,7 @@ priv fn tree_route(robot: Robot) -> Route fails { InvalidRegion } {
 
 // LCS prefix lengths, represented by per-column increments. A suffix
 // of a forward route is a prefix of its reversal.
+@derive(Copy)
 priv struct Word { bits: u64, base: u64 }
 priv struct Lcs { words: Vec<Word>, stride: u64 }
 

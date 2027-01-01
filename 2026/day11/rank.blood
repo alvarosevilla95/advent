@@ -6,7 +6,6 @@ namespace advent.day11
 @derive(Copy)
 priv struct RankSide { sign: i64, shift: i64, bias: i64 }
 
-@derive(Copy)
 priv struct RankStep {
     low: i64
     high: i64
@@ -23,11 +22,13 @@ priv fn rank_below(chain: [RankStep], value: i64) -> i64 {
     let i = chain.len()
     while i > 0 {
         i -= 1
-        let step = chain[i]
-        if x <= step.low { return bias }
-        if x > step.high { return bias + sign * step.total }
-        if step.high - step.low + 1 == step.total { return bias + sign * (x - step.low) }
-        let side = if x < step.cut { step.left } else { step.right }
+        let low = chain[i].low
+        let high = chain[i].high
+        let total = chain[i].total
+        if x <= low { return bias }
+        if x > high { return bias + sign * total }
+        if high - low + 1 == total { return bias + sign * (x - low) }
+        let side = if x < chain[i].cut { chain[i].left } else { chain[i].right }
         bias += sign * side.bias
         x = side.sign * x + side.shift
         sign *= side.sign

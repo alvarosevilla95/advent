@@ -54,12 +54,12 @@ test "only the six waypoint bytes name a color" {
 }
 
 test "adjacent SIMD counts laps across every block boundary" {
-    let input = ""
+    let input: Vec<u8> = []
     for i in 0..4100u64 {
         if i < 100 || i > 3980 || i % 97 == 0 {
             assert solve_both(input)? == reference(input)?
         }
-        input.push_byte("rvbgyoobvrrggy".byte((i + i / 7) % 14))
+        input.push("rvbgyoobvrrggy".byte((i + i / 7) % 14))
     }
     for i in 0..35u64 {
         let bytes = Vec.filled<u8>(35, 'r')

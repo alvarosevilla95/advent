@@ -79,10 +79,11 @@ test "packed names retain distinct indices through collisions and at capacity" {
     let names = new_packed_names()
     for _ in 0..2u64 {
         for i in 0..NAME_LIMIT {
-            let s = ""
-            s.push_byte('A' + (i / 676).to_u8())
-            s.push_byte('A' + ((i / 26) % 26).to_u8())
-            s.push_byte('A' + (i % 26).to_u8())
+            let s = [
+                'A' + (i / 676).to_u8(),
+                'A' + ((i / 26) % 26).to_u8(),
+                'A' + (i % 26).to_u8(),
+            ]
             let at = 0u64
             assert packed_name(s, mut at, mut names)? == i
             assert at == 3

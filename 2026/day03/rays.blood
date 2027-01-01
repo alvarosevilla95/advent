@@ -7,7 +7,7 @@ priv fn count_by_pairs(forest: std.BitMatrix) -> (u64, u64) {
     (count_squares(forest), count_all_squares(forest))
 }
 
-pub fn reference(input: str) -> (u64, u64) fails { std.Malformed, InvalidMap, std.Overflow } {
+pub fn reference(input: str) -> (u64, u64) fails { InvalidMap, std.Overflow } {
     count_by_pairs(parse(input)?)
 }
 
