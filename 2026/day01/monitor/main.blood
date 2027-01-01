@@ -1,0 +1,52 @@
+namespace advent.day01.monitor
+
+priv fn on_key(mut s: Inventory, ev: terminal.Event) -> tui.Action {
+    if tui.matches_chord(tui.chord('q', 0), ev) { return update(mut s, .Quit) }
+    if tui.matches_chord(tui.chord(' ', 0), ev) { return update(mut s, .Toggle) }
+    if tui.matches_chord(tui.chord('n', 0), ev) { return update(mut s, .Step) }
+    if tui.matches_chord(tui.chord('r', 0), ev) { return update(mut s, .Restart) }
+    if tui.matches_chord(tui.chord('f', 0), ev) { return update(mut s, .Finish) }
+    if tui.matches_chord(tui.chord('+', 0), ev)
+        || tui.matches_chord(tui.chord('+', terminal.MOD_SHIFT), ev)
+        || tui.matches_chord(tui.chord('=', 0), ev) {
+        return update(mut s, .Faster)
+    }
+    if tui.matches_chord(tui.chord('-', 0), ev) || tui.matches_chord(tui.chord('-', terminal.MOD_SHIFT), ev) {
+        return update(mut s, .Slower)
+    }
+    .None
+}
+
+pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+        let mode = std.sys.Env.arg(0)
+        if mode == .Some("--record") {
+            record_examples()?
+            return 0
+        }
+        let input = match mode {
+            .Some("--example") => advent.day01.example()
+            .Some("--ties") => advent.day01.tie_example()
+            .None => advent.day01.read_input()?
+            _ => {
+                std.sys.Stdio.eprintln("Usage: monitor [--example | --ties | --record]")
+                return 2
+            }
+        }
+        let state = inventory(input, mode == .Some("--ties"))?
+        let config = tui.RunConfig { title: "North Pole Express", tick_ms: 50, mouse: false }
+        let rt = tui.Runtime.new<Msg>(80, 24, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
+        let wake = terminal.WakeChannel.open()
+        defer terminal.WakeChannel.close(move wake)
+        let inbox = std.sync.Channel.new<Msg>(16)
+        defer std.sync.Channel.release(inbox)
+
+        let status = tui.run(
+            mut rt, mut state, config, wake, inbox,
+            { mut s, mut v => frame(mut s, mut v) },
+            { mut s, move msg => update(mut s, msg) },
+            { mut s, ev, _ => on_key(mut s, ev) },
+        )
+        if status == 0 { 0 } else { 1 }
+    }
+}

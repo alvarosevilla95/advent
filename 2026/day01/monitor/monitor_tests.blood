@@ -94,3 +94,41 @@ test "a warm redraw of the example needs no heap allocations" {
     assert allocations == 0
     assert bytes == 0
 }
+
+test "stepping through a tie keeps the first three arrivals after the fourth scan" {
+    let input = advent.day01.tie_example()
+    let s = inventory(input, true)?
+    let app = tui.TestApp.new<Msg>(80, 24)
+    for _ in 0..3u64 { let _ = press(mut s, 'n') }
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert app.contains("PAUSED") && app.contains("Last #723")
+    assert app.contains("pending")
+
+    let _ = press(mut s, 'n')
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert app.contains("Last #405") && app.contains("COMPLETE")
+    let (one,two) = advent.day01.solve_both(input)?
+    assert one == two && one == 951 * 122 * 723
+    assert app.contains("$one")
+    let most = advent.day01.most_common(s.counts)
+    let least = advent.day01.least_common(s.counts)
+    assert advent.day01.id_product(most.view_of())? == one
+    assert advent.day01.id_product(least.view_of())? == two
+    assert press(mut s, '+') == .None
+    assert s.speed == 1
+    let _ = press(mut s, 'r')
+    assert s.scanned == 0 && s.paused
+}
+
+test "a small terminal can recover to a moving train without losing scans" {
+    let s = inventory(advent.day01.example())?
+    let app = tui.TestApp.new<Msg>(36, 12)
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert app.contains("Enlarge terminal")
+    app.tick(350000000)
+    app.resize(68, 21)
+    let _ = app.draw { mut v => frame(mut s, mut v) }
+    assert app.contains("1/21 scanned")
+    assert app.contains("▐███▌")
+    assert app.contains("q quit")
+}

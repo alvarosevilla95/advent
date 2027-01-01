@@ -1,0 +1,62 @@
+namespace advent.day01.monitor
+
+@derive(Copy)
+priv enum Msg { Toggle, Step, Faster, Slower, Restart, Finish, Quit }
+
+priv struct Inventory {
+    ids: Vec<u64>
+    counts: Map<u64, u64>
+    id_width: u16
+    scanned: u64 = 0
+    speed: u64 = 1
+    paused: bool = false
+    start_paused: bool = false
+    last_ns: Option<u64> = .None
+}
+
+priv fn inventory(input: str, start_paused: bool = false) -> Inventory fails { std.Malformed, std.Overflow } {
+    let ids: Vec<u64> = []
+    let largest: u64 = 0
+    for line in std.text.lines_views(input) {
+        let id = std.num.parse_u64(line)?
+        largest = std.num.max(largest, id)
+        ids.push(id)
+    }
+    let id_width = std.num.max(6, "#$largest".len()).to_u16()
+    Inventory { ids: move ids, counts: Map.new(), id_width, paused: start_paused, start_paused }
+}
+
+priv fn advance(mut s: Inventory, amount: u64) {
+    let end = s.scanned + std.num.min(amount, s.ids.len() - s.scanned)
+    while s.scanned < end {
+        advent.day01.record(mut s.counts, s.ids[s.scanned])
+        s.scanned += 1
+    }
+}
+
+// The runtime can draw more than once at the same timestamp to settle layout.
+priv fn tick(mut s: Inventory, now: u64) {
+    if s.paused || s.scanned == s.ids.len() { return }
+    let last = s.last_ns ?? now
+    // Aim for 24 seconds at 1x, with a legible pace for small examples.
+    let ms = std.num.clamp(24000u64 / s.ids.len(), 12, 350)
+    let interval = ms * 1000000 / s.speed
+    let steps = (now - last) / interval
+    s.last_ns = .Some(last + steps * interval)
+    advance(mut s, steps)
+}
+
+priv fn update(mut s: Inventory, msg: Msg) -> tui.Action {
+    if s.scanned == s.ids.len() && !(msg is .Restart | .Quit) { return .None }
+    match msg {
+        .Quit => return .Quit
+        .Toggle => { s.paused = !s.paused }
+        .Step => { s.paused = true; advance(mut s, 1) }
+        .Faster => { s.speed = std.num.min(8, s.speed * 2) }
+        .Slower => { s.speed = std.num.max(1, s.speed / 2) }
+        .Restart => { s.counts.clear(); s.scanned = 0; s.paused = s.start_paused }
+        .Finish => advance(mut s, s.ids.len())
+    }
+    s.last_ns = .None
+    .Redraw
+}

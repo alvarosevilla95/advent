@@ -74,10 +74,27 @@ Input filenames use the unpadded number. Day 3 is our example here.
 
 `blood run advent.day01.main` prints the product for the three most common
 IDs, then the three least common. The [entry point](day01/main.blood) uses
-the example until you run `./get_input 1`. Both parts and the monitor share
-the ranking rules in [the solver](day01/solver.blood).
-The `beats` callback in `top_3` compares counts. Strict `>` and
-`<` keep tied entries in first-seen order.
+the example until you run `./get_input 1`.
+
+**Who wins a four-way tie?** Feed the scanner `951`, `122`, `723`, `405`
+in that order. Every ID appears once. Both rankings select the first
+three arrivals. Replacing the map with counters and scanning them in
+numeric order would quietly put 405 ahead of 951.
+
+1. Start with [the map solution](day01/solver.blood). Both parts borrow
+   one inventory. Iterating the map preserves arrival order, and the
+   strict comparisons in `top_3` keep earlier entries ahead of later ties.
+2. Read [the direct solution](day01/direct.blood). For three ASCII digits
+   and a newline per row, the ID itself indexes a counter. On the first
+   visit, append that ID to a second array. Walk the occupied prefix once
+   to update both rankings. The two 1,000-element arrays cost 16,000
+   bytes to initialize, even on a four-row input.
+3. The CLI calls `solve_both`. Unsupported formats, including our two-digit
+   example, go to `reference`. This preserves the general parser's handling
+   of variable widths, missing final newlines and typed errors.
+
+The [chapter notes](SECOND_ADVENT.md#day-1--dusty-shed) record the
+individual changes and the cases where the map won.
 
 The [leaderboard storage](bounded.blood) separates two kinds of reuse.
 Blood 0.0.25 requires literal array lengths, so `BoundedVec3<T>` owns three
@@ -88,25 +105,38 @@ function with five slots. Run them with `blood test bounded_tests.blood`.
 
 ### North Pole Express
 
-Run the [inventory monitor](day01/monitor.blood) in an interactive terminal.
+Run the [inventory monitor](day01/monitor/main.blood) in an interactive terminal.
 Start with the 21-container example to watch individual IDs change rank.
 
 ```sh
 blood run advent.day01.monitor.main -- --example
+blood run advent.day01.monitor.main -- --ties
 blood run advent.day01.monitor.main
 ```
 
-The second command uses the same input as the solver. Press **Space** to
+`--ties` starts paused. Press **n** three times and predict where the
+fourth container will go. Press **n** again to find out. The last scanned
+ID is highlighted when it appears in a ranking. Without arguments the
+monitor uses the same input as the solver. Press **Space** to
 pause or resume, **n** to scan one container and pause, **+** or **-** to
 change speed, **f** to finish, **r** to restart, and **q** to quit.
 At 68 columns and 21 rows or larger you can see the train. The two panels
 share a scale, so equal bar lengths represent equal counts.
 
-Follow one frame through `frame`, `tick` and `draw`. Blood's [tui](https://github.com/anomalyco/blood/tree/v0.0.25/pkg/tui)
+Follow one frame from [the clock and inventory](day01/monitor/model.blood)
+to [the train and leaderboards](day01/monitor/view.blood). Blood's [tui](https://github.com/anomalyco/blood/tree/v0.0.25/pkg/tui)
 can lay out a frame more than once. Advancing by elapsed time keeps those
-extra passes from counting the same container twice. The [monitor tests](day01/monitor_tests.blood)
+extra passes from counting the same container twice. The [monitor tests](day01/monitor/monitor_tests.blood)
 use `tui.TestApp` to advance a virtual clock, inspect the screen and resize
-the terminal. Run them with `blood test day01/monitor_tests.blood`.
+the terminal. Run them with `blood test day01/monitor/monitor_tests.blood`.
+
+To [record both demos](day01/monitor/record.blood), run
+`blood run advent.day01.monitor.main --release -- --record`. This writes
+`.blood/day01/express.cast` and `.blood/day01/ties.cast` in asciicast v2
+format. The recorder drives the same 80 × 24 terminal renderer with a
+virtual clock and only uses the built-in examples. Replay with an
+asciicast player that supports ANSI repeat characters, or render to video
+for the site.
 
 ### How small is the bug?
 
@@ -117,9 +147,9 @@ Blood can reduce the failing case to two identical IDs. Run the printed
 
 ```sh
 blood test -k "every container" --seed 0
-blood test --tag vm --seeds 1000
+blood test day01 --tag vm --seeds 1000
 blood test -k "every container" --fuzz 500
-blood test day01/solver_tests.blood
+blood test day01 --skip-tag vm --engine native --release
 ```
 
 Blood runs tests that draw from `std.Tape` in its virtual machine. We tag
@@ -129,23 +159,29 @@ tests with optimizations. Plain `blood test` runs both kinds.
 The [differential test](day01/solver_tests.blood) checks both rankings against
 full stable sorts, including ties. It uses the test-only [verify package](https://github.com/anomalyco/blood/tree/v0.0.25/pkg/verify).
 
-### Measuring Part 1
+The original properties exercise the map. The [direct-path property](day01/direct_tests.blood)
+keeps three distinct three-digit IDs even when shrinking deletes the whole
+tail. It requires `direct` to return `.Some` and checks the products against
+the map. Try changing just the most-common comparator from `>` to `>=`
+in a scratch copy. That mutation lets a later arrival displace an earlier tie.
+
+### Measuring both parts
 
 ```sh
 blood test -k "benchmark input"
 blood bench --json --samples 31 --warmup-ms 100 day01/bench.blood
 ```
 
-The [benchmark](day01/bench.blood) builds synthetic input before the first
-`b.step()`. Each iteration includes parsing, counting, ranking and multiplying.
-It checks the answer and feeds it through `black_box()` into a checksum.
-File I/O and fixture construction stay outside the timer.
+The [benchmarks](day01/bench.blood) compare the map and the CLI path on
+the same two fixtures. One cycles through 500 IDs over 2,012 rows, the
+other has four tied IDs. The regular cycle differs from the real input.
+Each timed call parses the input and computes both checked products.
+Fixture construction and file I/O stay outside the timer. The old Part 1
+timings covered less work.
 
-Compare `median_ns_per_iter` across repeated runs on the same machine.
-`allocs_per_iter` counts heap allocations and `heap_bytes_per_iter` sums the
-bytes allocated per call, including memory freed before the call returns.
-For a first experiment, change only `std.text.lines_views(input)` to
-`input.lines()` and rerun the tests and benchmark.
+Compare `median_ns_per_iter` across repeated runs. `allocs_per_iter` counts
+heap allocations and `heap_bytes_per_iter` sums the bytes allocated per
+call. Clearing the inline arrays costs time even when both counters say zero.
 
 ## Day 2 · Fulminating Farmland
 

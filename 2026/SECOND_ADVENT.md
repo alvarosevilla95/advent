@@ -37,15 +37,15 @@ already in memory. All 23 answers were checked after each pass.
 
 ## Order of work
 
-1. **Walk through the performance branch.** Start with Dusty Shed and
-   go in order. Compare the teaching version on `master` with
-   `perf/2026-solvers` (initial review revision `a2bac17`). Derive each
-   trick together and record the chapter and demo decisions as we go.
-2. **Curate and integrate.** Keep a clear solution, a verified fast path
-   where it earns its complexity, and any independent oracles or useful
-   fallbacks. Keep experiments that teach a distinct lesson. Let Git
-   preserve incidental iterations. Review the combined changes, rerun
-   tests and the full benchmark, then decide on the merge into `master`.
+1. **Finish one day at a time on `second-advent/2026`.** Compare the
+   teaching version with `perf/2026-solvers` (initial revision `a2bac17`).
+   Derive the trick together, integrate that day's changes, test and
+   benchmark them, polish its app and record the essay and site decisions.
+   Keep a clear solution, useful oracles and fallbacks, and experiments
+   that teach a distinct lesson. Let Git preserve incidental iterations.
+2. **Review the combined result.** Integrate the whole-sequence benchmark
+   after all twelve days. Rerun the suite and check the 23 answers, then
+   decide on the merge into `master`.
 3. **Bring The Long Way In to the browser first.** Use Day 12 to establish
    the visual language and find out what a polished port actually costs.
 4. **Write the chapters.** Turn the notes into essays, link related
@@ -107,7 +107,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Current stop · Day 2.** The ideas below are candidates. Day 12 is the
+**Day 1 complete · Day 2 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -158,13 +158,28 @@ still called `bzero` twice for 8,000 bytes each. The smaller arrays helped
 most on four rows. The last two variants remain experiments. These
 standalone timings use a different harness from the twelve-day run.
 
-**Recommendation.** Keep the map as the teaching solution and fallback,
-and the direct counters for fixed-width input. The original frequency
-properties call the map directly. The four-way tie above exercises the
-fast path and should select the first three arrivals for both rankings.
-Scanning counters in numeric order would pick a different trio.
+**Decision.** Keep the map as the teaching solution and fallback. Use
+[direct counters](day01/direct.blood) for the CLI when the format fits.
+Keep both arrays at `u64` for this edition. The [paired benchmarks](day01/bench.blood)
+use repeatable synthetic fixtures, separate from the real-input results above.
 
-**Site idea.** Use a short [North Pole Express](README.md#north-pole-express)
-recording with a public fixture. Ask readers to predict who wins the tie
-before revealing the ranking. Save sparse sets and component storage
-for the future game.
+**The test that mattered.** The two original properties call the map
+directly. We could have passed thousands of cases with a broken fast path.
+The [new generator](day01/direct_tests.blood) keeps three distinct IDs
+and generates a tail rich in ties. It requires a direct result before
+comparing with the map. Changing `>` to `>=` in the fast path failed on
+seed 0. The reduced case passed again after restoring the strict comparison.
+
+**Essay and showcase.** Start with three containers on the train. A fourth
+arrives carrying a smaller ID. Does it earn a place on either leaderboard?
+Let readers predict the result, then show why the first three keep their
+spots. Follow Blood's insertion-ordered map into the two arrays and finish
+with the cost of clearing them. Credit Blood's [terminal UI library](https://github.com/anomalyco/blood/tree/v0.0.25/pkg/tui)
+for making the same renderer usable in tests and recordings.
+
+Use the [two public recordings](README.md#north-pole-express) on the site.
+Keep the train's mint and gold in the terminal and use the site's crimson
+for the surrounding page. A browser rewrite adds little here. Before
+publication, check playback of ANSI repeat characters, provide a still
+and a text explanation, and offer user-controlled playback. Save sparse
+sets and component storage for the future game.

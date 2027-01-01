@@ -52,9 +52,13 @@ a function can't lend us a view into a local string after it returns.
 | [Checked ID product](day01/solver.blood) | We rank by count and multiply IDs. Ordinary overflow traps. `checked_mul` lets callers handle `std.Overflow` alongside our own `TooFewIds`. |
 | [Bounded collection](bounded.blood) | The owner needs a literal array length in 0.0.25. The insertion algorithm takes a mutable slice, so [the same code works with three or five slots](bounded_tests.blood). |
 | [Solver tests](day01/solver_tests.blood) | `MemFs` lets us exercise the missing-input path. Two properties check conservation and the effect of appending one ID. `verify.compare` checks the rankings against stable sorts. |
-| [Part 1 benchmark](day01/bench.blood) | Keep fixture construction outside the timer. Measure allocations separately from elapsed time. Timings varied too much to attribute a speedup to the compiler upgrade. |
-| [North Pole Express](day01/monitor.blood) | The runtime can draw twice at one timestamp. Advancing by elapsed time keeps playback correct. Linear resources and `defer` make cleanup visible in `main`. |
-| [Monitor tests](day01/monitor_tests.blood) | A virtual clock makes playback and resizing reproducible. An unchanged warm example frame allocated nothing and emitted zero bytes. |
+| [Benchmarks](day01/bench.blood) | Keep fixture construction outside the timer. Measure allocations separately from elapsed time. Timings varied too much to attribute a speedup to the compiler upgrade. |
+| [North Pole Express](day01/monitor/main.blood) | The runtime can draw twice at one timestamp. Advancing by elapsed time keeps playback correct. Linear resources and `defer` make cleanup visible in `main`. |
+| [Monitor tests](day01/monitor/monitor_tests.blood) | A virtual clock makes playback and resizing reproducible. An unchanged warm example frame allocated nothing and emitted zero bytes. |
+
+**Second Advent.** The [direct counters](day01/direct.blood) brought us
+back to insertion order. [Try the four-way tie](README.md#north-pole-express)
+before reading the [measurements](SECOND_ADVENT.md#day-1--dusty-shed).
 
 **The experiment worth remembering.** We deliberately changed the counter
 to add two on a repeat. After switching the generator to `t.vec`, the

@@ -1,0 +1,41 @@
+namespace advent.day01.monitor
+
+// Asciicast v2. Drive the actual renderer with a virtual clock so the
+// recording is repeatable and never depends on a personal input file.
+priv fn record_inventory(input: str, path: str, step: bool) needs { std.sys.Fs }
+    fails { std.sys.IoError, std.Malformed, std.Overflow }
+{
+    let state = inventory(input, step)?
+    let app = tui.TestApp.new<Msg>(80, 24)
+    let cast = b"{\"version\":2,\"width\":80,\"height\":24,\"title\":\"North Pole Express\"}\n".to_vec()
+    let ms = 0u64
+    loop {
+        let bytes = app.draw { mut v => frame(mut state, mut v) }
+        if bytes > 0 {
+            let time = std.text.fmt_f64_fixed(ms.to_f64()/1000.0, 3)
+            cast.push_str("[$time,\"o\",${std.json.encode(app.ansi_str())}]\n")
+        }
+        if state.scanned == state.ids.len() { break }
+        if step {
+            // Give the viewer a moment to predict the fourth arrival.
+            ms += if state.scanned == 3 { 2500 } else { 1500 }
+            let _ = update(mut state, .Step)
+        } else {
+            if ms == 0 { ms += 1200 }
+            app.tick(50_000_000)
+            ms += 50
+        }
+    }
+    let end = std.text.fmt_f64_fixed(ms.to_f64()/1000.0 + 2.0, 3)
+    cast.push_str("[$end,\"o\",\"\"]\n")
+    std.sys.Fs.write(path, cast)?
+}
+
+priv fn record_examples() needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow }
+{
+    std.sys.Fs.make_dir_all(".blood/day01")?
+    record_inventory(advent.day01.example(), ".blood/day01/express.cast", false)?
+    record_inventory(advent.day01.tie_example(), ".blood/day01/ties.cast", true)?
+    std.sys.Stdio.write_out("Wrote .blood/day01/express.cast and .blood/day01/ties.cast\n")?
+}
