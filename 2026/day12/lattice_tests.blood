@@ -101,3 +101,43 @@ test "unknown children, bad boundaries and cycles go through the general solver"
     let cyclic = std.text.from_utf8_slice(bytes)?
     assert solve_puzzle(cyclic)? == reference(cyclic)?
 }
+
+// The two active rooms share all four doors. B takes a four-step
+// detour on the west arm. A has isolated doors at every depth.
+priv fn mixed_rooms(seed: u64) -> str {
+    let input = ""
+    let rng = std.rand.seeded(seed)
+    for name in ["T", "B", "A"] {
+        if name != "T" { input.push("\n\n") }
+        input.push("Room \"$name\":\n\n")
+        for diagram in 0..2u64 {
+            for y in 0..SIDE {
+                for x in 0..SIDE {
+                    let active = name != "A" && (x == 9 || y == 9)
+                    if name == "B" && x >= 3 && x <= 5 && y >= 7 && y <= 9 {
+                        active = y == 7 || x != 4
+                    }
+                    if diagram == 0 {
+                        if active { input.push(if rng.below(2) == 0 { "T" } else { "B" }) }
+                        else { input.push("A") }
+                    } else {
+                        let door = (x == 9 || y == 9) && (x == 0 || y == 0 || x == 18 || y == 18)
+                        let open = active || door || (x % 2 == 1 && y % 2 == 1)
+                        input.push(if open { "." } else { "#" })
+                    }
+                }
+                input.push("\n")
+            }
+            if diagram == 0 { input.push("\n") }
+        }
+    }
+    input
+}
+
+test "mixed recursive paths with unequal lengths agree with heap Dijkstra" {
+    for seed in 1..17u64 {
+        let input = mixed_rooms(seed)
+        let .Some(answer) = lattice_crossing(input)? else { fail InvalidSchematic {} }
+        assert answer == reference(input)?
+    }
+}
