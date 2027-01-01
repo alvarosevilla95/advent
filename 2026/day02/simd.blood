@@ -95,3 +95,38 @@ priv fn reduce_penalties(
     if penalty == INVALID { return part_two_scalar(input)? }
     bytes.len().checked_mul(6)? - penalty.to_u64()
 }
+
+// Each move is previous penalty minus current penalty, plus a lap
+// whenever the current penalty is at least the previous penalty.
+pub fn solve_both(input: [u8]) -> (u64, u64) fails { InvalidInstruction, std.Overflow } {
+    let bytes = program(input)
+    if bytes.len() == 0 { return (0, 0) }
+    // Each lane can count at most 255 complete blocks.
+    if bytes.len() > 1 + 255 * 16 { return reference(input)? }
+    let laps = std.simd.u8x16.splat(0)
+    let maxima = std.simd.u8x16.splat(0)
+    let zero = std.simd.u8x16.splat(0)
+    let unit = std.simd.u8x16.splat(1)
+    let at = 1u64
+    while at + 16 <= bytes.len() {
+        let prev = swizzle_penalties(std.simd.u8x16.load_tail(bytes, at - 1, 'r'))
+        let curr = swizzle_penalties(std.simd.u8x16.load_tail(bytes, at, 'r'))
+        laps = laps + std.simd.u8x16.select(curr >= prev, unit, zero)
+        maxima = std.simd.u8x16.max(maxima, curr)
+        at += 16
+    }
+    let count = 1u64
+    for v in std.simd.u8x16.to_array(laps) { count += v.to_u64() }
+    let penalty = PENALTY_BY_BYTE[bytes[0].to_u64()]
+    for v in std.simd.u8x16.to_array(maxima) { penalty = std.num.max(penalty, v) }
+    let last = PENALTY_BY_BYTE[bytes[at - 1].to_u64()]
+    while at < bytes.len() {
+        let curr = PENALTY_BY_BYTE[bytes[at].to_u64()]
+        penalty = std.num.max(penalty, curr)
+        if curr >= last { count += 1 }
+        last = curr
+        at += 1
+    }
+    if penalty == INVALID { return reference(input)? }
+    (count * 6 - last.to_u64(), bytes.len() * 6 - penalty.to_u64())
+}

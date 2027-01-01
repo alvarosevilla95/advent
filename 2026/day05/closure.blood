@@ -1,0 +1,163 @@
+namespace advent.day05
+
+// Both multiply and append generate displays of the form scale*x + offset.
+@derive(Copy)
+priv struct Producer { scale: u64, offset: u64 }
+
+// Once all x < q are reachable, can we produce q in two presses?
+// The first press must land in [d*q, d*q+d) and still fit on the display.
+priv fn reaches_quotient(producers: [Producer], d: u64, q: u64) -> bool {
+    let base = d * q
+    for p in producers {
+        let delta = (p.scale + p.offset - base % p.scale) % p.scale
+        let value = base + delta
+        if delta < d && value < DISPLAY_COUNT && value >= p.offset &&
+            value - p.offset < p.scale * q { return true }
+    }
+    false
+}
+
+priv fn covers_prefix(producers: [Producer], d: u64, limit: u64) -> bool {
+    let period = 1u64
+    let start = d
+    for p in producers {
+        if p.scale <= d { return false }
+        start = std.num.max(start, p.offset / d + 1)
+        if period <= limit && period % p.scale != 0 { period *= p.scale }
+    }
+    // For q >= start any matching residue gives 0 <= x < q, since
+    // d*q >= offset and d*q + d <= scale*q. Check one common period,
+    // plus the possibly truncated last block and all earlier exceptions.
+    for q in 1..std.num.min(limit, start + period) {
+        if !reaches_quotient(producers, d, q) { return false }
+    }
+    reaches_quotient(producers, d, limit)
+}
+
+// A digit occurs in 10 + 10 - 1 two-digit strings, counting leading zeroes.
+priv struct Substitution {
+    image: [u64; 100]
+    changed: [u64; 19]
+}
+
+priv fn substitution(source: u64, target: u64) -> Substitution {
+    let image: [u64; 100] = [0; 100]
+    let changed: [u64; 19] = [0; 19]
+    let n = 0u64
+    for pair in 0..100u64 {
+        let tens = pair / 10
+        let units = pair % 10
+        image[pair] = 10 * (if tens == source { target } else { tens }) +
+            (if units == source { target } else { units })
+        if image[pair] != pair {
+            changed[n] = pair
+            n += 1
+        }
+    }
+    Substitution { image, changed }
+}
+
+// Treat four-digit displays as rows indexed by the first two digits.
+// Within a row the substitutions commute and are idempotent. Close that
+// row first, then propagate its final contents to strictly later rows.
+priv fn close_rows(mut seen: Vec<u8>, rules: [Substitution], octal: bool) {
+    for row in 10..100u64 {
+        let base = row * 100
+        for i in 0..rules.len() {
+            if rules[i].image[row] != row { continue }
+            for j in 0..rules[i].changed.len() {
+                let suffix = rules[i].changed[j]
+                let dst = base + rules[i].image[suffix]
+                seen[dst] |= seen[base + suffix]
+            }
+        }
+        for i in 0..rules.len() {
+            let dest = 100 * rules[i].image[row]
+            if dest == base { continue }
+            for suffix in 0..100u64 {
+                let dst = dest + rules[i].image[suffix]
+                seen[dst] |= seen[base + suffix]
+            }
+        }
+        // Four octal digits cover exactly 0..4095.
+        if octal && base < 4096 {
+            for v in base..std.num.min(base + 100, 4096) {
+                let dst = (v >> 9) * 1000 + ((v >> 6) & 7) * 100 + ((v >> 3) & 7) * 10 + (v & 7)
+                seen[dst] |= seen[v]
+            }
+        }
+    }
+}
+
+priv fn prefix_closure(buttons: [Button]) -> Option<Vec<u8>> {
+    let producers: Vec<Producer> = []
+    let targets: [u64; 10] = [10; 10]
+    let octal = false
+    let d = DISPLAY_COUNT
+    for button in buttons {
+        match button {
+            .Append(n, scale) => {
+                if scale > DISPLAY_COUNT { return .None }
+                producers.push(Producer { scale, offset: n })
+            }
+            .Multiply(scale) => {
+                if scale > DISPLAY_COUNT { return .None }
+                producers.push(Producer { scale, offset: 0 })
+            }
+            .Divide(n) => {
+                let divisor: u64 = n
+                d = std.num.min(d, divisor)
+            }
+            .Backspace => d = std.num.min(d, 10)
+            .Octal => octal = true
+            .Replace(a, b) => {
+                if a >= b || b > 9 { return .None }
+                if targets[a] != 10 && targets[a] != b { return .None }
+                targets[a] = b
+            }
+            .AppendWide(_) => return .None
+        }
+    }
+    // With d <= 5 the prefix includes 1747, the largest octal conversion
+    // of a three-digit number. No other replacement can widen a number.
+    if d < 2 || d > 5 { return .None }
+    let limit = (DISPLAY_COUNT - 1) / d
+    if !covers_prefix(producers, d, limit) { return .None }
+
+    let rules: Vec<Substitution> = []
+    for source in 0..10u64 {
+        let target = targets[source]
+        if target == 10 { continue }
+        // One substitution must never create a source for another.
+        if targets[target] != 10 { return .None }
+        rules.push(substitution(source, target))
+    }
+
+    let seen = Vec.filled<u8>(DISPLAY_COUNT, 0)
+    for i in 0..=limit { seen[i] = 1 }
+    // Every division lands in the prefix. Since scale > d, every source
+    // whose product fits is also in the prefix, so all these outputs occur.
+    for p in producers {
+        let v = p.offset
+        while v < DISPLAY_COUNT {
+            seen[v] = 1
+            v += p.scale
+        }
+    }
+    close_rows(mut seen, rules, octal)
+    .Some(move seen)
+}
+
+pub fn solve_both(input: str) -> (u64, u64) fails { std.Malformed, std.Overflow, ZeroDivisor } {
+    let buttons = parse_buttons(input)?
+    let one = part_one(buttons)?
+    let .Some(seen) = prefix_closure(buttons) else { return (one, part_two(buttons)?) }
+    let two = 0u64
+    for v in 0..DISPLAY_COUNT { two += v * seen[v].to_u64() }
+    (one, two)
+}
+
+pub fn reference(input: str) -> (u64, u64) fails { std.Malformed, std.Overflow, ZeroDivisor } {
+    let buttons = parse_buttons(input)?
+    (part_one(buttons)?, part_two(buttons)?)
+}

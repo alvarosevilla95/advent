@@ -1,0 +1,51 @@
+namespace advent.day05
+
+priv fn check_closure(input: str) fails { std.Malformed, std.Overflow, ZeroDivisor } {
+    let buttons = parse_buttons(input)?
+    let .Some(seen) = prefix_closure(buttons) else { assert false; return }
+    let expected = reachable_displays(buttons)?
+    for v in 0..DISPLAY_COUNT { assert (seen[v] == 1) == expected.get(v) }
+    assert solve_both(input)? == reference(input)?
+}
+
+test "prefix closure agrees with BFS on every display for each supported divisor" {
+    for d in 2..6u64 {
+        let input = "[/$d] [bksp] [oct] [*7] [0->5] [1->8]"
+        let k = d - 1
+        while k < 10 {
+            input.push(" [$k]")
+            k += d
+        }
+        input.push(" [9]")
+        check_closure(input)?
+    }
+    check_closure("[0] [5] [/5]")?
+    check_closure("[0] [3] [6] [9] [/3] [0->7] [1->7] [1->7] [oct]")?
+}
+
+test "the quotient proof needs a smaller source and a representable last display" {
+    // Multiplying one by three, then halving, gives one again. That
+    // circular witness cannot prove one is reachable from zero.
+    assert !reaches_quotient([Producer { scale: 3, offset: 0 }], 2, 1)
+    // Appended digits 0, 3, 6 and 8 cover every full block of three.
+    // The last quotient needs 9999 exactly, since 10000 cannot be displayed.
+    let producers = [
+        Producer { scale: 10, offset: 0 }, Producer { scale: 10, offset: 3 },
+        Producer { scale: 10, offset: 6 }, Producer { scale: 10, offset: 8 },
+    ]
+    for q in 1..3333u64 { assert reaches_quotient(producers, 3, q) }
+    assert !reaches_quotient(producers, 3, 3333)
+    assert !covers_prefix(producers, 3, 3333)
+}
+
+test "unsupported buttons and dependent replacements retain BFS behavior" {
+    for input in [
+        example(), "[*0] [5] [/2]", "[*3] [/2] [*4] [*5]", "[9] [/1]",
+        "[0] [5] [/5] [0->1] [1->4]", "[0] [5] [/5] [0->1] [0->8]",
+        "[0] [5] [/5] [5->3]", "[0] [5] [/5] [10->2]", "[12345] [/2]",
+    ] {
+        let buttons = parse_buttons(input)?
+        assert prefix_closure(buttons) is .None
+        assert solve_both(input)? == reference(input)?
+    }
+}

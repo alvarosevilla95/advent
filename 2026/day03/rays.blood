@@ -1,0 +1,82 @@
+namespace advent.day03
+
+// Limit the ray tables to roughly 8 MiB. Larger maps keep the sparse pair scan.
+priv const MAX_RAY_SIDE: u64 = 512
+
+priv fn count_by_pairs(forest: std.BitMatrix) -> (u64, u64) {
+    (count_squares(forest), count_all_squares(forest))
+}
+
+pub fn reference(input: str) -> (u64, u64) fails { std.Malformed, InvalidMap, std.Overflow } {
+    count_by_pairs(parse(input)?)
+}
+
+// For a top vertex (x, y) and side (dx, dy), the three remaining corners are
+// dx steps right of (x, y+dy), down from (x-dy, y) and down-right of (x-dy, y+dy).
+// Each word tests 64 choices of dx. Consecutive words advance dy by one.
+priv fn count_intersections(right: [u64], down: [u64], diagonal: [u64]) -> u64 {
+    let n = std.num.min(right.len(), std.num.min(down.len(), diagonal.len()))
+    let total = 0u64
+    for i in 0..n { total += (right[i] & down[i] & diagonal[i]).popcount() }
+    total
+}
+
+pub fn solve_both(input: str) -> (u64, u64) fails { InvalidMap, std.Overflow } {
+    let rows = std.text.lines_views(input)
+    if rows.len() == 0 || rows[0].len() == 0 { fail InvalidMap { row: 0, col: 0 } }
+    let width = rows[0].len()
+    let height = rows.len()
+    if width > MAX_RAY_SIDE || height > MAX_RAY_SIDE { return count_by_pairs(parse(input)?) }
+
+    // Bit k records a tree k cells along a ray. Increasing dy moves the three
+    // origins down, left and down-left, so use columns, reversed rows and
+    // anti-diagonals respectively to keep each inner scan contiguous.
+    let size = width * height
+    let right = Vec.filled<u64>(size, 0)
+    let down = Vec.filled<u64>(size + width, 0)
+    let diagonal = Vec.filled<u64>((width + height - 1) * height, 0)
+    let trees: Vec<(u64, u64)> = []
+    for j in 0..height {
+        let y = height - 1 - j
+        let row = rows[y]
+        // The reference parser reports the first error in normal reading order.
+        if row.len() != width { return count_by_pairs(parse(input)?) }
+        let horizontal = 0u64
+        for i in 0..width {
+            let x = width - 1 - i
+            let byte = row.byte(x)
+            let bit = as_bit(byte == '#')
+            horizontal = bit | (horizontal << 1)
+            right[x * height + y] = horizontal
+            let vertical = y * width + i
+            down[vertical] = bit | (down[vertical + width] << 1)
+            let index = (x + y) * height + y
+            diagonal[index] = if i == 0 || j == 0 {
+                bit
+            } else {
+                bit | (diagonal[index + 2 * height + 1] << 1)
+            }
+            if byte == '.' { continue }
+            if byte != '#' { return count_by_pairs(parse(input)?) }
+            trees.push((x, y))
+        }
+    }
+
+    let aligned = 0u64
+    let all = 0u64
+    for (x, y) in trees {
+        let dx = 1u64
+        while x + dx < width && y + dx < height {
+            // dy ranges from zero through min(x, height-1-y-dx). Rays end
+            // in zeroes so a partial final word cannot add a spurious match.
+            let n = std.num.min(x + 1, height - y - dx)
+            let b = (x + dx) * height + y
+            let d = (y + dx) * width + (width - 1 - x)
+            let c = (x + y + 2 * dx) * height + y + dx
+            aligned += (right[b] & down[d] & diagonal[c]).popcount()
+            all += count_intersections(right[b..b + n], down[d..d + n], diagonal[c..c + n])
+            dx += 64
+        }
+    }
+    (aligned, all)
+}

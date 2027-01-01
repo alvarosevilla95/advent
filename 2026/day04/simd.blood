@@ -1,0 +1,180 @@
+namespace advent.day04
+
+// Screen 16 candidate periods at once against the first 80 stripes.
+// One disagreement rules out a period. Survivors need a full check.
+priv fn joined_cost(bytes: [u8]) -> u64 {
+    let period = 1u64
+    let unknown = std.simd.u8x16.splat('?')
+    let yes = std.simd.u8x16.splat(1)
+    let no = std.simd.u8x16.splat(0)
+    while period + 96 <= bytes.len() {
+        let viable = yes
+        for i in 0..80u64 {
+            let stripe = bytes[i]
+            if stripe == '?' { continue }
+            let shifted = std.simd.u8x16.load(bytes, period + i)
+            let same = std.simd.u8x16.select(shifted == stripe, yes, no)
+            viable &= std.simd.u8x16.select(shifted == unknown, yes, same)
+            if std.simd.boolx16.all(viable == no) { break }
+        }
+        if !std.simd.boolx16.all(viable == no) {
+            let lanes = std.simd.u8x16.to_array(viable)
+            for j in 0..16u64 {
+                if lanes[j] != 0 && fits_vector(bytes, period + j) { return period + j }
+            }
+        }
+        period += 16
+    }
+    while period < bytes.len() {
+        if PeriodCheck.fits<Strided>(bytes, period) { return period }
+        period += 1
+    }
+    bytes.len()
+}
+
+// Each lane remembers the first known colour of a slot across all repeats.
+// Overlap the last group to avoid looking beyond the end of a period.
+priv fn fits_vector(bytes: [u8], period: u64) -> bool {
+    if period < 16 { return PeriodCheck.fits<Strided>(bytes, period) }
+    let start = 0u64
+    loop {
+        let base = std.num.min(start, period - 16)
+        let expected = std.simd.u8x16.load(bytes, base)
+        let at = base + period
+        while at < bytes.len() {
+            let next = std.simd.u8x16.load_tail(bytes, at, '?')
+            expected = std.simd.u8x16.select(expected == '?', next, expected)
+            let actual = std.simd.u8x16.select(next == '?', expected, next)
+            if !std.simd.boolx16.all(actual == expected) { return false }
+            at += period
+        }
+        if base == period - 16 { break }
+        start += 16
+    }
+    true
+}
+
+// Bits 1..4 select distinct slots for these ASCII characters. Checking
+// the full byte against its slot rejects other characters that alias it.
+priv const ALPHABET: str = "roygbv?\n"
+priv const EXPECTED: [u8; 16] = expected_bytes()
+
+priv fn expected_bytes() -> [u8; 16] {
+    let table = [255u8; 16]
+    for i in 0..ALPHABET.len() {
+        let byte = ALPHABET.byte(i)
+        let slot = ((byte >> 1) & 15).to_u64()
+        assert table[slot] == 255
+        table[slot] = byte
+    }
+    table
+}
+
+// Different known colours a distance d apart rule out all periods
+// dividing d. Bit p-1 represents period p.
+priv const DIVISORS: [u8; 8] = divisor_masks()
+
+priv fn divisor_masks() -> [u8; 8] {
+    let masks = [0u8; 8]
+    for d in 1..8u64 {
+        for p in 1..=d {
+            if d % p == 0 { masks[d] |= 1u8 << (p - 1).to_u8() }
+        }
+    }
+    masks
+}
+
+// All six colours sort after '?'. A wildcard skips this comparison.
+// A newline prevents this and every more distant comparison in the lane.
+@inline(always)
+priv fn conflicts(block: simd<u8, 16>, earlier: simd<u8, 16>, mut active: simd<u8, 16>) -> simd<u8, 16> {
+    let zero = std.simd.u8x16.splat(0)
+    active = std.simd.u8x16.select(earlier == '\n', zero, active)
+    let different = std.simd.u8x16.select(block == earlier, zero, active)
+    std.simd.u8x16.select(earlier > '?', different, zero)
+}
+
+pub fn solve_both(input: str) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
+    let bytes: [u8] = input
+    if bytes.len() < 16 || bytes[bytes.len() - 1] != '\n' { return solve(input)? }
+    let joined = Vec.filled<u8>(bytes.len() + 16, 0)
+    let used = 0u64
+    let at = 0u64
+    let total = 0u64
+    let zero = std.simd.u8x16.splat(0)
+    let ones = std.simd.u8x16.splat(255)
+    let prev = std.simd.u8x16.splat('\n')
+    let invalid = zero
+    let prev_span1 = zero
+    let prev_span2 = zero
+    let prev_span4 = zero
+    let prev_mask1 = zero
+    let prev_mask2 = zero
+    let prev_mask4 = zero
+    let prev_mask8 = zero
+    while at < bytes.len() {
+        let block = std.simd.u8x16.load_tail(bytes, at, '?')
+        let slots = (block >> 1u8) & 15u8
+        invalid |= block ^ std.simd.u8x16.swizzle(std.simd.u8x16.from_array(EXPECTED), slots)
+
+        // Consecutive stores overlap where newlines were removed. The
+        // last store includes padding, which we drop before Part 2.
+        let keep = block != '\n'
+        let compact = std.simd.u8x16.compress(block, keep)
+        let packed = std.simd.u8x16.to_array(compact)
+        for j in 0..16u64 { joined[used + j] = packed[j] }
+        used += std.simd.boolx16.bitmask(keep).popcount().to_u64()
+
+        // Constant shifts compare each stripe with the preceding seven,
+        // including stripes from the end of the previous vector.
+        let active = std.simd.u8x16.select(block > '?', ones, zero)
+        let previous = std.simd.u8x16.alignr(prev, block, 15)
+        let mask1 = conflicts(block, previous, mut active) & DIVISORS[1]
+        mask1 |= conflicts(block, std.simd.u8x16.alignr(prev, block, 14), mut active) & DIVISORS[2]
+        mask1 |= conflicts(block, std.simd.u8x16.alignr(prev, block, 13), mut active) & DIVISORS[3]
+        mask1 |= conflicts(block, std.simd.u8x16.alignr(prev, block, 12), mut active) & DIVISORS[4]
+        mask1 |= conflicts(block, std.simd.u8x16.alignr(prev, block, 11), mut active) & DIVISORS[5]
+        mask1 |= conflicts(block, std.simd.u8x16.alignr(prev, block, 10), mut active) & DIVISORS[6]
+        mask1 |= conflicts(block, std.simd.u8x16.alignr(prev, block, 9), mut active) & DIVISORS[7]
+
+        // Prefix OR within each row. A span of k bytes inherits conflicts
+        // from the previous k only when the span contains no newline.
+        let span1 = std.simd.u8x16.select(keep, ones, zero)
+        let span2 = span1 & std.simd.u8x16.alignr(prev_span1, span1, 15)
+        let mask2 = mask1 | (span1 & std.simd.u8x16.alignr(prev_mask1, mask1, 15))
+        let span4 = span2 & std.simd.u8x16.alignr(prev_span2, span2, 14)
+        let mask4 = mask2 | (span2 & std.simd.u8x16.alignr(prev_mask2, mask2, 14))
+        let span8 = span4 & std.simd.u8x16.alignr(prev_span4, span4, 12)
+        let mask8 = mask4 | (span4 & std.simd.u8x16.alignr(prev_mask4, mask4, 12))
+
+        // The scalar parser handles empty rows, more than eight stripes,
+        // CRLF and invalid bytes, preserving its row and column diagnostics.
+        let newline = std.simd.u8x16.select(keep, zero, ones)
+        invalid |= std.simd.u8x16.select(previous == '\n', newline, zero)
+        let before = std.simd.u8x16.alignr(prev, block, 8)
+        let wide = std.simd.u8x16.select(before == '\n', zero, span8)
+        if at + 16 > bytes.len() {
+            let pos = std.simd.u8x16.from_array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+            wide = std.simd.u8x16.select(pos < (bytes.len() - at).to_u8(), wide, zero)
+        }
+        invalid |= wide
+
+        // Adding one flips all trailing ones and the first zero, so the
+        // changed bit count is the first allowed period. Only LF lanes count.
+        let ends = std.simd.u8x16.alignr(prev_mask8, mask8, 15)
+        let cost = std.simd.u8x16.popcount(ends ^ (ends + 1u8))
+        total += std.simd.u8x16.reduce_add(cost & newline).to_u64()
+        prev = block
+        prev_span1 = span1
+        prev_span2 = span2
+        prev_span4 = span4
+        prev_mask1 = mask1
+        prev_mask2 = mask2
+        prev_mask4 = mask4
+        prev_mask8 = mask8
+        at += 16
+    }
+    if !std.simd.boolx16.all(invalid == zero) { return solve(input)? }
+    let padding = at - bytes.len()
+    (total, joined_cost(joined.view_of()[..used - padding]))
+}

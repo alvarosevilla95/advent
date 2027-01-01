@@ -65,9 +65,10 @@ test "an even square has no unique centre" {
 test "shuffled wires preserve the centre and coordinates of a labelled square" (seed: u64, mut t: std.Tape) {
     let side = 3 + 2 * t.pick(4)
     let ids: Vec<u64> = []
+    let spacing = if t.bool() { 20u64 } else { 1000000000u64 }
     for i in 0..side * side {
         // Disjoint ranges keep labels unique even when every draw shrinks to zero.
-        ids.push(4 + i * 1000000000 + t.pick(1000000000))
+        ids.push(4 + i * spacing + t.pick(spacing))
         ids.swap(i, t.pick(i + 1))
     }
     // Fix three corners before shuffling the wires. Their world coordinates
@@ -95,4 +96,6 @@ test "shuffled wires preserve the centre and coordinates of a labelled square" (
     let target = t.pick(ids.len())
     let expected = point(x + (target % side).to_i64(), y + (target / side).to_i64())
     assert part_two(grid, anchors, ids[target])? == expected
+    let (centre, a, b) = solve_grid(manual, anchors, ids[target])?
+    assert centre == ids[ids.len() / 2] && point(a, b) == expected
 }

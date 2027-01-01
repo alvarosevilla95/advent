@@ -16,8 +16,6 @@ pub fn main()
 {
     let path = "inputs/day3.txt"
     let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
-    let forest = parse(input)?
-    let one = count_squares(forest)
-    let two = count_all_squares(forest)
+    let (one, two) = solve_both(input)?
     std.sys.Stdio.write_out("$one\n$two\n")?
 }

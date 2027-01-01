@@ -33,3 +33,46 @@ priv fn part_two(request: advent.day08.model.Request) -> str fails { std.Overflo
     }
     password
 }
+
+pub fn reference(input: str) -> (str, str) fails { std.Malformed, std.Overflow, advent.day08.model.InvalidRequest } {
+    let request = advent.day08.model.parse(input)?
+    (part_one(request)?, part_two(request)?)
+}
+
+// Trace a contiguous run backwards until it crosses a step boundary.
+priv fn emit_range(seed: [u8], first: u64, length: u64, backwards: bool, mut out: str) fails { std.Overflow } {
+    let p = first
+    let remaining = length
+    while remaining > 0 {
+        let n = 0u64
+        if p <= seed.len() {
+            n = std.num.min(remaining, if backwards { p } else { seed.len() - p + 1 })
+            for i in 0..n {
+                let pos = if backwards { p - i } else { p + i }
+                out.push_byte(seed[pos - 1])
+            }
+        } else {
+            let d = p - seed.len()
+            let step = step_at(d)?
+            let tail = step * (step + 1) / 2 - d
+            n = std.num.min(remaining, if backwards { step - tail } else { tail + 1 })
+            emit_range(seed, step + tail, n, !backwards, mut out)?
+        }
+        remaining -= n
+        if remaining > 0 { p = if backwards { p - n } else { p + n } }
+    }
+}
+
+pub fn solve_both(input: str) -> (str, str) fails { std.Malformed, std.Overflow, advent.day08.model.InvalidRequest } {
+    let request = advent.day08.model.parse(input)?
+    let len = request.end - request.offset
+    let end = request.end.checked_add(SHIFT)?
+    if len == 0 { return ("", "") }
+    // A run can end beyond the largest supported lookup even when it starts inside.
+    if end > request.seed.len() && end - request.seed.len() > (1u64 << 61) { fail std.Overflow {} }
+    let one = ""
+    let two = ""
+    emit_range(request.seed, request.offset + 1, len, false, mut one)?
+    emit_range(request.seed, request.offset + 1 + SHIFT, len, false, mut two)?
+    (move one, move two)
+}

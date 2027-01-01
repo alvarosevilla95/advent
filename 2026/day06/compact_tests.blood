@@ -1,0 +1,17 @@
+namespace advent.day06
+
+test "both parts from two distances" {
+    let (one, x, y) = solve_grid(example(), example_anchors(), 7)?
+    assert one == 6 && x == 12 && y == 22
+}
+
+test "direct indexing falls back to the map for duplicate wires and large labels" {
+    let anchors = example_anchors()
+    assert compact_grid(example(), anchors, 7)? == (6, 12, 22)
+    for s in ["7-8,8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3",
+        "7-4096\n6-9,4096\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n4096-3"] {
+        let quick: Option<(u64, i64, i64)> = try compact_grid(s, anchors, 7)
+        assert quick is .None
+        assert solve_grid(s, anchors, 7)? == (6, 12, 22)
+    }
+}

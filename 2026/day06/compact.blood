@@ -1,0 +1,152 @@
+namespace advent.day06
+
+// Index by the label itself. Label zero is the sentinel for unused edges.
+priv fn flood(edges: [[u16; 4]], start: u64, mut dist: [u16], mut queue: [u16]) -> u64 {
+    let head = 0u64
+    let tail = 1u64
+    queue[0] = start.to_u16()
+    // Zero is never enqueued, so queue[tail] always has a spare slot.
+    dist[0] = 1
+    dist[start] = 1
+    while head < tail {
+        let p = queue[head].to_u64()
+        head += 1
+        let level = dist[p] + 1
+        for id in edges[p] {
+            let i = id.to_u64()
+            let old = dist[i]
+            queue[tail] = id
+            dist[i] = if old == 0 { level } else { old }
+            tail += if old == 0 { 1 } else { 0 }
+        }
+    }
+    tail
+}
+
+// The compact adjacency list also represents unused labels. Verify that
+// the distances describe every cell exactly once and every wire joins
+// adjacent cells before using the shortcut for the centre.
+priv fn compact_position(left: [u16], right: [u16], span: i64, id: u64) -> Point fails { InvalidGrid } {
+    if left[id] == 0 || right[id] == 0 { fail InvalidGrid {} }
+    let a = left[id].to_i64() - 1
+    let b = right[id].to_i64() - 1
+    let twice_x = a - b + span
+    if twice_x % 2 != 0 { fail InvalidGrid {} }
+    let x = twice_x / 2
+    let y = a - x
+    if x < 0 || x > span || y < 0 || y > span { fail InvalidGrid {} }
+    point(x, y)
+}
+
+priv fn compact_grid(input: [u8], world: [Point; 3], target: u64) -> (u64, i64, i64) fails { InvalidGrid } {
+    let edges = [[0u16; 4]; 2048]
+    let degree = [0u8; 2048]
+    let from = 0u64
+    let at = 0u64
+    if target >= 2048 || target == 0 { fail InvalidGrid {} }
+    while at < input.len() {
+        let x = 0u64
+        while at < input.len() {
+            let b = input[at]
+            if b < '0' || b > '9' { break }
+            x = x * 10 + (b - '0').to_u64()
+            if x >= 2048 { fail InvalidGrid {} }
+            at += 1
+        }
+        if x == 0 { fail InvalidGrid {} }
+        let sep = if at < input.len() { input[at] } else { '\n' }
+        at += 1
+        if from == 0 {
+            if sep != '-' { fail InvalidGrid {} }
+            from = x
+        } else {
+            if x == from || degree[from] == 4 || degree[x] == 4 { fail InvalidGrid {} }
+            // The map parser accepts duplicate wires and deduplicates them.
+            for id in edges[from] {
+                if id.to_u64() == x { fail InvalidGrid {} }
+            }
+            edges[from][degree[from].to_u64()] = x.to_u16()
+            edges[x][degree[x].to_u64()] = from.to_u16()
+            degree[from] += 1
+            degree[x] += 1
+            if sep == '\n' { from = 0 } else if sep != ',' { fail InvalidGrid {} }
+        }
+    }
+    if from != 0 { fail InvalidGrid {} }
+    let corner = [0u64; 4]
+    let count = 0u64
+    let size = 0u64
+    for i in 1..2048u64 {
+        if degree[i] == 2 {
+            if count == 4 { fail InvalidGrid {} }
+            corner[count] = i
+            count += 1
+        }
+        size += if degree[i] > 0 { 1 } else { 0 }
+    }
+    if count != 4 || size % 2 == 0 { fail InvalidGrid {} }
+    let left = [0u16; 2048]
+    let right = [0u16; 2048]
+    let queue = [0u16; 2048]
+    if flood(edges, corner[0], mut left, mut queue) != size { fail InvalidGrid {} }
+    let other = corner[1]
+    for i in 2..4u64 {
+        if left[corner[i]] < left[other] { other = corner[i] }
+    }
+    // Distances are stored plus one, so the distance to an adjacent
+    // corner gives the side length directly.
+    let side = left[other].to_u64()
+    if side * side != size { fail InvalidGrid {} }
+    let span = side.to_i64() - 1
+    let _ = flood(edges, other, mut right, mut queue)
+    let occupied = [false; 2048]
+    let centre = 0u64
+    for i in 1..2048u64 {
+        if degree[i] == 0 { continue }
+        let p = compact_position(left, right, span, i)?
+        let index = p.y.to_u64() * side + p.x.to_u64()
+        if occupied[index] { fail InvalidGrid {} }
+        occupied[index] = true
+        let horizontal = if p.x == 0 || p.x == span { 1u8 } else { 2u8 }
+        let vertical = if p.y == 0 || p.y == span { 1u8 } else { 2u8 }
+        if degree[i] != horizontal + vertical { fail InvalidGrid {} }
+        // In a bipartite graph both BFS distances change by one on
+        // every edge. The inverse transform then gives a unit grid edge.
+        for id in edges[i] {
+            if id != 0 && left[id.to_u64()] == left[i] { fail InvalidGrid {} }
+        }
+        if left[i].to_u64() == side && left[i] == right[i] { centre = i }
+    }
+    let anchors = [
+        compact_position(left, right, span, 1)?,
+        compact_position(left, right, span, 2)?,
+        compact_position(left, right, span, 3)?,
+    ]
+    let p = apply(orient(anchors, world)?, compact_position(left, right, span, target)?)
+    (centre, p.x, p.y)
+}
+
+priv fn map_solution(input: str, world: [Point; 3], target: u64) -> (u64, i64, i64)
+    fails { std.Malformed, std.Overflow, InvalidGrid }
+{
+    let grid = parse(input)?
+    let one = part_one(grid)?
+    let two = part_two(grid, world, target)?
+    (one, two.x, two.y)
+}
+
+priv fn solve_grid(input: str, world: [Point; 3], target: u64) -> (u64, i64, i64)
+    fails { std.Malformed, std.Overflow, InvalidGrid }
+{
+    try { compact_grid(input, world, target)? } catch {
+        InvalidGrid {} => map_solution(input, world, target)?
+    }
+}
+
+pub fn reference(input: str) -> (u64, i64, i64) fails { std.Malformed, std.Overflow, InvalidGrid } {
+    map_solution(input, real_anchors(), 2026)?
+}
+
+pub fn solve_both(input: str) -> (u64, i64, i64) fails { std.Malformed, std.Overflow, InvalidGrid } {
+    solve_grid(input, real_anchors(), 2026)?
+}

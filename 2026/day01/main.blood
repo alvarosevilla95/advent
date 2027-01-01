@@ -35,8 +35,6 @@ pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, std.Overflow, TooFewIds }
 {
-    let counts = frequencies(read_input()?)?
-    let one = part_one(counts)?
-    let two = part_two(counts)?
+    let (one, two) = solve_both(read_input()?)?
     std.sys.Stdio.write_out("$one\n$two\n")?
 }

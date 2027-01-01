@@ -62,7 +62,7 @@ test "asking for more letters preserves every earlier byte" (seed: u64, mut t: s
 }
 
 // Follow the puzzle literally. Finish each reversal before trimming the result.
-priv fn reference(seed: [u8], end: u64) -> Vec<u8> {
+priv fn reference_prefix(seed: [u8], end: u64) -> Vec<u8> {
     let buf = seed.to_vec()
     let n: u64 = 1
     while buf.len() < end {
@@ -81,11 +81,35 @@ test "indexed copying agrees with reversing whole blocks" (seed: u64, mut t: std
     let letters = draw_seed(mut t)
     let end = t.pick(257)
     let actual = prefix(letters, end)
-    let expected = reference(letters, end)
+    let expected = reference_prefix(letters, end)
     if actual != expected {
         let input = std.text.from_utf8_slice(letters.view_of())?
         let want = std.text.from_utf8_slice(expected.view_of())?
         let got = std.text.from_utf8_slice(actual.view_of())?
         std.test.fail_msg("Seed $input, length $end, expected $want, got $got")
     }
+}
+
+test "reversed runs split across step boundaries" {
+    for seed in ["ab", "abcdef", "abcdefghij"] {
+        for start in 1..140u64 {
+            for length in [0u64, 1, 4, 16, 45] {
+                let s = "Seed: $seed\nPassword start: $start\nPassword length: $length\n"
+                assert solve_both(s)? == reference(s)?
+            }
+        }
+    }
+}
+
+test "a run cannot straddle the last supported shifted position" {
+    let start = (1u64 << 61) + 2 - SHIFT
+    let input = "Seed: ab\nPassword start: $start\nPassword length: 2"
+    let overflow = try {
+        let _ = solve_both(input)?
+        false
+    } catch {
+        std.Overflow {} => true
+        _ => ?
+    }
+    assert overflow
 }

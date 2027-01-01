@@ -109,3 +109,9 @@ test "both rankings agree with full stable sorts" {
 test "benchmark input has a known answer" {
     assert solve_part_one(benchmark_input())? == 101 * 233 * 499
 }
+
+test "direct counters preserve first seen order and support variable width fallback" {
+    for input in [example(), "109\n200\n105\n900\n105\n", "101\n987\n405\n560\n", "1000\n222\n444\n", "789\r\n123\r\n456"] {
+        assert solve_both(input)? == reference(input)?
+    }
+}

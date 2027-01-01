@@ -1,0 +1,67 @@
+namespace advent.day04
+
+test "all short rows of three colours and wildcards match the strided solver" {
+    // Surround each row with enough stripes to exercise the vector path.
+    for n in 1..9u64 {
+        let row = Vec.filled<u8>(n, '?')
+        for bits in 0..(1u64 << (2 * n)) {
+            for i in 0..n { row[i] = "rg?b".byte((bits >> (2 * i)) & 3) }
+            let text = std.text.from_utf8_slice(row)?
+            let input = "r?y?b?v?\n$text\nb?b?g?r?\n"
+            assert solve_both(input)? == reference(input)?
+        }
+    }
+}
+
+test "SIMD period candidates keep wildcard matches" {
+    for period in 1..120u64 {
+        let input = ""
+        for i in 0..320u64 {
+            let j = i % period
+            input.push_byte(if (i * 37 + period) % 11 < 6 { '?' } else { "roygbv".byte((j * j + j / 3) % 6) })
+            if i % 8 == 7 { input.push("\n") }
+        }
+        assert solve_both(input)? == reference(input)?
+    }
+}
+
+test "segmented scan agrees across offsets, lengths and partial vectors" {
+    let rng = std.rand.seeded(42)
+    for offset in 0..16u64 {
+        for tail in 0..16u64 {
+            let input = ""
+            for _ in 0..offset { input.push("r?\n") }
+            for i in 0..40u64 {
+                let size = 1 + (i + tail) % 8
+                for _ in 0..size { input.push_byte("roygbv????".byte(rng.below(10))) }
+                input.push_byte('\n')
+            }
+            for _ in 0..tail { input.push("??\n") }
+            assert solve_both(input)? == reference(input)?
+        }
+    }
+}
+
+test "longer rows, CRLF and missing final line breaks use scalar semantics" {
+    for input in [example(), "rbg\nroygbv??r\n??\ng\n", "roygbv\r\n?????\r\no\r\n", "??????\nroygbv\nrrr"] {
+        assert solve_both(input)? == reference(input)?
+    }
+}
+
+test "empty rows and invalid bytes preserve the parser's row and column" {
+    for (input, y, x) in [
+        ("royg\n?b??\nrbbcc\n", 2u64, 3u64),
+        ("royg\n?b??\n\nrbbr\n", 2, 0),
+        ("\nroyg\n?b??\nrbb\n", 0, 0),
+        ("roygbv??\nroygbv\n\n", 2, 0),
+    ] {
+        let rejected = try {
+            let _ = solve_both(input)?
+            false
+        } catch {
+            InvalidBarcode { row, col } => row == y && col == x
+            _ => ?
+        }
+        assert rejected
+    }
+}

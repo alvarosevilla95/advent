@@ -52,3 +52,42 @@ priv fn part_two(counts: Map<u64, u64>) -> u64 fails { std.Overflow, TooFewIds }
     let least = least_common(counts)
     id_product(least.view_of())?
 }
+
+pub fn reference(input: str) -> (u64, u64) fails { std.Malformed, std.Overflow, TooFewIds } {
+    let counts = frequencies(input)?
+    (part_one(counts)?, part_two(counts)?)
+}
+
+// Three decimal digits followed by LF allow direct indexing. Remember the
+// first occurrence of each ID to preserve the tie order of the map.
+pub fn solve_both(input: str) -> (u64, u64) fails { std.Malformed, std.Overflow, TooFewIds } {
+    if input.len() % 4 != 0 { return reference(input)? }
+    let counts: [u64; 1000] = [0; 1000]
+    let order: [u64; 1000] = [0; 1000]
+    let distinct = 0u64
+    let i = 0u64
+    while i < input.len() {
+        let a = input.byte(i)
+        let b = input.byte(i + 1)
+        let c = input.byte(i + 2)
+        if a < '0' || a > '9' || b < '0' || b > '9' || c < '0' || c > '9' || input.byte(i + 3) != '\n' {
+            return reference(input)?
+        }
+        let id = 100 * (a - '0').to_u64() + 10 * (b - '0').to_u64() + (c - '0').to_u64()
+        if counts[id] == 0 {
+            order[distinct] = id
+            distinct += 1
+        }
+        counts[id] += 1
+        i += 4
+    }
+    let most = advent.BoundedVec3.new((0u64, 0u64))
+    let least = advent.BoundedVec3.new((0u64, 0u64))
+    for j in 0..distinct {
+        let id = order[j]
+        let pair = (id, counts[id])
+        most.insert_top_k(pair) { a, b => a.1 > b.1 }
+        least.insert_top_k(pair) { a, b => a.1 < b.1 }
+    }
+    (id_product(most.view_of())?, id_product(least.view_of())?)
+}

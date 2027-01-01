@@ -80,3 +80,7 @@ priv fn solve(input: str) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
     let two: u64 = minimum_cost(joined.view())
     (total, two)
 }
+
+pub fn reference(input: str) -> (u64, u64) fails { std.Malformed, InvalidBarcode, std.Overflow } {
+    solve(input)?
+}

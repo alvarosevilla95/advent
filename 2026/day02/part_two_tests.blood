@@ -21,7 +21,7 @@ test "the rearranged programs follow the greedy rule" {
     check_rearrangement("", 0)?
     check_rearrangement("r\r\n", 6)?
     check_rearrangement("o\n", 1)?
-    assert solve("obbvb")? == (16, 25)
+    assert solve_both("obbvb")? == (16, 25)
 }
 
 // Apply the puzzle rule literally. Scan all six destinations on every move

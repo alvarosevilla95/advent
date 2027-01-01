@@ -1,0 +1,176 @@
+namespace advent.day07
+
+// Six capital letters fit in the high 48 bits. The low 16 hold a dense
+// column index. Keep the table at most half full so probing always ends.
+priv const NAME_LIMIT: u64 = 2048
+priv const TABLE_SIZE: u64 = 2 * NAME_LIMIT
+
+priv struct PackedNames {
+    slots: Vec<u64>
+    count: u64
+}
+
+priv fn new_packed_names() -> PackedNames {
+    PackedNames { slots: Vec.filled<u64>(TABLE_SIZE, 0), count: 0 }
+}
+
+// Any input outside this grammar goes to the general parser, which
+// reports the original errors and accepts longer names and coordinates.
+priv struct UnsupportedRule {}
+
+priv fn packed_name(bytes: [u8], mut at: u64, mut names: PackedNames) -> u64 fails { UnsupportedRule } {
+    let key = 0u64
+    let start = at
+    while at < bytes.len() {
+        let b = bytes[at]
+        if b < 'A' || b > 'Z' { break }
+        if at - start == 6 { fail UnsupportedRule {} }
+        key = (key << 8) | b.to_u64()
+        at += 1
+    }
+    if at == start { fail UnsupportedRule {} }
+
+    let slot = key.wrapping_mul(0x9e3779b97f4a7c15u64) >> 52
+    loop {
+        let entry = names.slots[slot]
+        if entry == 0 {
+            if names.count == NAME_LIMIT { fail UnsupportedRule {} }
+            let id = names.count
+            names.count += 1
+            names.slots[slot] = (key << 16) | id
+            return id
+        }
+        if entry >> 16 == key { return entry & 0xffff }
+        slot = (slot + 1) & (TABLE_SIZE - 1)
+    }
+}
+
+priv fn packed_number(bytes: [u8], mut at: u64) -> i64 fails { UnsupportedRule } {
+    if at >= bytes.len() { fail UnsupportedRule {} }
+    let sign = bytes[at]
+    if sign == '+' || sign == '-' { at += 1 }
+    let start = at
+    let num = 0i64
+    while at < bytes.len() {
+        let b = bytes[at]
+        if b < '0' || b > '9' { break }
+        if at - start == 9 { fail UnsupportedRule {} }
+        num = num * 10 + (b - '0').to_i64()
+        at += 1
+    }
+    if at == start { fail UnsupportedRule {} }
+    if sign == '-' { -num } else { num }
+}
+
+// Retain the written order of names so the same three terms also encode
+// the instruction for Part 1. Repeated names need coefficient merging,
+// which the general solver already handles.
+priv fn packed_equation(bytes: [u8], mut at: u64, mut names: PackedNames) -> Equation fails { UnsupportedRule } {
+    let id = packed_name(bytes, mut at, mut names)?
+    if !std.bytes.starts_with(bytes[at..], " is ") { fail UnsupportedRule {} }
+    at += 4
+    let row = Equation { terms: [Term { id: 0, coeff: 0 }; 3], rhs: Point { x: 0, y: 0 } }
+    if std.bytes.starts_with(bytes[at..], "between ") {
+        at += 8
+        let a = packed_name(bytes, mut at, mut names)?
+        if !std.bytes.starts_with(bytes[at..], " and ") { fail UnsupportedRule {} }
+        at += 5
+        let b = packed_name(bytes, mut at, mut names)?
+        if a == id || b == id || a == b { fail UnsupportedRule {} }
+        row.terms = [Term { id, coeff: 2 }, Term { id: a, coeff: -1 }, Term { id: b, coeff: -1 }]
+    } else {
+        let absolute = std.bytes.starts_with(bytes[at..], "at ")
+        if absolute { at += 3 }
+        let x = packed_number(bytes, mut at)?
+        if at == bytes.len() || bytes[at] != ',' { fail UnsupportedRule {} }
+        at += 1
+        let y = packed_number(bytes, mut at)?
+        row.rhs = Point { x, y }
+        row.terms[0] = Term { id, coeff: 1 }
+        if !absolute {
+            if !std.bytes.starts_with(bytes[at..], " from ") { fail UnsupportedRule {} }
+            at += 6
+            let a = packed_name(bytes, mut at, mut names)?
+            if a == id { fail UnsupportedRule {} }
+            row.terms[1] = Term { id: a, coeff: -1 }
+        }
+    }
+    if at < bytes.len() {
+        if bytes[at] != '\n' { fail UnsupportedRule {} }
+        at += 1
+    }
+    row
+}
+
+// Each state starts as the one-based index of the last definition.
+// Zero signals a missing name or a cycle. Either triggers the original
+// evaluator to distinguish the cases and report the offending name.
+priv fn packed_point(rows: [Equation], id: u64, mut state: [u64], mut memo: [Point]) -> Point
+    fails { UnsupportedRule, HalfStep, std.Overflow }
+{
+    let n = state[id]
+    if n == 0 { fail UnsupportedRule {} }
+    if n == std.u64.MAX { return memo[id] }
+    state[id] = 0
+    let row = rows[n - 1]
+    let p = row.rhs
+    if row.terms[1].coeff != 0 {
+        let a = packed_point(rows, row.terms[1].id, mut state, mut memo)?
+        if row.terms[2].coeff == 0 {
+            p = Point { x: a.x.checked_add(p.x)?, y: a.y.checked_add(p.y)? }
+        } else {
+            let b = packed_point(rows, row.terms[2].id, mut state, mut memo)?
+            p = Point { x: midpoint(a.x, b.x)?, y: midpoint(a.y, b.y)? }
+        }
+    }
+    memo[id] = p
+    state[id] = std.u64.MAX
+    p
+}
+
+// The certificate proves the value of X. For consistency we also need
+// a pivot per row. Each peeled row had a private column at removal.
+// In the remaining graph X anchors the root and each BFS edge supplies
+// a distinct column linking only parent and child. Full coverage gives
+// full row rank, hence a rational solution for both right-hand sides.
+priv fn covered_solution(graph: EquationGraph) -> Point
+    fails { NoCertificate, std.Overflow, NonIntegral }
+{
+    let peeled = 0u64
+    let reached = 0u64
+    let proof = trace_certificate(graph, { _, _ => peeled += 1 }, { _, _, _ => reached += 1 })?
+    if peeled + reached != graph.rows.len() { fail NoCertificate {} }
+    verify_certificate(graph, proof)?
+}
+
+priv fn packed_solve(bytes: [u8]) -> (i64, i64, i64, i64)
+    fails { UnsupportedRule, NoCertificate, std.Overflow, HalfStep, NonIntegral }
+{
+    let names = new_packed_names()
+    let at = 0u64
+    let _ = packed_name("X", mut at, mut names)? // The certificate targets column zero.
+    at = 0
+    let shovel = packed_name("SHOVEL", mut at, mut names)?
+    at = 0
+    let rows = Vec.with_capacity<Equation>(bytes.len() / 24 + 1)
+    let last = Vec.filled<u64>(NAME_LIMIT, 0)
+    while at < bytes.len() {
+        let row = packed_equation(bytes, mut at, mut names)?
+        rows.push(row)
+        last[row.terms[0].id] = rows.len()
+    }
+    let memo = Vec.filled<Point>(names.count, Point { x: 0, y: 0 })
+    let p = packed_point(rows, shovel, mut last.view_of_mut(), mut memo.view_of_mut())?
+    let graph = EquationGraph { rows: move rows, columns: names.count }
+    let x = covered_solution(graph)?
+    (p.x, p.y, x.x, x.y)
+}
+
+pub fn solve_both(input: str) -> (i64, i64, i64, i64)
+    fails { std.NotFound, std.Malformed, std.Overflow, UndefinedLocation, Cycle, HalfStep,
+        Inconsistent, Underdetermined, NonIntegral }
+{
+    let answer: Option<(i64, i64, i64, i64)> = try packed_solve(input)
+    if answer is .Some(result) { return result }
+    reference(input)?
+}

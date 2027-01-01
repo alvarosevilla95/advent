@@ -21,6 +21,16 @@ pub fn main()
     let path = "inputs/day7.txt"
     let real = std.sys.Fs.exists(path)?
     let input = if real { std.sys.Fs.read_text(path)? } else { example() }
+    if real {
+        let answers: Option<(i64, i64, i64, i64)> = try solve_both(input)
+        if answers is .Some(result) {
+            let (a, b, x, y) = result
+            std.sys.Stdio.write_out("$a,$b\n$x,$y\n")?
+            return
+        }
+    }
+    // The example has no X. On failure replay the original stages so
+    // Part 1 still prints when only the second system is inconsistent.
     let p = part_one(parse(input)?)?
     std.sys.Stdio.write_out("${p.x},${p.y}\n")?
     if real {
