@@ -6,6 +6,9 @@ test "the generated client and server agree on partial repetitions" {
         assert client.repair(Scan { barcode: "?rv" })? == Repair {
             period: 2, program: "vr", repaired: "vrv"
         }
+        assert client.repair(Scan { barcode: "r?????b" })? == Repair {
+            period: 4, program: "rrbr", repaired: "rrbrrrb"
+        }
         let unknown = client.repair(Scan { barcode: "???" })?
         assert unknown.program == "r" && unknown.repaired == "rrr"
         let invalid = try client.repair(Scan { barcode: "rx" })

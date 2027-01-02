@@ -499,14 +499,34 @@ otherwise uses the first example for both parts. It prints the sum of the
 individual costs, then the cost of printing the joined barcode. The second
 example has its own [test](day04/solver_tests.blood).
 
-The [barcode model](day04/barcode.blood) rejects empty documents, empty
-rows and bytes outside `roygbv?`. Each `Barcode` borrows a validated row.
+### Two ways to find the shortest program
+
+The [CLI solver](day04/simd.blood) takes a fast path for documents of at
+least 16 bytes with one to eight stripes per row and an LF after every
+row. It validates 16 bytes at a time and compacts away the newlines to
+build the joined barcode. Other layouts and invalid inputs go through the
+original parser, which reports the first error in reading order.
+
+- **Part 1.** Two different known colours at distance `d` rule out every
+  period dividing `d`. Blood builds the seven divisor masks at compile
+  time. OR the masks within each row and take the first clear bit.
+- **Part 2.** Compare the first 80 stripes with 16 shifted copies at a
+  time. Reject a period on any known mismatch. Check surviving periods in
+  order, remembering the first known colour for each slot across repeats.
+  Use the strided check for short periods and the last few candidates.
+
+The [SIMD tests](day04/simd_tests.blood) include a prefix of 80 unknown
+stripes that lets every candidate through the screen. See the [walkthrough
+and measurements](SECOND_ADVENT.md#day-4--perilous-pier).
+
+The [original parser](day04/solver.blood) and [barcode model](day04/barcode.blood)
+reject empty documents, empty rows and bytes outside `roygbv?`. Each `Barcode` borrows a validated row.
 For two or more rows, `first.concat(second, input.len())` reserves space for
 the whole document. The resulting `Joined` owns its bytes and accepts only
 validated barcodes through `append`. Its `view()` borrows the combined bytes
 without checking the alphabet again. A one-row document needs no join.
 
-The [solver](day04/solver.blood) checks one instruction slot at a time.
+The [reference solver](day04/solver.blood) checks one instruction slot at a time.
 The tests compare every candidate period against a table of all slots.
 The [benchmarks](day04/bench.blood) time both checks on the same inputs.
 Compare the two 256-byte cases. Both need 256 instructions, but how soon
@@ -515,8 +535,8 @@ can each check rule out a shorter period?
 The [comparison runner](day04/compare.blood) requires the real input. It
 reads the file once and reports medians over 31 samples, plus heap allocations
 and cumulative allocated bytes per iteration. Part 1 starts with line views
-and Part 2 starts with a joined barcode. The combined run includes splitting,
-validation and joining. Each measurement runs separately, so the individual
+and Part 2 starts with a joined barcode. The original and optimized combined runs both include
+parsing, validation and joining. Each measurement runs separately, so the individual
 times needn't add up to the combined time.
 
 Try comparing the two joins. Reserving space up front avoids growing the
@@ -547,6 +567,12 @@ instruction, but one is violet and the other yellow. Jump back to the
 shortest period to see them in separate columns. The browser checks
 candidate periods locally. Blood finds the shortest program and fills
 slots that have no known colour with red.
+
+Try `r?????b`. For barcodes of up to eight stripes, the inspector shows
+one button per period. Crossed-out periods still respond to clicks.
+Choose **2** to see how red and blue disagree across two missing stripes
+in their column. The distance of six rules out 1, 2, 3 and 6 together.
+**Shortest** returns to 4.
 
 Use **Auto-scan** to replay the search from period one. Point at a stripe
 to trace all the positions that share its instruction. **Shuffle** generates

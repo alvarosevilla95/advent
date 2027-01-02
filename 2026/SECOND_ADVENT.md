@@ -111,7 +111,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–3 complete · Day 4 next.** The ideas below are candidates. Day 12 is the
+**Days 1–4 complete · Day 5 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -119,7 +119,7 @@ flagship. The rest can earn their place during the walkthrough.
 | [1 · Dusty Shed](README.md#day-1--dusty-shed) | Borrowed input, maps and inline storage | North Pole Express terminal replay |
 | [2 · Fulminating Farmland](README.md#day-2--fulminating-farmland) | Refined types, compile-time tables and SIMD | Scrub the two robots' journeys |
 | [3 · Foggy Forest](README.md#day-3--foggy-forest) | Bitsets, scoped concurrency and deterministic schedules | Edit a grove and inspect three rays |
-| [4 · Perilous Pier](README.md#day-4--perilous-pier) | Services, typed failures and HTTP | Adapt the barcode repair desk |
+| [4 · Perilous Pier](README.md#day-4--perilous-pier) | SIMD, services and typed HTTP | Discover conflicting periods at the repair desk |
 | [5 · Rhythmic Factory](README.md#day-5--rhythmic-factory) | Model checking and Wasm | Reuse Midnight Diner |
 | [6 · Obscured Airfield](README.md#day-6--obscured-airfield) | Layout, niches and generated code | A public cut of the Bloodshot film |
 | [7 · Lava Flows](README.md#day-7--lava-flows) | Static service wiring and specialization | Explore a proof in Caldera |
@@ -279,3 +279,50 @@ this with the tilted preset. Keep the moonlit palette and bring the
 [Blood UI](https://github.com/anomalyco/blood/tree/v0.0.25/pkg/ui) editor's
 gestures and undo to the site. Use the original presets, keyboard and
 touch editing, a text account of matches and a static diagram for fallback.
+
+### Day 4 · Perilous Pier
+
+**Puzzle.** A printer repeats a short program. A question mark can stand
+for any colour and printing can end mid-cycle. Part 1 sums the shortest
+program lengths for each row. Part 2 removes the line breaks and finds
+one program for the whole strip. Our 4,003 rows contain 20,000 stripes.
+
+**What paid off?** The original strided solver took 69.82 µs for both
+parts. The [SIMD version](day04/simd.blood) took 18.71 µs, saving 51.12 µs
+(3.73×). Heap allocation fell from 88,083 bytes to 24,027. One M5 Max
+thread, Blood 0.0.25, median of six 31-sample release medians per version,
+alternating order. Both parsed the real input and checked both answers,
+excluding file I/O. The [comparison runner](day04/bench.blood) keeps the
+original joining and in-place experiments too.
+
+**Why does one disagreement tell us so much?** On `r?????b`, red and blue
+are six apart. Periods 1, 2, 3 and 6 would make them share a slot. OR
+the precomputed divisor masks for every conflict in a row. With bit zero
+representing period 1, the first clear bit gives the answer. Adding one
+flips every trailing one and the first zero. Thus `popcount(m ^ (m + 1))`
+gives 4 for `00100111`. Use this layout for 1–8 stripes per LF-terminated
+row. Keep the [reference solver](day04/solver.blood) for other formats
+and precise errors.
+
+**One survivor.** The same pass packs the stripes into a single buffer.
+For Part 2 each SIMD lane screens one candidate against the first 80
+stripes. Only period 1,520 survived among the first 1,520 on our input.
+During the full check each lane instead tracks one slot across repeats.
+For period 2 in `r???b`, the slot reads `r ? b`. Comparing only adjacent
+repeats would miss the conflict.
+
+**The test that mattered.** The [generator](day04/simd_tests.blood) puts
+80 unknowns before a block with a unique last colour. Every candidate
+passes the screen. Removing the full check failed on seed 0 and shrank
+to a forced period of 16 with one stripe per row. The restored solver
+passed that replay. We also exhaustively checked all 87,380 nonempty rows
+of up to eight stripes over three colours and a wildcard.
+
+**Essay and showcase.** Keep the [repair desk](README.md#perilous-pier--barcode-repair)
+interactive, including the pixel harbour and optional music. Let readers
+select a crossed-out period and find the two stripes responsible. Show
+Blood's [HTTP service](day04/web/api.blood) generating both client and
+server, then explain why the browser still needs its own contract test.
+The web route solves one barcode with the general solver. For the site,
+keep the public samples and keyboard controls, offer text alongside colour
+and evaluate a Wasm repair function when we tackle hosting.

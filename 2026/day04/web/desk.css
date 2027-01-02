@@ -84,6 +84,10 @@ code { font:700 17px var(--mono); letter-spacing:.05em; overflow-wrap:anywhere }
 .dial button { font-size:19px; width:34px; padding:5px }
 #value { width:3ch; font:700 19px var(--mono); text-align:center; color:var(--gold) }
 #period { min-width:0; flex:1; accent-color:var(--gold); margin:0 0 0 10px; cursor:pointer }
+#candidates { display:flex; gap:5px; margin:0 0 17px; flex-wrap:wrap }
+#candidates button { flex:1; min-width:28px; max-width:46px; padding:6px 0; color:var(--mint) }
+#candidates .blocked { color:#ffaca4; text-decoration:line-through 2px; background:#372636; border-color:#754457 }
+#candidates [aria-pressed=true] { box-shadow:0 0 0 2px var(--gold) }
 .readout { display:grid; grid-template-columns:1.25fr 1fr; gap:24px; align-items:start }
 #grid { min-width:0; max-height:265px; overflow:auto; padding:3px; scrollbar-color:#49697f #081929 }
 .line { display:flex; width:max-content; gap:5px; margin-bottom:5px }

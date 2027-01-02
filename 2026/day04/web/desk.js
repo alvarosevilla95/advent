@@ -3,7 +3,8 @@ const scan = byId('scan'),
   period = byId('period'),
   retry = byId('retry')
 const grid = byId('grid'),
-  strip = byId('strip')
+  strip = byId('strip'),
+  candidates = byId('candidates')
 const play = byId('play'),
   sweep = byId('sweep')
 const colours = 'roygbv'
@@ -69,6 +70,33 @@ for (const target of [grid, strip]) {
   target.addEventListener('pointerleave', () => trace(-1))
 }
 
+// Mirror the short-row solver. A conflict at distance d rules out
+// every divisor of d, even with missing stripes in between.
+function showCandidates(barcode) {
+  candidates.replaceChildren()
+  candidates.hidden = barcode.length > 8
+  if (candidates.hidden) return
+  let blocked = 0
+  for (let i = 0; i < barcode.length; i++) {
+    if (barcode[i] === '?') continue
+    for (let j = i + 1; j < barcode.length; j++) {
+      if (barcode[j] === '?' || barcode[i] === barcode[j]) continue
+      for (let p = 1; p <= j - i; p++) {
+        if ((j - i) % p === 0) blocked |= 1 << (p - 1)
+      }
+    }
+  }
+  for (let p = 1; p <= barcode.length; p++) {
+    const key = document.createElement('button')
+    const conflict = Boolean(blocked & (1 << (p - 1)))
+    key.classList.toggle('blocked', conflict)
+    key.textContent = p
+    key.setAttribute('aria-label', 'Period ' + p + (conflict ? ', colour conflict' : ', compatible'))
+    key.onclick = () => choose(p)
+    candidates.append(key)
+  }
+}
+
 // The server chooses the minimum. The inspector shows the evidence for any
 // candidate, including the two original stripes that disagree in a column.
 function inspect() {
@@ -76,6 +104,7 @@ function inspect() {
   byId('value').value = n
   byId('minus').disabled = n === 1
   byId('plus').disabled = n === scan.value.length
+  Array.from(candidates.children).forEach((key, i) => key.setAttribute('aria-pressed', String(i + 1 === n)))
   grid.replaceChildren()
   const known = new Map()
   let row, conflict
@@ -99,17 +128,15 @@ function inspect() {
       first.cell.classList.add('conflict')
       cell.classList.add('conflict')
       if (!conflict) {
-        conflict =
-          describe(first.color) +
-          ' at stripe ' +
-          (first.i + 1) +
-          ' and ' +
-          describe(color).toLowerCase() +
-          ' at stripe ' +
-          (i + 1) +
-          ' both need column ' +
-          (slot + 1) +
-          '.'
+        const gap = i - first.i
+        conflict = `${describe(first.color)} at stripe ${first.i + 1} and ${describe(color).toLowerCase()} at stripe ${i + 1} both need column ${slot + 1}.`
+        if (!candidates.hidden) {
+          const divisors = []
+          for (let p = 1; p <= gap; p++) if (gap % p === 0) divisors.push(p)
+          conflict += gap === 1
+            ? ' Adjacent colours differ, so period 1 fails.'
+            : ` Their gap of ${gap} rules out every divisor of ${gap} (${divisors.join(', ')}).`
+        }
       }
     }
   }
@@ -231,6 +258,7 @@ function showRepair(barcode) {
   byId('ticket').classList.remove('waiting')
   play.disabled = false
   sweep.disabled = min === 1
+  showCandidates(barcode)
   choose(min)
   window.loadCargo?.(
     Array.from(strip.children)

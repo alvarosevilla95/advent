@@ -35,7 +35,7 @@
       </div>
       <div id="palette" role="group" aria-label="Insert a colour or unknown stripe"></div>
       <div class="row hint"><small id="hint">Type or tap a key. ? marks a missing stripe.</small><small id="length"></small></div>
-      <nav aria-label="Example barcodes"><small>Samples</small><button>o??v???y</button><button>?rv</button><button>??bg?v??</button><button>???</button></nav>
+      <nav aria-label="Example barcodes"><small>Samples</small><button>o??v???y</button><button>r?????b</button><button>?rv</button><button>??bg?v??</button><button>???</button></nav>
       <div id="errorBox" hidden><span id="error" role="status"></span> <button id="retry" hidden>Retry</button></div>
     </section>
     <section id="ticket" aria-label="Repair ticket">
@@ -62,6 +62,7 @@
       <button id="plus" aria-label="Increase period">+</button>
       <input type="range" min="1" id="period" aria-label="Candidate period">
     </div>
+    <div id="candidates" role="group" aria-label="Try a period. Crossed out periods have conflicts." hidden></div>
     <div class="readout">
       <div id="grid" tabindex="0" role="region" aria-label="Stripes wrapped at the candidate period"></div>
       <div class="message">
