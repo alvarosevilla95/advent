@@ -1,35 +1,51 @@
 namespace advent
 
 test "a fresh checkout prints all twelve examples and the completion ceremony" {
-    provide { std.sys.MemFs } {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed } {
         let (output, errors) = report(false)?
         assert errors.is_empty()
         let lines = std.text.lines_views(output)
-        assert lines.len() == 16
-        for row in lines[4..] {
+        assert lines.len() == 18
+        for row in lines[4..16] {
             assert row.contains(" (example)")
-            assert row.len() == lines[2].len()
+            assert row.ends_with("0.000 µs")
+            // The micro sign occupies two UTF-8 bytes and one column.
+            assert row.len() == lines[2].len() + 1
         }
-        assert lines[9].ends_with("6     12,22")
-        assert lines[10].ends_with("12,25      7,12")
-        assert lines[11].ends_with("dceacbed  edebcaac")
-        assert lines[15].ends_with("19472200  Complete")
+        assert lines[9].contains("6     12,22")
+        assert lines[10].contains("12,25      7,12")
+        assert lines[11].contains("dceacbed  edebcaac")
+        assert lines[15].contains("19472200  Complete")
     }
 }
 
 test "missing, valid and malformed files are distinguished and example mode ignores them all" {
-    provide { std.sys.MemFs } {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed } {
         let (public, _) = report(true)?
         std.sys.Fs.make_dir_all("inputs")?
         std.sys.write_text("inputs/day1.txt", "001\n002\n003\n")?
         std.sys.write_text("inputs/day2.txt", "!")?
         let (output, errors) = report(false)?
         let lines = std.text.lines_views(output)
-        assert !lines[4].contains("(example)") && lines[4].ends_with("6         6")
-        assert lines[5].ends_with("Error     Error")
+        assert !lines[4].contains("(example)") && lines[4].contains("6         6")
+        assert lines[5].contains("Error     Error") && lines[5].ends_with("-")
+        assert lines[17].starts_with("Subtotal")
         assert errors.contains("advent.day02.main")
-        assert lines[15].ends_with("19472200  Complete")
+        assert lines[15].contains("19472200  Complete")
         let (demo, warnings) = report(true)?
         assert warnings.is_empty() && demo == public
     }
+}
+
+test "the total sums nanoseconds before formatting the time column" {
+    let rows = [
+        Row { puzzle: "First", one: "1", two: "2", ns: .Some(999) },
+        Row { puzzle: "Second", one: "3", two: "4", ns: .Some(999_001) },
+    ]
+    let output = table(rows)
+    let lines = std.text.lines_views(output)
+    assert lines[4].ends_with("0.999 µs")
+    assert lines[5].ends_with("999.001 µs")
+    assert lines[7].starts_with("Total") && lines[7].ends_with("1000.000 µs")
+    assert lines[4].len() == lines[5].len() && lines[5].len() == lines[7].len()
 }

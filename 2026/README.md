@@ -33,12 +33,19 @@ blood run --release
 blood run --release -- --example
 ```
 
+Each row shows the time in microseconds for one call to that day's
+solver, including parsing and both parts. Several solvers compute both
+answers in the same pass. The total sums the twelve times, excluding
+file reads, example generation and table formatting. For repeated
+measurements with warmups, use the benchmark below.
+
 If `inputs/dayN.txt` is missing, the runner marks that row `(example)`.
 Day 7 uses the [Caldera example](day07/caldera/showcase.blood) so it can
 show both coordinates. Day 12 ends with `Complete` because the final
 star has no second calculation. That gives us 23 answers in twelve rows.
 If a solver rejects a file, the runner marks the row `Error`, prints the
-other results and exits with status 1. Run that day's command for details.
+other results and exits with status 1. The subtotal only includes
+successful days. Run that day's command for details.
 
 ### Benchmark the full sequence
 

@@ -1,6 +1,6 @@
 namespace advent.day06
 
-priv fn example() -> str {
+pub fn example() -> str {
     """
     7-8
     6-9,8
@@ -16,8 +16,8 @@ priv fn example_anchors() -> [Point; 3] {
     [point(11, 20), point(10, 22), point(12, 20)]
 }
 
-pub fn solve_example() -> (u64, i64, i64) fails { std.Malformed, std.Overflow, InvalidGrid } {
-    solve_grid(example(), example_anchors(), 7)?
+pub fn solve_example(input: str) -> (u64, i64, i64) fails { std.Malformed, std.Overflow, InvalidGrid } {
+    solve_grid(input, example_anchors(), 7)?
 }
 
 pub fn main()
@@ -27,6 +27,6 @@ pub fn main()
     let path = "inputs/day6.txt"
     let (one, x, y) = if std.sys.Fs.exists(path)? {
         solve_both(std.sys.Fs.read_text(path)?)?
-    } else { solve_example()? }
+    } else { solve_example(example())? }
     std.sys.Stdio.write_out("$one\n$x,$y\n")?
 }

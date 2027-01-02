@@ -1,11 +1,12 @@
 namespace advent
 
-priv fn numbers(pair: (u64, u64)) -> (str, str) {
-    ("${pair.0}", "${pair.1}")
+// Stop the clock before converting the answers to text.
+priv fn numbers(start: u64, pair: (u64, u64)) -> (u64, str, str) needs { std.sys.Clock } {
+    (std.sys.Clock.now() - start, "${pair.0}", "${pair.1}")
 }
 
-priv fn solve_day(day: u64, path: str, sample: bool) -> (str, str)
-    needs { std.sys.Fs }
+priv fn solve_day(day: u64, path: str, sample: bool) -> (u64, str, str)
+    needs { std.sys.Fs, std.sys.Clock }
     fails {
         std.sys.IoError, std.Malformed, std.Overflow, std.NotFound,
         advent.day01.TooFewIds, advent.day02.InvalidInstruction, advent.day03.InvalidMap,
@@ -17,23 +18,20 @@ priv fn solve_day(day: u64, path: str, sample: bool) -> (str, str)
         advent.day11.ParseError, advent.day12.InvalidSchematic, advent.day12.UnsupportedBoundary, advent.day12.NoCrossing,
     }
 {
-    // Day 2 reads raw bytes. Day 6's example has its own reference points.
-    if day == 2 {
-        if sample { return numbers(advent.day02.solve_both(advent.day02.example())?) }
+    // Day 2 reads raw bytes, even for malformed files.
+    if day == 2 && !sample {
         let bytes = std.sys.Fs.read(path)?
-        return numbers(advent.day02.solve_both(bytes)?)
-    }
-    if day == 6 {
-        let (one, x, y) = if sample { advent.day06.solve_example()? }
-            else { advent.day06.solve_both(std.sys.Fs.read_text(path)?)? }
-        return ("$one", "$x,$y")
+        let start = std.sys.Clock.now()
+        return numbers(start, advent.day02.solve_both(bytes)?)
     }
     let input = if !sample { std.sys.Fs.read_text(path)? } else {
         match day {
             1 => advent.day01.example()
+            2 => advent.day02.example()
             3 => advent.day03.example()
             4 => advent.day04.example()
             5 => advent.day05.example()
+            6 => advent.day06.example()
             // The original Day 7 example has no X. Caldera supplies both targets.
             7 => advent.day07.caldera.showcase()?
             8 => advent.day08.example()
@@ -44,57 +42,85 @@ priv fn solve_day(day: u64, path: str, sample: bool) -> (str, str)
             _ => fail std.NotFound {}
         }
     }
+    let start = std.sys.Clock.now()
     match day {
-        1 => numbers(advent.day01.solve_both(input)?)
-        3 => numbers(advent.day03.solve_both(input)?)
-        4 => numbers(advent.day04.solve_both(input)?)
-        5 => numbers(advent.day05.solve_both(input)?)
+        1 => numbers(start, advent.day01.solve_both(input)?)
+        2 => numbers(start, advent.day02.solve_both(input)?)
+        3 => numbers(start, advent.day03.solve_both(input)?)
+        4 => numbers(start, advent.day04.solve_both(input)?)
+        5 => numbers(start, advent.day05.solve_both(input)?)
+        6 => {
+            let (one, x, y) = if sample { advent.day06.solve_example(input)? }
+                else { advent.day06.solve_both(input)? }
+            (std.sys.Clock.now() - start, "$one", "$x,$y")
+        }
         7 => {
             let (a, b, x, y) = advent.day07.solve_both(input)?
-            ("$a,$b", "$x,$y")
+            (std.sys.Clock.now() - start, "$a,$b", "$x,$y")
         }
-        8 => advent.day08.solve_both(input)?
-        9 => numbers(advent.day09.solve_both(input)?)
-        10 => numbers(advent.day10.solve_both(input)?)
+        8 => {
+            let (one, two) = advent.day08.solve_both(input)?
+            (std.sys.Clock.now() - start, one, two)
+        }
+        9 => numbers(start, advent.day09.solve_both(input)?)
+        10 => numbers(start, advent.day10.solve_both(input)?)
         11 => {
             let (one, two) = advent.day11.solve_both(input)?
-            ("$one", "$two")
+            (std.sys.Clock.now() - start, "$one", "$two")
         }
         12 => {
             let steps = advent.day12.solve_puzzle(input)?
-            ("$steps", "Complete")
+            (std.sys.Clock.now() - start, "$steps", "Complete")
         }
         _ => fail std.NotFound {}
     }
 }
 
-priv struct Row { puzzle: str, one: str, two: str }
+priv struct Row { puzzle: str, one: str, two: str, ns: Option<u64> }
+
+priv fn micros(ns: u64) -> str {
+    std.text.fmt_f64_fixed(ns.to_f64() / 1000.0, 3)
+}
 
 // All names and answers are ASCII. Keep passwords and coordinates intact.
 priv fn table(rows: [Row]) -> str {
-    let title = 6u64
+    let title = 8u64
+    let total = 0u64
+    let label = "Total"
     let first = 6u64
     let second = 6u64
     for row in rows {
         title = std.num.max(title, row.puzzle.len())
         first = std.num.max(first, row.one.len())
         second = std.num.max(second, row.two.len())
+        if row.ns is .Some(ns) { total += ns } else { label = "Subtotal" }
     }
+    let sum = micros(total)
+    let width = sum.len()
+    let rule = "${"─".repeat(title)}  ${"─".repeat(first)}  ${"─".repeat(second)}  ${"─".repeat(width + 3)}\n"
     let out = "Advent of Blood  ·  2026\n\n"
-    out.push("Puzzle${" ".repeat(title-6)}  ${" ".repeat(first-6)}Part 1  ${" ".repeat(second-6)}Part 2\n")
-    out.push("${"─".repeat(title)}  ${"─".repeat(first)}  ${"─".repeat(second)}\n")
+    out.push("Puzzle${" ".repeat(title - 6)}  ${" ".repeat(first - 6)}Part 1  ${" ".repeat(second - 6)}Part 2")
+    out.push("${" ".repeat(width + 1)}Time\n")
+    out.push(rule)
     for row in rows {
         out.push(row.puzzle)
         out.push(" ".repeat(title - row.puzzle.len() + 2 + first - row.one.len()))
         out.push(row.one)
         out.push(" ".repeat(2 + second - row.two.len()))
         out.push(row.two)
-        out.push("\n")
+        if row.ns is .Some(ns) {
+            let time = micros(ns)
+            out.push("${" ".repeat(2 + width - time.len())}$time µs\n")
+        } else {
+            out.push("${" ".repeat(width + 4)}-\n")
+        }
     }
+    out.push(rule)
+    out.push("$label${" ".repeat(title - label.len() + first + second + 6)}$sum µs\n")
     out
 }
 
-priv fn report(examples: bool) -> (str, str) needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn report(examples: bool) -> (str, str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
     let titles = [
         "Dusty Shed", "Fulminating Farmland", "Foggy Forest", "Perilous Pier",
         "Rhythmic Factory", "Obscured Airfield", "Lava Flows", "Word Pass",
@@ -109,18 +135,21 @@ priv fn report(examples: bool) -> (str, str) needs { std.sys.Fs } fails { std.sy
         let number = if day < 10 { "0$day" } else { "$day" }
         let label = if sample { " (example)" } else { "" }
         let puzzle = "$number  ${titles[i]}$label"
-        let (one, two) = try { solve_day(day, path, sample)? } catch {
+        let row = try {
+            let (ns, one, two) = solve_day(day, path, sample)?
+            Row { puzzle, one, two, ns: .Some(ns) }
+        } catch {
             _ => {
                 errors.push("Could not solve $puzzle. Run blood run advent.day$number.main for details.\n")
-                ("Error", "Error")
+                Row { puzzle, one: "Error", two: "Error", ns: .None }
             }
         }
-        rows.push(Row { puzzle, one, two })
+        rows.push(move row)
     }
     (table(rows), errors)
 }
 
-pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock } fails { std.sys.IoError } {
     let examples = match (std.sys.Env.arg(0), std.sys.Env.arg(1)) {
         (.None, .None) => false
         (.Some("--example"), .None) => true
