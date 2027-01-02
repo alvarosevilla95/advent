@@ -126,7 +126,8 @@ priv fn overlay(a: Replay, p: Player, w: u32, h: u32) -> Vec<f32> {
         let caption = if step < 4 { "THREE ROVERS RECEIVE THE SAME COMMAND." }
             else if step < 9 { "WALLS LET A ROVER WAIT WHILE THE OTHERS MOVE." }
             else if step < 15 { "WATCH ROVER 2 REACH ITS SHELTER." }
-            else if step < total { "THE NEXT TURN CAN SEND IT BACK OUT." }
+            else if step < 16 { "THE NEXT TURN CAN SEND IT BACK OUT." }
+            else if step < total { "ALL THREE MUST BE HOME AT THE SAME TIME." }
             else { "ALL THREE HOME IN 21 COMMANDS.   /   MADE WITH BLOOD" }
         label(mut out,x+22.0,y+75.0,2.45,if step == total { MINT } else { PAPER },caption)
     } else {
