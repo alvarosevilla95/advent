@@ -148,6 +148,11 @@ rendering. Compute shaders and a physics engine can wait for the game.
 
 ## The millisecond we thought Day 10 had cost us
 
+**Second Advent update.** We integrated and checked all twelve days.
+The [repeat experiment](SECOND_ADVENT.md#the-whole-advent) recorded
+1,030.583 µs and 896.833 µs in two batches on the same machine. The
+original experiment below is preserved for comparison.
+
 The [original challenge](LEARNING.md#after-advent--one-millisecond-for-all-twelve-days)
 was to run every puzzle in order on one thread, including parsing. We
 got there on the separate `perf/2026-solvers` branch. The teaching

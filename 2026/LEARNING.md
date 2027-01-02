@@ -943,6 +943,23 @@ with repeated Dijkstra](day12/routes_tests.blood) caught it on seed 0.
 The five visits above came from shrinking that failure. Keeping the
 slower implementations gave us an independent check at each new layer.
 
+**Second pass · Why does visit order suffice?** A parent enters the
+search tree before its children. If one endpoint has a larger visit
+number, it cannot be an ancestor of the other. Moving it one edge up
+therefore keeps the first common ancestor on both paths. Each move
+reduces the sum of the two visit numbers. At the meeting point there
+is still one crossing to count, between the two sides we arrived from.
+[The route builder](day12/lattice_routes.blood) records this last visit
+even when the meeting point is the root.
+
+**What if we forget the meeting child?** In a recursive cross the
+west-to-east route goes through 19 copies of T at every level. The
+[generator](day12/lattice_tests.blood) varies the base floor while
+keeping all four doors connected. Ordinary tile BFS supplies the initial
+count. Multiply by `19^9` and subtract one for the expected distance.
+Removing that last visit failed on seed 0. The two draws shrank to zero
+and passed replay with the child restored.
+
 **Can we visit a step we never stored?** The matrix forgets visit order.
 For [The Long Way In](day12/journey.blood) we reconstructed it once,
 sharing 720 routes across ten depths. Binary search on cumulative tile

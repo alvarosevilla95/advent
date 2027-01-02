@@ -22,6 +22,31 @@ language is changing. On Apple Silicon, install the Xcode Command Line Tools
 if you don't already have them. Run `blood pkg fetch` on a fresh checkout and
 whenever `package.lock` changes.
 
+## Run all twelve days
+
+With all twelve personal inputs in `inputs/`, run the [benchmark](benchmark.blood)
+from this directory. Build once and start five fresh processes.
+
+```sh
+mkdir -p .blood
+blood build advent.benchmark.main --release -o .blood/all-days
+for run in 1 2 3 4 5; do
+  BLOOD_THREADS=1 .blood/all-days
+done
+```
+
+Each process loads the inputs and computes the reference answers once.
+It then runs 15 warmups and 101 timed passes. Each pass parses and solves
+the twelve days in order on one thread. All 23 answers are checked after
+the clock stops. The individual day lines report independent medians.
+`Median pass (ns)` gives twelve splits from the single pass whose total
+was the median. Only those splits should be added together.
+
+The [two batches of measurements](SECOND_ADVENT.md#the-whole-advent)
+landed on opposite sides of 1 ms. The split timings include the clock
+reads between solvers. File I/O, process startup, printing and checking
+are outside the measured interval.
+
 ## Day 0 · The sock drawer
 
 Each line of [the sample](inputs/day0.txt) counts socks of a different color.
@@ -1709,14 +1734,19 @@ blood run advent.day12.compare.main --release
 
 The [entry point](day12/main.blood) falls back to the example. The
 [benchmark](day12/bench.blood) needs the real input. It compares the
-reference searches with dense and sparse matrix multiplication, checking
-every answer against heap Dijkstra. The parse + solve measurement excludes
-file I/O. The evaluation measurement starts with a prepared recurrence and
-is available when the initial connectivity is already stable.
+lattice solver, general searches and both matrix layouts, checking every
+answer against heap Dijkstra. Look for `real lattice parse + solve` and
+`real sparse parse + solve` to compare the new and original CLIs.
+The parse + solve measurement excludes file I/O. The evaluation measurement
+starts with a prepared recurrence and is available when the initial
+connectivity is already stable.
 
-**Part 1.** The [solver](day12/solver.blood) starts with BFS inside each
-mundane room. A 4 × 4 distance matrix summarizes its four doors. The initial
-recursive T accounts for one composition before the eight requested expansions.
+**Part 1.** Cross room T from its west door to its east door in the
+fewest steps. The initial recursive T accounts for one composition before
+the eight requested expansions. A 4 × 4 distance matrix summarizes each
+room's four doors. The CLI tries [the lattice solver](day12/lattice.blood)
+first. Other inputs, including the example, use the [general solver](day12/solver.blood)
+with sparse rows and a BFS on each mundane floor.
 
 The [reference algorithm](day12/graph.blood) joins adjacent doors with unit
 edges. Dijkstra from three sides gives all six pairs by symmetry. The
@@ -1732,9 +1762,35 @@ small workshops into individual tiles and compare with ordinary BFS.
 **Part 2** was the Advent completion ceremony. The executable prints
 one distance. There is no second calculation.
 
+### One search tree, six routes
+
+Our 36 real floor diagrams are 19 × 19. Odd–odd coordinates are open
+junctions, even–even coordinates are walls, and the tiles between them
+determine the edges. Colour the resulting 9 × 9 graph like a chessboard.
+Its two classes of 41 and 40 junctions each fit in one `u64`. All four
+doorways touch the same colour. One iteration uses masks and shifts to
+reach the other colour and return, advancing four walking steps. Add two
+for entering and leaving. The [generated floors](day12/lattice_tests.blood)
+check all six distances against ordinary tile BFS.
+
+For the recursive template the [route builder](day12/lattice_routes.blood)
+checks that each child has at most one connected group of non-isolated
+doors. Four bits identify those doors. A compile-time table maps the 16
+exit masks to neighbouring cells and arrival sides. One BFS per relevant
+component records each child's entry side and visit order. A parent always
+has a lower visit number. To join two doors, walk the later endpoint to
+its parent until both meet. Include the meeting child's crossing once.
+Each route stores one column index per visit. Each of the nine rounds
+sums the current tile counts at those indices, including repeated visits.
+
+The shortcut requires the validated geometry, canonical LF layout, isolated
+off-centre exterior doors, stable door connectivity and unique paths in
+the searched components. If a check fails, the CLI falls back to the
+original algorithm below. Even a valid schematic can need the fallback.
+
 ### From paths to a recurrence
 
-The [fast path](day12/routes.blood) uses DFS to check the boundary rule
+The [original sparse solver](day12/routes.blood) uses DFS to check the boundary rule
 and find unique routes. It treats connected doors within a child as one
 vertex. If a central search encounters a cycle, or any room changes which
 pairs are reachable, the solver uses heap Dijkstra for that level and
@@ -1768,16 +1824,17 @@ file I/O. The rows measure separate calls and overlap.
 | Sparse solve including route discovery and validation | 109 µs | 125.07 µs |
 | Parsing and sparse solve | 132 µs | 153.76 µs |
 
-For the
-[one-millisecond challenge](LEARNING.md#after-advent--one-millisecond-for-all-twelve-days),
-time the full parse and solve. The next useful measurement would separate
-the initial room searches from route discovery and matrix construction.
+In the [second pass](SECOND_ADVENT.md#day-12--unfathomable-workshop)
+the original sparse CLI took 148.34 µs and the lattice solver took
+42.82 µs. These are medians of six alternating 31-sample release runs
+per version, including parsing. Both agreed with heap Dijkstra.
 
 ### The Long Way In
 
 ```sh
 day12/workshop/run.sh
 day12/workshop/run.sh --sample
+day12/workshop/run.sh --public
 day12/workshop/run.sh --tour
 day12/workshop/run.sh --smoke
 day12/workshop/run.sh --capture
@@ -1793,6 +1850,16 @@ resizing and presentation. It also checks
 that the synthesizer produces the same samples in blocks of 256 and 512
 frames without allocating in the render loop.
 Capture renders all ten depths to 1536 × 960 RGBA files in that workspace.
+
+**Export the public tour.** `--public` builds the example's 19,472,200-step
+journey for both picture and sound. Four captions replace the controls
+during the 24-second descent and return. The light travels near the
+midpoint. Room, position and depth guide the stereo music box. FFmpeg
+with libx264 and AAC plus ffprobe produce and check
+`.blood/day12/workshop/long-way-in-public.mp4` and a matching
+`long-way-in-public.jpg` poster in that directory. This mode generates a
+fresh score in a temporary directory. The personal capture commands below
+can include private data.
 
 **Take the tour.** Launch with `--tour` for a 24-second descent to the
 workshop floor and back. Pause at any point or take over by zooming,

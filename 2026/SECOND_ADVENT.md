@@ -1,8 +1,9 @@
 # Advent of Blood · The second Advent
 
 The [retrospective](RETROSPECTIVE.md) tells the story of our first pass.
-Now we're going back through the twelve puzzles to understand the faster
-solutions and decide which experiences we want to share.
+We revisited all twelve puzzles to understand the faster solutions and
+decide which experiences to share. [The full run](#the-whole-advent)
+records what happened when we put them together.
 
 ## The story we want to tell
 
@@ -43,9 +44,9 @@ already in memory. All 23 answers were checked after each pass.
    benchmark them, polish its app and record the essay and site decisions.
    Keep a clear solution, useful oracles and fallbacks, and experiments
    that teach a distinct lesson. Let Git preserve incidental iterations.
-2. **Review the combined result.** Integrate the whole-sequence benchmark
-   after all twelve days. Rerun the suite and check the 23 answers, then
-   decide on the merge into `master`.
+2. **Review the combined result.** The whole-sequence benchmark and
+   tests now check the combined edition. Review the branch and decide
+   on the merge into `master`.
 3. **Bring The Long Way In to the browser first.** Use Day 12 to establish
    the visual language and find out what a polished port actually costs.
 4. **Write the chapters.** Turn the notes into essays, link related
@@ -111,8 +112,8 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–11 complete · Day 12 next.** The ideas below are candidates. Day 12 is the
-flagship. The rest can earn their place during the walkthrough.
+**All twelve days complete.** The combined runner and tests are in place.
+The merge decision and the browser port of The Long Way In are next.
 
 | Day | Blood feature to explore | Possible experience |
 | --- | --- | --- |
@@ -127,7 +128,7 @@ flagship. The rest can earn their place during the walkthrough.
 | [9 · Peaceful Parlor](README.md#day-9--peaceful-parlor) | SIMD tables, path endpoints and Wasm | Play [Continuity](README.md#continuity) in the browser |
 | [10 · Icy Expanse](README.md#day-10--icy-expanse) | Tree searches, bitsets and 3D rendering | Watch the [Polar Relay](README.md#polar-relay) demo |
 | [11 · Sprawling Warehouse](README.md#day-11--sprawling-warehouse) | Parsing, interpretation and rank queries | [Count backwards](README.md#counting-backwards) through a tiny program |
-| [12 · Unfathomable Workshop](README.md#day-12--unfathomable-workshop) | Audio threads, FFI and rendering | Explore The Long Way In with sound |
+| [12 · Unfathomable Workshop](README.md#day-12--unfathomable-workshop) | Bitset BFS, audio threads and rendering | [The Long Way In](README.md#the-long-way-in) with a public score |
 
 ### Day 1 · Dusty Shed
 
@@ -630,3 +631,82 @@ and crimson ink fit the warehouse inventory theme. About 11 KiB of
 standalone HTML with two synthetic programs, six selectable lines and a
 keyboard-accessible range input. The static reflection example also
 works without JavaScript. Blood supplies both sets and counts.
+
+### Day 12 · Unfathomable Workshop
+
+**Puzzle.** Cross room T from west to east after eight expansions. T
+already starts recursively, giving nine compositions above the mundane
+floor. Part 2 was the final star ceremony.
+
+**Opening question.** How do 81 junctions fit in a 64-bit frontier?
+On our 19 × 19 floors every other tile is a potential junction along
+each axis. Split the resulting 9 × 9 lattice by checkerboard colour.
+[Two sets of shifts](day12/lattice.blood) take us from one colour to
+the other and back. Every door touches the same colour, so we only
+need visited bits there. Each round covers four floor steps.
+
+**Where do the paths meet?** Root the search at the north door.
+Reconstruct the west-to-east crossing by moving the later-visited end
+up until the two meet. It cannot be an ancestor of the other end.
+The [shared traversal](day12/lattice_routes.blood) counts the meeting
+child once. Deleting that contribution failed the [recursive cross
+property](day12/lattice_tests.blood) on seed 0. The restored code passed
+the reduced replay. Keep sparse composition and heap Dijkstra for other
+layouts, changing connectivity, cycles and independent verification.
+
+**What paid off?** From 148.34 µs for the original sparse CLI to 42.82 µs
+for the lattice solver, saving 105.52 µs (3.46×). Allocations fell from
+180 to six and heap bytes from 339,524 to 19,856. Medians of six
+alternating 31-sample release runs per version on one M5 Max thread
+with Blood 0.0.25. Parsing and answer checks included, file I/O excluded.
+We required a lattice result on the real input and checked it against
+heap Dijkstra. The smaller public example takes the fallback.
+
+**Essay and showcase.** The [public film](README.md#the-long-way-in)
+dives nine levels into the example near its midpoint, following a light
+on a 19,472,200-step route. One sample journey drives the map and the
+music box. The captioned 24-second H.264/AAC tour is about 12 MiB. Use
+the poster until the reader presses play. The interactive browser port
+is a separate project. Preserve the crimson ink, camera controls,
+keyboard stepping and optional synthesized sound. Credit
+[bgpu](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd),
+FFmpeg and [Blood](https://blood-lang.org/) for the visual inspiration.
+
+## The whole Advent
+
+At `d1eb37c` all twelve optimized solvers and the [timing harness](benchmark.blood)
+are in the same checkout. [Run it](README.md#run-all-twelve-days) on one
+thread with Blood 0.0.25 in release mode. Inputs are read once. Each
+process warms up 15 times, then measures 101 complete passes including
+parsing. All 23 answers are checked against the reference solvers outside
+the timed interval. Day 12 uses heap Dijkstra as its reference.
+
+Each cell below is a complete-pass median in µs on the same M5 Max.
+The last column takes the median of the five process medians.
+
+| Batch | 1 | 2 | 3 | 4 | 5 | Median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Second Advent, first batch | 1,043.167 | 1,005.291 | 1,030.583 | 1,001.875 | 1,160.083 | 1,030.583 |
+| Paired rerun, performance branch `a2bac17` | 904.625 | 1,105.458 | 1,116.000 | 925.791 | 863.042 | 925.791 |
+| Paired rerun, Second Advent | 890.334 | 1,175.375 | 1,045.875 | 896.833 | 850.000 | **896.833** |
+
+The first batch coincided with other CPU work. In the second batch we
+alternated which build ran first in each pair. The integrated version
+finished under one millisecond on 186 of 505 passes in the first batch
+and 289 of 505 in the second. The goal is achievable on these inputs.
+The timings vary enough that we cannot claim a consistent win over the
+performance branch or a guaranteed time limit.
+
+**For the site's timeline.** Run four of the paired rerun supplied this
+actual 896,833 ns pass. The twelve splits below are in day order and
+include the intervening clock reads.
+
+```text
+4458 84 51041 16500 11375 34375 47125 542 130292 530791 6959 63291
+```
+
+The workspace passed 325 native release tests and 48 VM-tagged tests.
+Day 12's four generated tests separately passed 1,000 seeds apiece.
+Some reference and optimized paths share code. We additionally checked
+the shared Part 1 logic for Days 5 and 11 against independent Python
+implementations on the real inputs.
