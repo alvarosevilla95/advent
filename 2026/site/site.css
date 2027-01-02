@@ -1,0 +1,94 @@
+/* Keep a link to every postcard and the run, including with scripts disabled. */
+.page, .sheet:has(.page:target) #home { display:none }
+.page:target { display:block; outline:none; scroll-margin-top:calc(11cqw + 48px) }
+.sheet { max-width:1320px }
+.sheet:has(.postcard:target) { --paper:#f3ead5; --ink:#29271f; --accent:#a32724 }
+.sheet:has(#run:target) { --paper:#ff4b37; --ink:#161513; --accent:#161513; font-family:Arial,sans-serif }
+/* Match the paper beyond short chapters and on wide displays. */
+body { background:#111211 }
+body:has(.postcard:target) { background:#f3ead5 }
+body:has(#run:target) { background:#ff4b37 }
+a.action:hover, #stamps a:hover, .ticket:hover, #times a:hover { text-decoration:none }
+header a, footer a, .postcard nav a { display:inline-flex; align-items:center; min-height:36px }
+footer { border-top:1px solid var(--hair); padding-top:1.8cqw }
+#chapters { scroll-margin-top:2cqw }
+#stamps .print { filter:drop-shadow(3px 6px 3px #0007) }
+#stamps .label { font-size:clamp(12px,1.43cqw,20px); line-height:1.22; text-wrap:balance }
+#stamps a:hover .label, #stamps a:focus-visible .label { color:#ff7471 }
+@media (prefers-reduced-motion:no-preference) {
+  #stamps svg { transition:transform .18s ease-out }
+}
+.ticket {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:2.3cqw 3cqw; margin:0 var(--gutter);
+  background:#ff4b37; color:var(--paper); border-block:1px dashed;
+}
+.ticket:hover { background:#ff6756 }
+.ticket .result { font:700 5.5cqw/1 var(--mono); letter-spacing:-.08em }
+.ticket small { font-size:.55em }
+.ticket b { font-size:1.6em; vertical-align:middle }
+#letter { padding:7cqw var(--gutter); max-width:calc(59ch + 2 * var(--gutter)); margin:auto; font-size:clamp(17px,1.95cqw,25px) }
+#letter .eyebrow { color:#cfc0a7 }
+#letter h2 { font-size:clamp(44px,6.4cqw,84px); margin:.2em 0 .35em }
+#letter i { color:var(--accent) }
+#letter p, .postcard p { line-height:1.52; margin-bottom:1em }
+#letter p a, .method a, .postcard p a { text-decoration:underline; text-underline-offset:.17em }
+.colophon { font:600 clamp(12px,1.25cqw,16px)/1.4 var(--mono); color:#ff7471 }
+
+/* The back of a postcard */
+.postcard { margin:0 var(--gutter); padding:6cqw 0 3cqw }
+.letterhead { position:relative; padding-right:28%; min-height:18cqw; margin-bottom:2cqw }
+.postcard .eyebrow { color:var(--accent) }
+.postcard h1 { font-size:8.35cqw; line-height:.96; text-wrap:balance; margin:2cqw 0 0 -.04em }
+.postage { position:absolute; width:15%; right:1%; top:-1cqw }
+.postage .print { display:block; filter:drop-shadow(1px 3px 1px #37251c44) }
+.cancel { position:absolute; width:144%; left:-75%; bottom:2%; transform:rotate(-14deg); opacity:.7; font-family:var(--mono); font-weight:700 }
+.postcard p { max-width:57ch; font-size:clamp(18px,2.22cqw,30px) }
+.postcard .links { margin:3cqw 0; color:var(--accent) }
+.postcard .rule { border-bottom:0 }
+.postcard .action { background:var(--accent) }
+.postcard .action:hover { background:var(--ink) }
+
+/* The chronograph */
+#run { margin:0 var(--gutter); padding-bottom:3cqw }
+.controls {
+  display:grid; grid-template-columns:max-content 1fr 31ch; align-items:center; gap:2cqw;
+  font:600 clamp(12px,1.32cqw,18px)/1.3 var(--mono); padding-bottom:2cqw;
+}
+#step { accent-color:var(--ink); width:100%; min-width:0; margin:0; cursor:pointer; height:40px }
+#step:focus-visible { outline:2px solid var(--ink) }
+#split { text-align:right }
+#times a {
+  display:grid; align-items:center; grid-template-columns:2ch 1.2fr 1fr 8ch;
+  gap:2cqw; padding:1.14cqw .6cqw; min-height:42px; border-bottom:1px solid var(--hair);
+  font:500 clamp(11px,1.42cqw,18px)/1.2 var(--mono);
+}
+#times strong { font:700 clamp(15px,1.95cqw,25px)/1.12 Arial,sans-serif; letter-spacing:-.033em }
+#times .track span { display:block; background:currentColor; height:.7em }
+#times a span:last-child { text-align:right }
+#times a.active { color:var(--paper); background:var(--ink) }
+#times a:hover strong { text-decoration:underline; text-underline-offset:.16em }
+@container (max-width:680px) {
+  #stamps .label { font-size:clamp(12px,2.45cqw,16px) }
+  .controls { grid-template-columns:auto 1fr }
+  #step { grid-row:2; grid-column:1/-1 }
+  #times a { grid-template-columns:2ch 1fr 8ch; gap:1.5cqw; padding-block:2.5cqw }
+  #times .track { grid-column:2/4; grid-row:2 }
+  #times .track span { height:3px }
+}
+@container (max-width:540px) {
+  #stamps .label { font-size:clamp(10px,3.15cqw,15px) }
+  #stamps { padding-bottom:7cqw }
+  .ticket { padding-block:4cqw }
+  .ticket .eyebrow { font-size:clamp(9px,2.35cqw,12px) }
+  .ticket .result { font-size:5.7cqw }
+  .ticket b { display:none }
+  #letter { padding-block:11cqw }
+  .postcard { padding-block:9cqw 4cqw }
+  .postcard .letterhead { margin-bottom:7cqw }
+  .postcard h1 { font-size:8.35cqw; margin-top:4cqw }
+  .postage { width:19%; top:3cqw }
+  .postcard .links { margin:6cqw 0 }
+  .challenge h1 { font-size:14.5cqw }
+  .controls { font-size:clamp(10px,2.85cqw,14px) }
+}

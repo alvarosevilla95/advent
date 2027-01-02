@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111211">
+<meta name="description" content="Twelve days of Advent of Code in Blood. A race against one millisecond, a recursive workshop and the detours that made a December.">
+<title>Advent of Blood · Álvaro Sevilla</title>
+<!-- license -->
+<style>/* styles */</style>
+</head>
+<body>
+<main class="sheet" id="cover">
+  <header>
+    <a class="identity" href="#cover" aria-label="Álvaro Sevilla · Advent of Blood home">
+      <svg viewBox="-20 -20 40 40" width="32" height="32" aria-hidden="true">
+        <path id="twig" d="M0 0V-19M-5-14L0-9 5-14M-3-18L0-15 3-18"/>
+        <use href="#twig" transform="rotate(60)"/><use href="#twig" transform="rotate(120)"/>
+        <use href="#twig" transform="rotate(180)"/><use href="#twig" transform="rotate(240)"/>
+        <use href="#twig" transform="rotate(300)"/>
+      </svg>
+      <span id="imprint">Álvaro Sevilla</span>
+    </a>
+    <a href="#chapters">Chapters</a>
+    <a href="#run">The run</a>
+    <a href="https://blood-lang.org/">Blood ↗</a>
+  </header>
+  <div id="home">
+    <section id="woodcut" aria-label="Cover">
+      <canvas width="1680" height="1392" role="img" aria-label="A crimson path winds through snowy firs to a clock tower under a red moon."></canvas>
+      <div class="intro">
+        <div class="eyebrow">December 2026</div>
+        <h1>Advent <i>of</i><br><strong>Blood</strong></h1>
+        <p>Twelve days of Advent of Code.<br><a id="methodLink" href="#run">Under one millisecond. <small>↗</small></a></p>
+        <p><i>Learning how to do it took a little longer.</i></p>
+        <a class="action" href="#day-01">Start at day one <b>→</b></a>
+      </div>
+      <a class="plate" href="#day-12">Fig. 12 &nbsp; / &nbsp; The Long Way In ↗</a>
+    </section>
+    <section id="chapters" aria-label="Twelve chapters">
+      <div class="rule"><span>Twelve chapters</span><span>Pick a stamp ↓</span></div>
+      <div id="stamps"><!-- stamps --></div>
+    </section>
+    <a class="ticket" href="#run">
+      <span class="eyebrow">One thread<br>23 answers</span>
+      <span class="result"><!-- total --> <small>µs</small></span>
+      <span class="eyebrow">Explore the run <b>→</b></span>
+    </a>
+    <section id="letter">
+      <div class="eyebrow">A note from Álvaro</div>
+      <h2>Dear <i>Blood,</i></h2>
+      <p>I picked you up in December to solve a few puzzles. By the sixth day I was making a film about an airfield with <a href="https://github.com/anomalyco/bloodshot">Bloodshot</a>. By the twelfth I’d written a music box for a maze drawn with <a href="https://github.com/Joseluk/bgpu">bgpu</a>.</p>
+      <p>Somewhere in between, I asked who makes sure the first byte of a struct is aligned. To answer it I had to ask how the stack starts, which led to virtual memory, which led to page tables. A recursive rabbit hole.</p>
+      <p>My favourite thing about learning <a href="https://blood-lang.org/">Blood</a> was how often I could follow a question like that without leaving the language. These are my postcards from the trip.</p>
+      <a class="colophon" href="https://github.com/alvarosevilla95/advent/blob/master/2026/RETROSPECTIVE.md">Read the retrospective ↗</a>
+    </section>
+  </div>
+  <!-- postcards -->
+  <section id="run" class="page" tabindex="-1" aria-labelledby="race">
+    <div class="instrument">
+      <div class="challenge">
+        <div class="eyebrow">Advent of Blood &nbsp; / &nbsp; 2026</div>
+        <h1 id="race">Twelve days.<br>One <em>millisecond.</em></h1>
+        <p>I gave myself a millisecond to solve all twelve days on one thread. Day 10 alone took more than half of it.</p>
+        <button class="action" id="replay" hidden>Replay the run ↻</button>
+      </div>
+      <div class="face">
+        <svg viewBox="0 0 500 500" id="dial" aria-hidden="true"><!-- dial --></svg>
+        <div class="reading">
+          <div class="eyebrow">Elapsed / <span class="unit">µs</span></div>
+          <span id="counter"><!-- total --></span>
+          <div id="current">12 / 12</div>
+        </div>
+      </div>
+    </div>
+    <div class="rule"><span>Apple M5 Max</span><span>Blood 0.0.25</span><span>23 answers</span></div>
+    <p class="method">One warm run at 1/10,000 speed. Parsing included, file I/O excluded. In this batch 289 of 505 runs finished under 1 ms. <a href="https://github.com/alvarosevilla95/advent/blob/master/2026/SECOND_ADVENT.md#the-whole-advent">How I measured it ↗</a></p>
+    <div class="controls" hidden>
+      <label for="step">Days complete</label>
+      <input type="range" id="step" min="0" max="12" value="12">
+      <span id="split"></span>
+    </div>
+    <div class="rule"><span>Chapter</span><span>Time in this run · <span class="unit">µs</span></span></div>
+    <div id="times"><!-- times --></div>
+  </section>
+  <footer><a href="#cover">✳ &nbsp; Advent of Blood · 2026</a><a href="https://github.com/alvarosevilla95/advent/tree/master/2026">Source ↗</a></footer>
+</main>
+<script>// code</script>
+</body>
+</html>

@@ -28,11 +28,11 @@ threads belong together in it.
   each contributed. Give the slower experiments a place when they explain
   why a promising idea failed.
 
-An opening animation could add each day's elapsed time to a shared
-one-millisecond budget. Use a single measured pass for that animation.
+The chronograph replays one [measured pass](#the-whole-advent) against a
+one-millisecond budget.
 Individual day medians don't necessarily add up to the median total.
 Keep the [measurement conditions and variation](RETROSPECTIVE.md#the-millisecond-we-thought-day-10-had-cost-us)
-beside the headline. The recorded 900.667 µs is the median of five run
+beside the headline. The earlier 900.667 µs result is the median of five run
 medians on one M5 Max, with one thread, parsing included and inputs
 already in memory. All 23 answers were checked after each pass.
 
@@ -113,6 +113,21 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 [bgpu](https://github.com/Joseluk/bgpu) and the
 [mutation testing tools](day08/MUTATIONS.md) where we used them.
 
+### The combined homepage
+
+We chose **Woodcut** for the cover, **Postmarks** for the twelve
+chapter links and **Chronograph** for the performance story. Each stamp
+opens a short postcard with its own URL, a link to the relevant Blood code
+and a time from the same measured pass. The cover ends with a letter to
+Blood. The first full essay still to write is Day 12.
+
+[Build and check the site](README.md#advent-of-blood-site) from this
+repository. The [static page](site/index.html) includes the postcards and
+split chart even without scripts. The [player](site/player.js) adds the
+replay, pause and a slider for the number of completed days. The
+896.833 µs pass lasts just under nine seconds at 1/10,000 speed.
+Only the separate workshop file includes the real Day 12 input.
+
 ### Three homepage studies
 
 Run `node site/studies/build.mjs` from `2026/` and open
@@ -131,13 +146,13 @@ include it as a separate local page linked from Day 12. Only that build
 includes the real puzzle input. The studies also work without it. This
 directory is for local comparison, with no deployment configured.
 The two Latin Fraunces faces come from Fontsource under the
-[SIL Open Font License](site/studies/fonts/OFL.txt).
+[SIL Open Font License](site/shared/fonts/OFL.txt).
 
 ## Chapter notebook
 
 **All twelve days complete.** The combined runner and tests are in place.
 Both histories are on `master`. Day 12 now has a working browser edition.
-Next, design the site around the first interactive chapter.
+The combined homepage is ready locally. Next, expand the Day 12 postcard into the first interactive chapter.
 
 | Day | Blood feature to explore | Possible experience |
 | --- | --- | --- |

@@ -12,6 +12,37 @@ predictions and open questions. [The second Advent](SECOND_ADVENT.md)
 tracks the performance walkthrough, essay ideas and plans for the site.
 Setup and run commands are below.
 
+## Advent of Blood site
+
+From `2026/`, use Node.js to build the [homepage](site/index.html). With
+the real input in `inputs/day12.txt` and the Blood toolchain below, build
+the [workshop](#open-the-browser-edition) first. Rebuild it after changing
+the Day 12 app. The site packer checks the embedded input and copies the
+existing app. It does not recompile the Blood sources.
+
+```sh
+day12/workshop/web/build.sh
+node day12/workshop/web/check.mjs
+node site/build.mjs
+node site/check.mjs
+open .blood/site/public/index.html
+```
+
+The two generated files stay local. **`workshop.html` contains the real
+puzzle input in recoverable form.** It loads only when you enter the
+workshop from Day 12. The homepage uses local fonts and needs no server.
+
+For the cover, twelve postcards and timing replay alone, no puzzle inputs
+or Blood installation are needed. This build omits the workshop link.
+
+```sh
+node site/build.mjs --standalone
+node site/check.mjs --standalone
+open .blood/site/standalone/index.html
+```
+
+See the [original designs and site decisions](SECOND_ADVENT.md#the-combined-homepage).
+
 ## Setup
 
 From this directory, run `direnv allow` once, or enter `nix develop`.

@@ -1,0 +1,108 @@
+@font-face{font-family:Fraunces;src:url(fonts/fraunces-700-normal.woff2);font-weight:700}
+@font-face{font-family:Fraunces;src:url(fonts/fraunces-500-italic.woff2);font-style:italic;font-weight:500}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body { margin:0; color:var(--foreground,#222); font-family:var(--font-sans,system-ui,sans-serif) }
+button, a { color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; text-decoration:none }
+button { background:none; border:0; padding:0; cursor:pointer }
+button:focus-visible, a:focus-visible { outline:2px solid currentColor; outline-offset:4px }
+a:hover, header button:hover, .links button:hover, .plate:hover { text-decoration:underline; text-underline-offset:.3em }
+.sheet {
+  --paper:#111211; --ink:#f6edda; --accent:#f24241; --hair:color-mix(in srgb,currentColor 30%,transparent);
+  --gutter:5.3cqw; --mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;
+  container-type:inline-size; isolation:isolate; overflow:hidden; margin:0 auto;
+  max-width:1500px; background:var(--paper); color:var(--ink); border-radius:var(--radius,0);
+  font-family:Georgia,serif; padding-block:16px;
+}
+header, .rule, .eyebrow, footer, .links, .plate, #current {
+  font:600 clamp(10px,1.12cqw,14px)/1.35 var(--mono); text-transform:uppercase; letter-spacing:.07em;
+}
+header, .rule, footer, .links, .identity { display:flex; align-items:center }
+header, .rule, footer, .links { justify-content:space-between }
+header button, header a, .links > *, #close { padding-block:6px }
+header, footer, #chapters, #note, #post, #clock { margin-inline:var(--gutter) }
+header { gap:3cqw; padding-block:clamp(0px,1.4cqw,24px) clamp(12px,2.3cqw,32px); border-bottom:1px solid var(--hair) }
+.identity { gap:1.25cqw; margin-right:auto }
+.identity svg { stroke:var(--accent); stroke-width:2.1; fill:none; width:clamp(22px,3.2cqw,42px); height:auto }
+footer { padding-block:3cqw 1cqw; opacity:.8 }
+h1,h2,p { margin:0 }
+h1,h2 { font-family:Fraunces,Georgia,serif; font-weight:700; letter-spacing:-.058em }
+i { font-family:Fraunces,Georgia,serif; font-weight:500 }
+.eyebrow { letter-spacing:.16em }
+.action {
+  display:inline-flex; align-items:center; gap:2.4cqw; padding:0 2.2cqw; min-height:44px; height:4.9cqw;
+  background:var(--ink); color:var(--paper); font:700 clamp(12px,1.4cqw,19px)/1 Arial,sans-serif;
+}
+.action b { font-size:1.4em; font-weight:400 }
+.action:hover { background:var(--accent) }
+#methodLink:hover { text-decoration:underline; text-underline-offset:.15em }
+#methodLink small { color:var(--accent); font-family:Arial,sans-serif }
+.rule { border-block:1px solid currentColor; padding:1.2cqw 0; min-height:36px }
+/* The night print */
+#woodcut { position:relative; isolation:isolate; padding:6.1cqw var(--gutter) 7.4cqw }
+canvas { position:absolute; right:0; bottom:0; width:70%; height:100%; z-index:-1; mask-image:linear-gradient(to right,transparent 9%,#000 36%),linear-gradient(to top,transparent,#000 5%,#000 97%,transparent); mask-composite:intersect }
+.intro .eyebrow { display:flex; align-items:center; gap:1em }
+.intro .eyebrow:before { content:''; width:2.8em; height:2px; background:var(--accent) }
+.intro h1 { font-size:10.9cqw; line-height:.88; margin:3.4cqw 0 3cqw -.045em }
+.intro h1 i { font-size:.6em; letter-spacing:-.065em; margin-left:.04em }
+.intro strong { color:var(--accent); font-size:1.2em; font-weight:inherit }
+.intro p { font:normal clamp(16px,2.15cqw,30px)/1.33 Georgia,serif }
+.intro p+p { margin:.7em 0 2.6cqw; color:#c7bba8; font-size:clamp(13px,1.6cqw,22px) }
+.plate { position:absolute; right:var(--gutter); bottom:2.2cqw; font-size:clamp(9px,.97cqw,14px); background:var(--paper); padding:.45em .65em }
+#stamps { display:grid; grid-template-columns:repeat(6,1fr); gap:2.4cqw 2cqw; padding-block:3.5cqw }
+#stamps :is(button,a) { display:flex; flex-direction:column; align-items:center; min-width:0 }
+#stamps :is(button,a):is(:hover,:focus-visible,[aria-expanded=true]) svg { transform:translateY(-4px) rotate(0) }
+.print svg {
+  display:block; width:100%; transform:rotate(var(--tilt)); background:#fff5dd;
+  mask:radial-gradient(circle at 50% 50%, transparent 28%,black 32%) 0 -3.33%/7.6923% 6.25% repeat-x,
+  radial-gradient(circle at 50% 50%, transparent 28%,black 32%) 0 103.33%/7.6923% 6.25% repeat-x,
+  radial-gradient(circle at 50% 50%, transparent 28%,black 32%) -4.16% 0/7.6923% 6.25% repeat-y,
+  radial-gradient(circle at 50% 50%, transparent 28%,black 32%) 104.16% 0/7.6923% 6.25% repeat-y,
+  linear-gradient(black,black) center/93% 94% no-repeat;
+}
+#stamps .print { width:100%; filter:drop-shadow(1px 2px 1px #3a211e32) }
+#stamps .label { font:700 clamp(11px,1.25cqw,18px)/1.08 Fraunces,Georgia,serif; display:block; margin-top:.85em; letter-spacing:-.03em; min-height:2.25em }
+/* Stopwatch */
+.instrument { display:flex; align-items:center; padding:4.2cqw 0; gap:1cqw }
+.challenge { width:46%; order:-1 }
+.challenge h1 { font:900 7.85cqw/.87 Arial,Helvetica,sans-serif; letter-spacing:-.085em; margin:2cqw 0 2.8cqw }
+.challenge em { font-style:normal; display:block }
+.challenge p, .method { font:500 clamp(14px,1.7cqw,23px)/1.32 Arial,sans-serif; letter-spacing:-.018em; max-width:35ch }
+.challenge .action { margin-top:2.4cqw }
+.challenge .action:hover { color:var(--ink); background:#fff5dc }
+.method { max-width:80ch; margin:1.35em 0 2.5em; font-size:clamp(12px,1.27cqw,18px) }
+.face { flex:1; position:relative; container-type:inline-size }
+#dial { width:100%; display:block }
+.reading { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3cqw }
+#counter { font:700 15.2cqw/1 var(--mono); letter-spacing:-.09em; margin-left:-.09em }
+#current,.reading .eyebrow { font-size:clamp(9px,3.2cqw,22px) }
+.unit { text-transform:none }
+@container (max-width:680px) {
+  #stamps { grid-template-columns:repeat(4,1fr); gap:3cqw }
+  #woodcut { padding-top:8cqw; padding-bottom:10cqw }
+  .intro h1 { font-size:12cqw }
+  .intro p { font-size:2.85cqw }
+  .intro p+p { font-size:2.2cqw }
+  .action { padding:0 4cqw }
+}
+@container (max-width:540px) {
+  header, .rule, footer, .links, .plate, .eyebrow { font-size:clamp(9px,2.5cqw,12px); letter-spacing:.04em }
+  #stamps .label { font-size:clamp(10px,3cqw,15px) }
+  #imprint { display:none }
+  header { gap:5cqw }
+  .identity svg { width:27px }
+  #woodcut { padding:8cqw var(--gutter) 67cqw }
+  canvas { width:110%; height:87cqw; right:-3%; mask-image:linear-gradient(155deg,transparent 15%,#000 35%),linear-gradient(to top,transparent,#000 6%,#000 94%,transparent) }
+  .intro h1 { font-size:19.3cqw; margin:6cqw 0 5cqw }
+  .intro p { font-size:4.65cqw }
+  .intro p+p { font-size:3.75cqw; margin:2cqw 0 5cqw }
+  .plate { bottom:3cqw; min-height:26px }
+  #stamps { grid-template-columns:repeat(3,1fr); gap:4cqw; padding:6cqw 0 0 }
+  .instrument { flex-direction:column; padding:7cqw 0 4cqw; gap:4cqw }
+  .face { width:88%; flex:auto }
+  .challenge { width:100% }
+  .challenge h1 { font-size:15cqw; margin:3cqw 0 4cqw }
+
+  .challenge p { font-size:4.2cqw }
+  .challenge .action { margin-top:4cqw }
+}
