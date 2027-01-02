@@ -17,6 +17,11 @@ priv fn compare(label: str, input: str)
     let plan = parse(input)?
     let expected = solve(plan, 8, .Heap)?
     measure("$label heap", expected, { => solve(plan, 8, .Heap)? })?
+    let path = if lattice_crossing(input)? is .Some(value) {
+        assert value == expected
+        "lattice"
+    } else { "fallback" }
+    measure("$label $path parse + solve", expected, { => solve_puzzle(input)? })?
     let base = initial_matrices(plan)
     for storage in [Storage.Dense, .Sparse] {
         let kind = if storage == .Dense { "dense" } else { "sparse" }

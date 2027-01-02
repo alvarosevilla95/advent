@@ -1,0 +1,118 @@
+namespace advent.day12
+
+priv const EXPANSIONS: u64 = 8
+
+pub fn reference(input: str) -> u64 fails { InvalidSchematic, UnsupportedBoundary, NoCrossing, std.Overflow } {
+    solve(parse(input)?, EXPANSIONS, .Heap)?
+}
+
+pub fn solve_puzzle(input: str) -> u64 fails { InvalidSchematic, UnsupportedBoundary, NoCrossing, std.Overflow } {
+    if lattice_crossing(input)? is .Some(steps) { return steps }
+    fast_solve(parse(input)?, EXPANSIONS, .Sparse)?
+}
+
+// For a 19 by 19 diagram there are nine rows of nine potential junctions.
+// Splitting this grid by checkerboard colour fits each colour in a u64.
+priv const SIDE: u64 = 19
+priv const LINE: u64 = SIDE + 1
+priv const DIAGRAM: u64 = SIDE * LINE
+priv const HEADER: u64 = 11
+priv const ROOM_BYTES: u64 = HEADER + DIAGRAM + 1 + DIAGRAM + 2
+
+// Verify the geometry before compressing it. Corridors between junctions
+// can be open or closed. All four boundary doors must be centred.
+priv fn lattice_floor(floor: [u8]) -> Option<Matrix> {
+    if floor.len() != DIAGRAM { return .None }
+    let bad = 0u8
+    for y in 0..SIDE {
+        let row = LINE * y
+        bad |= floor[row + SIDE] ^ '\n'
+        for x in 0..SIDE {
+            let tile = floor[row + x]
+            if x == 0 || y == 0 || x == SIDE - 1 || y == SIDE - 1 {
+                bad |= tile ^ (if x == SIDE / 2 || y == SIDE / 2 { '.' } else { '#' })
+            } else if x % 2 == y % 2 {
+                bad |= tile ^ (if x % 2 == 1 { '.' } else { '#' })
+            } else if tile != '.' && tile != '#' { return .None }
+        }
+    }
+    if bad != 0 { return .None }
+
+    let north = 0u64
+    let east = 0u64
+    let south = 0u64
+    let west = 0u64
+    for j in 0..41u64 {
+        let i = j * 2
+        let p = (1 + i / 9 * 2) * LINE + 1 + i % 9 * 2
+        let bit = 1u64 << j
+        north |= if floor[p - LINE] == '.' { bit } else { 0 }
+        east |= if floor[p + 1] == '.' { bit } else { 0 }
+        south |= if floor[p + LINE] == '.' { bit } else { 0 }
+        west |= if floor[p - 1] == '.' { bit } else { 0 }
+    }
+
+    // Each exterior door touches an even junction. Clear its outward edge
+    // and charge the two steps between doors and junctions separately.
+    let doors = [2u64, 22, 38, 18]
+    north ^= 1u64 << doors[N]
+    east ^= 1u64 << doors[E]
+    south ^= 1u64 << doors[S]
+    west ^= 1u64 << doors[W]
+    let door_mask = (1u64 << doors[N]) | (1u64 << doors[E]) | (1u64 << doors[S]) | (1u64 << doors[W])
+    let result = Matrix {}
+    for a in 0..3u64 {
+        let active = 1u64 << doors[a]
+        let seen = active
+        let distance = 2u64
+        loop {
+            // From even junction 2j, the four neighbours have odd indices
+            // j-5, j, j+4, j-1 in the packed word. Reverse the shifts to
+            // return to the even colour. Each edge spans two floor steps.
+            let odd = ((active & north) >> 5) | (active & east) | ((active & south) << 4) |
+                ((active & west) >> 1)
+            let even = ((odd << 5) & north) | (odd & east) | ((odd >> 4) & south) | ((odd << 1) & west)
+            active = even & ~seen
+            if active == 0 { break }
+            seen |= active
+            distance += 4
+            if (active & door_mask) != 0 {
+                for b in (a + 1)..4u64 {
+                    if active.bit(doors[b]) { record(mut result, a, b, distance) }
+                }
+            }
+        }
+        record(mut result, a, a, 0)
+    }
+    record(mut result, W, W, 0)
+    .Some(result)
+}
+
+// Require complete LF-terminated diagrams and two empty lines between
+// rooms. Other formatting, sizes and connectivity go to the general parser.
+priv fn lattice_crossing(bytes: [u8]) -> Option<u64> fails { std.Overflow } {
+    if bytes.len() % ROOM_BYTES != ROOM_BYTES - 2 { return .None }
+    let count = bytes.len() / ROOM_BYTES + 1
+    if count > 256 { return .None }
+    let base = Vec.with_capacity<Matrix>(count)
+    let ids = [INF; 256]
+    for id in 0..count {
+        let at = id * ROOM_BYTES
+        if !std.bytes.starts_with(bytes[at..], "Room \"") ||
+            !std.bytes.starts_with(bytes[at + 7..], "\":\n\n") { return .None }
+        if at > 0 && (bytes[at - 2] != '\n' || bytes[at - 1] != '\n') { return .None }
+        let name = bytes[at + 6]
+        if name == '\r' || name == '\n' || ids[name.to_u64()] != INF { return .None }
+        ids[name.to_u64()] = id
+        let start = at + HEADER
+        for y in 0..SIDE {
+            if bytes[start + y * LINE + SIDE] != '\n' { return .None }
+        }
+        if bytes[start + DIAGRAM] != '\n' { return .None }
+        let floor = start + DIAGRAM + 1
+        let .Some(distances) = lattice_floor(bytes[floor..floor + DIAGRAM]) else { return .None }
+        base.push(distances)
+    }
+    if ids['T'] == INF { return .None }
+    lattice_routes(bytes, ids['T'], base)?
+}
