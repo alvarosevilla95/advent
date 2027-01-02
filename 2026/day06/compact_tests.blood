@@ -1,0 +1,65 @@
+namespace advent.day06
+
+test "both parts from two distances" {
+    let (one, x, y) = solve_grid(example(), example_anchors(), 7)?
+    assert one == 6 && x == 12 && y == 22
+}
+
+test "direct indexing falls back to the map for duplicate wires and large labels" {
+    let anchors = example_anchors()
+    assert compact_grid(example(), anchors, 7)? == (6, 12, 22)
+    for s in ["7-8,8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3",
+        "7-4096\n6-9,4096\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n4096-3"] {
+        let quick: Option<(u64, i64, i64)> = try compact_grid(s, anchors, 7)
+        assert quick is .None
+        assert solve_grid(s, anchors, 7)? == (6, 12, 22)
+    }
+}
+
+test "the compact table accepts label 2047 and falls back at zero and 2048" {
+    let anchors = example_anchors()
+    for id in [0u64, 2047, 2048] {
+        let input = "7-$id\n6-9,$id\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n$id-3"
+        let quick: Option<(u64, i64, i64)> = try compact_grid(input, anchors, id)
+        if id == 2047 { assert quick == .Some((6, 12, 21)) }
+        else { assert quick is .None }
+        assert solve_grid(input, anchors, id)? == (6, 12, 21)
+    }
+}
+
+test "the film airfield locates every beacon and both Christmas markers" {
+    let manual = demo_manual()
+    let world = demo_anchors()
+    assert map_solution(manual, world, 2026)? == (25, 24, 12)
+    assert compact_grid(manual, world, 2026)? == (25, 24, 12)
+    for i in 0..3u64 {
+        assert compact_grid(manual, world, i + 1)? == (25, world[i].x, world[i].y)
+    }
+}
+
+test "four corners and nine lights alone do not establish a square grid" {
+    // A four-cycle and a disconnected five-clique have four degree-two
+    // corners. The second case adds a shortcut across a valid 3×3 grid.
+    for input in [
+        "1-2,4\n2-3\n3-4\n5-6,7,8,9\n6-7,8,9\n7-8,9\n8-9",
+        "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3\n1-9",
+    ] {
+        let quick: Option<(u64, i64, i64)> = try compact_grid(input, example_anchors(), 7)
+        assert quick is .None
+    }
+}
+
+test "compact parsing preserves CRLF and leaves a trailing comma to the reference parser" {
+    let anchors = example_anchors()
+    let crlf = "7-8\r\n6-9,8\r\n1-4,6\r\n5-7,6,2\r\n9-2,4\r\n3-1\r\n8-3\r\n"
+    assert solve_grid(crlf, anchors, 7)? == (6, 12, 22)
+    let bad = "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3,"
+    let rejected = try {
+        let _ = solve_grid(bad, anchors, 7)?
+        false
+    } catch {
+        std.Malformed { at } => at == bad.len()
+        _ => ?
+    }
+    assert rejected
+}

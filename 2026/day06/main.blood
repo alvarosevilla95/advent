@@ -23,12 +23,10 @@ pub fn main()
     let path = "inputs/day6.txt"
     let real = std.sys.Fs.exists(path)?
     let input = if real { std.sys.Fs.read_text(path)? } else { example() }
-    let grid = parse(input)?
-    let one = part_one(grid)?
-    let two = if real {
-        part_two(grid, real_anchors(), 2026)?
+    let (one, x, y) = if real {
+        solve_both(input)?
     } else {
-        part_two(grid, example_anchors(), 7)?
+        solve_grid(input, example_anchors(), 7)?
     }
-    std.sys.Stdio.write_out("$one\n${two.x},${two.y}\n")?
+    std.sys.Stdio.write_out("$one\n$x,$y\n")?
 }

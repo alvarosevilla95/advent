@@ -23,8 +23,24 @@ pub fn compare_input(input: str)
     report("parse", { => parse(input)?.len() })?
     report("part 1", { => part_one(grid)? })?
     report("part 2", { => checksum(part_two(grid, anchors, 2026)?) })?
-    report("parse + both", { =>
-        let fresh = parse(input)?
-        part_one(fresh)? ^ checksum(part_two(fresh, anchors, 2026)?)
-    })?
+    let expected = reference(input)?
+    report_both("map + three searches", input, expected, reference)?
+    report_both("solve_both", input, expected, solve_both)?
+}
+
+priv fn report_both(name: str, input: str, expected: (u64, i64, i64),
+    run: str -> (u64, i64, i64) fails E)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, E }
+{
+    let b = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    while b.step() {
+        let (one, x, y) = run(input)?
+        assert one.black_box() == expected.0
+        assert x.black_box() == expected.1
+        assert y.black_box() == expected.2
+    }
+    let stats = b.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
+    std.sys.Stdio.write_out("$name  $median µs (median)  ${stats.allocs_per_iter} allocations  ${stats.heap_bytes_per_iter} bytes\n")?
 }
