@@ -111,7 +111,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–6 complete · Day 7 next.** The ideas below are candidates. Day 12 is the
+**Days 1–7 complete · Day 8 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -122,7 +122,7 @@ flagship. The rest can earn their place during the walkthrough.
 | [4 · Perilous Pier](README.md#day-4--perilous-pier) | SIMD, services and typed HTTP | Discover conflicting periods at the repair desk |
 | [5 · Rhythmic Factory](README.md#day-5--rhythmic-factory) | Model checking, induction and Wasm | Play a proof at Midnight Diner |
 | [6 · Obscured Airfield](README.md#day-6--obscured-airfield) | Compact graph storage and BFS | Screen the generated Bloodshot demo |
-| [7 · Lava Flows](README.md#day-7--lava-flows) | Static service wiring and specialization | Explore a proof in Caldera |
+| [7 · Lava Flows](README.md#day-7--lava-flows) | Sparse certificates and GPU rendering | Explore 96 loops in Caldera |
 | [8 · Word Pass](README.md#day-8--word-pass) | Views, integer arithmetic and mutation testing | Trace a letter backwards |
 | [9 · Peaceful Parlor](README.md#day-9--peaceful-parlor) | Linear GPU resources | Play Continuity in the browser |
 | [10 · Icy Expanse](README.md#day-10--icy-expanse) | Scoped arenas | Polar Relay recording, then consider a 3D port |
@@ -416,3 +416,50 @@ and user-initiated playback. Give readers a text account of the waves,
 rotation and final coordinates. Credit [Bloodshot](https://github.com/anomalyco/bloodshot/tree/96c4383426c12df3f2dc7ea21c915391206dfa78)
 and Copper Relay. Keep the [engine investigations](LEARNING.md#return-to-day-6--bloodshot)
 separate from checking the exported movie.
+
+### Day 7 · Lava Flows
+
+**Puzzle.** Instructions give locations directly, relative to another
+location or halfway between two others. In Part 1 the last definition
+wins and we follow dependencies from `SHOVEL`. In Part 2 every instruction
+is an equation and we must find `X`, even if other locations remain free.
+
+**What paid off?** Both parts went from 1,051.76 µs to 22.35 µs, saving
+1,029.40 µs (47.0×). Heap allocation dropped from 5,917,428 bytes across
+131 allocations to 161,676 across 25. One M5 Max thread, Blood 0.0.25,
+medians of six 31-sample release medians per version, alternating order.
+Both parsed the same real input and checked all four coordinates. File
+I/O was excluded. The baseline used dense elimination. Our earlier sparse
+experiment established only the conditional value of `X`.
+
+**The question we left open.** A weighted sum of equations can isolate
+`X` even if two unrelated rows contradict each other. How do we know a
+solution exists? Our [BFS tree](day07/certificate.blood) gave us a way
+to build one. Assign any rational value to each non-tree edge. Solve
+the 593 parent edges from leaves to root, then solve the root for `X`.
+Restore 197 pruned equations in reverse order. Each has a private
+variable. That's 593 + 1 + 197 = 791 pivots. The 887 variables leave 96
+free directions per coordinate. Counting suffices. No assignment needs
+to be materialized.
+
+**One parse, two interpretations.** Keep the original solvers for teaching
+and fallback. The [packed parser](day07/packed.blood) stores a name of up
+to six capital letters and its column ID in a single `u64`. Part 1 follows
+an index of last definitions with memoized DFS. Part 2 uses the same rows
+and checks the weighted sum against the original coefficients.
+
+**The test that mattered.** Remove the coverage check and an isolated
+contradiction survives. The [new property](day07/packed_tests.blood)
+failed on seed 0 and passed the reduced replay once coverage was restored.
+The [shuffled midpoint generator](day07/part_two_tests.blood) also requires
+a successful packed result for both targets so fallback cannot hide a bug.
+
+**Essay and showcase.** Keep [Caldera](README.md#caldera--an-equation-graph-on-the-gpu)
+interactive. Start with the eight-row example and invite the reader to
+change one location without changing `X`. Then try the 96-loop graph.
+The public graph has 430 tree edges, one root and 96 pruned rows. It
+recreates the number of free directions with entirely synthetic data.
+Keep the lava and teal palette. Load the standalone page on demand,
+retain keyboard stepping, the text explanation and the Canvas fallback.
+Credit [blood-web](https://github.com/anomalyco/blood-web/tree/3f1b2592314d5529a44578bd515bc5dcc8f164f1)
+for the WebGL host and preserve the bundled MIT notice.

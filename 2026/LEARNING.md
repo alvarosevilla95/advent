@@ -522,7 +522,9 @@ summed the original equations and checked every unwanted coefficient
 vanished. A [forged weight](day07/certificate_tests.blood) failed even
 when all the right-hand sides were zero. The certificate establishes
 what `X` must be **if a solution exists**. Dense elimination also checks
-for contradictions elsewhere, so it remains our default.
+for contradictions elsewhere. That was the first edition's default.
+The [second pass](SECOND_ADVENT.md#day-7--lava-flows) added a sufficient
+condition for consistency and kept elimination as the fallback.
 
 **Where did the 96 freedoms go?** A spanning tree on 594 equations uses
 593 of the 689 edges. Each extra edge closes a loop. Send a change around
@@ -543,9 +545,11 @@ Canvas. A shader could fail to link while the host reported that it had
 processed commands. We checked for a linked program and deliberately broke
 a shader to verify that the fallback still drew the graph.
 
-**Question to keep.** Could we pair the fast certificate with a cheap
-constructive witness that a solution exists? Try assigning the free
-variables, solving along the tree and checking every original equation.
+**Answered on the second pass.** Can we pair the fast certificate with
+a proof that a solution exists? Yes. The tree edges, root and pruned
+variables account for a pivot in every row on our input. A future
+exercise could construct one complete assignment and check every original
+equation explicitly.
 
 ### Day 8 · Word Pass
 

@@ -75,7 +75,7 @@ header select,header button{padding:6px 8px;font-size:11px}footer{font-size:10px
 <path d="M2 36L16 12L26 15L31 11L44 36Z M7 36L19 19L28 21L34 18 M14 36L23 26L30 28L37 24 M23 36L27 32L33 36"/>
 <circle cx="24" cy="7" r="3" fill="#ff9052"/></svg>
 <div><h1>Caldera</h1><div class="kicker">07 / Lava flows</div></div></div>
-<div class="tools" style="gap:8px"><select id="source" aria-label="Equation set"><option>Day 7 input</option><option>8-row demo</option></select><button id="replay" style="font:12px system-ui;width:auto;padding:4px 10px">↻ Replay</button></div>
+<div class="tools" style="gap:8px"><select id="source" aria-label="Equation set"><option>__SOURCE__</option><option>8-row demo</option></select><button id="replay" style="font:12px system-ui;width:auto;padding:4px 10px">↻ Replay</button></div>
 </header>
 <nav aria-label="Algorithm phase"><button><span>01</span>Prune</button><button><span>02</span>BFS</button><button><span>03</span>Cancel</button><button><span>04</span>Cycles</button></nav>
 <div class="work">
@@ -98,6 +98,7 @@ header select,header button{padding:6px 8px;font-size:11px}footer{font-size:10px
 <select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option selected value="1">1×</option><option value="3">3×</option></select>
 </div>
 <footer><span class="badge" id="backend"></span><span id="batch"></span></footer>
+<details><summary>How do we know a solution exists?</summary><article id="coverage"></article></details>
 <details><summary>Why does each cycle give one degree of freedom?</summary><article id="proof"></article></details>
 <details><summary>Inside the renderer</summary><article id="gpu"></article></details>
 </div>
@@ -121,10 +122,16 @@ function load(){
     g.nodes.forEach((n,i)=>{if(n.visit)visits[n.visit]=i});
     limits=[g.dropped,g.visits,g.edges.length,Math.max(0,g.cycles.length-1)];
     tabs[3].disabled=!g.cycles.length;
+    const missing=g.nodes.length-g.visits-g.dropped;
+    $('coverage').innerHTML='<p><strong>Cancellation fixes X if a solution exists.</strong> Could some other equation contradict it? We can account for each row of the system.</p>'+
+      '<p>Choose any rational value for each of the <strong>'+g.cycles.length+' edges outside the tree</strong>. Start at the leaves. Each leaf has just one tree edge left, so use its equation to solve for that edge and move up a level. The '+(g.visits-1)+' tree edges account for every row except the root, which fixes X.</p>'+
+      '<p>Restore the '+g.dropped+' pruned rows in reverse order. Each has a variable of its own that can satisfy the row.</p>'+
+      (missing?'<p>The remaining '+missing+' rows are outside this component. Elimination checked the whole system separately.</p>':
+        '<p><strong>'+g.dropped+' pruned + '+(g.visits-1)+' tree edges + 1 root = '+g.nodes.length+' equations.</strong> Every row has a pivot, so a solution exists for both coordinates.</p>');
     $('proof').innerHTML='<p>One vertex per equation. Every shared variable is one edge, including the two edges of a parallel pair. After multiplying the equations by their certificate weights, each shared variable has opposite coefficients at its endpoints.</p>'+
       '<p>Compare two solutions. Their right-hand sides subtract to zero, and X cannot change. Absorb the coefficient magnitude into the change on each edge. Now the changes obey flow conservation at every vertex.</p>'+
       '<p>A spanning tree connects <strong>'+g.visits+' vertices with '+(g.visits-1)+' edges</strong>. Each extra edge closes one loop. Send a unit around that loop and every vertex gains exactly what it loses. Choose those extra flows freely and the tree flows are forced, working from the leaves inward.</p>'+
-      '<p><strong>'+g.edges.length+' − '+g.visits+' + 1 = '+g.cycles.length+' independent cycles per coordinate.</strong> A bridge belongs to no loop. Removing a pruned row together with its private variable preserves the count when that variable is its only disappearing name.</p>';
+      '<p><strong>'+g.edges.length+' − '+g.visits+' + 1 = '+g.cycles.length+' independent cycles per coordinate.</strong> This component has '+g.edges.filter(e=>!e.in_cycle).length+' bridges and '+g.cycles.filter(c=>c.length===2).length+' parallel pairs. A bridge belongs to no loop. Removing a pruned row together with its private variable preserves the count when that variable is its only disappearing name.</p>';
     $('gpu').innerHTML='<p>Try Mesh on the 8-row demo. Each rectangle consists of two triangles. Blood computes the layout, the order in which equations are removed and visited, and the loop paths. Blood running in WebAssembly packs two endpoints, RGBA and radius into nine floats per mark. A dot is a segment of length zero.</p><p>The blood-web host runs the commands encoded by Blood. WebGL 2 reads one record per instance. The vertex shader expands it to a quad, and the fragment shader softens the boundary. The graph uses a single instanced draw. The small diagram uses a separate 2D canvas. When WebGL 2 is unavailable, Canvas 2D reads the same records.</p>';
     fit();jump(g.cycles.length?3:1,0);
 }
@@ -234,7 +241,7 @@ function sync(){
         loop=g.cycles[step];title=g.cycles.length+' free directions';
         copy='A change can circulate around a closed loop without changing X. The same amount enters and leaves each equation.';
         formula=g.edges.length+' − '+g.visits+' + 1 = '+g.cycles.length+' per axis';
-        info=[['Cycle '+(step+1),loop.length+' edges'],['Bridges',g.edges.filter(a=>!a.in_cycle).length],['Parallel pairs',g.cycles.filter(c=>c.length===2).length]];
+        info=[['Cycle '+(step+1),loop.length+' edges'],['Tree edges',g.visits-1],['Free edges',g.cycles.length],['Fixed X','('+g.x+', '+g.y+')']];
         legend=[['Bridge',ink.ice],['Cycle',ink.hot],['Selected',ink.yellow]]
     }
     $('flowBox').hidden=phase!==3;

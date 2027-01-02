@@ -1,0 +1,31 @@
+namespace advent.day07.caldera
+
+// The public graph is a tree of midpoints with 96 independent loops.
+// Names depend only on the heap index, never the personal instructions.
+priv fn suffix(i: u64) -> str fails { std.Malformed } {
+    std.text.from_utf8_slice(['A' + (i / 26).to_u8(), 'A' + (i % 26).to_u8()])?
+}
+
+pub fn showcase() -> str fails { std.Malformed } {
+    let input = ""
+    for i in 1..96u64 {
+        let name = if i == 1 { "X" } else { "N${suffix(i)?}" }
+        let left = suffix(2 * i)?
+        let right = suffix(2 * i + 1)?
+        input.push("$name is between N$left and N$right\n")
+    }
+    // Sibling leaves are (10,15) and (4,9), so every internal node
+    // is (7,12). Each leaf is fixed while its two endpoints can move.
+    for i in 96..192u64 {
+        let s = suffix(i)?
+        input.push("N$s is between A$s and B$s\n")
+        if i % 2 == 0 {
+            input.push("D$s is between A$s and B$s\nD$s is at 10,15\n")
+        } else {
+            input.push("C$s is +4,-2 from A$s\nD$s is between C$s and B$s\nD$s is at 6,8\n")
+        }
+        let leaf = if i == 96 { "SHOVEL" } else { "P$s" }
+        input.push("$leaf is +2,+10 from D$s\n")
+    }
+    input
+}

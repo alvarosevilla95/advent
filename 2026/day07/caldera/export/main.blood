@@ -1,13 +1,21 @@
 namespace advent.day07.caldera.export
 
-pub fn main() needs { std.sys.Fs, std.sys.Stdio, std.sys.Process }
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env }
     fails { std.sys.IoError, std.sys.Nonzero, std.Malformed, std.NotFound, std.Overflow, advent.day07.NoCertificate, advent.day07.NonIntegral }
 {
-    let data = advent.day07.caldera.load()?
+    let demo = match std.sys.Env.arg(0) {
+        .Some("--public") => true
+        .None => false
+        _ => { std.sys.Stdio.eprintln("Usage: caldera.export [--public]"); return 2 }
+    }
+    let data = if demo {
+        advent.day07.trace(advent.day07.caldera.showcase()?)?
+    } else { advent.day07.caldera.load()? }
+    let output = if demo { ".blood/day07/caldera-public.html" } else { ".blood/day07/caldera.html" }
     // Send the original i64 values to Wasm without a JavaScript number round trip.
     let traces = Vec.new<str>()
     traces.push(std.json.encode(data))
-    if std.sys.Fs.exists("inputs/day7.txt")? {
+    if demo || std.sys.Fs.exists("inputs/day7.txt")? {
         let small = advent.day07.trace(advent.day07.caldera.demo())?
         traces.push(std.json.encode(small))
     }
@@ -23,10 +31,12 @@ pub fn main() needs { std.sys.Fs, std.sys.Stdio, std.sys.Process }
     let module_bytes = std.sys.Fs.read(wasm)?
     let runtime = std.sys.Fs.read("day07/caldera/vendor/blood-gpu.min.js")?
     let license = std.sys.Fs.read_text("day07/caldera/vendor/LICENSE.blood-web")?
-    let page = template.replace("__RENDERER__", renderer).replace("__TRACES__", std.json.encode(traces))
+    let source = if demo { "96-loop demo" } else { "Day 7 input" }
+    let page = template.replace("__SOURCE__", source).replace("__RENDERER__", renderer).replace("__TRACES__", std.json.encode(traces))
         .replace("__GPU_HOST__", std.enc.base64_str(runtime.view_of(), .Standard))
         .replace("__WASM__", std.enc.base64_str(module_bytes.view_of(), .Standard))
     page.push("\n<!--\n$license-->\n")
-    std.sys.Fs.write_atomic(".blood/day07/caldera.html", page)?
-    std.sys.Stdio.write_out("${data.visits} equations · ${data.edges.len()} edges · ${data.cycles.len()} cycles\n.blood/day07/caldera.html\n")?
+    std.sys.Fs.write_atomic(output, page)?
+    std.sys.Stdio.write_out("${data.visits} equations · ${data.edges.len()} edges · ${data.cycles.len()} cycles\n$output\n")?
+    0
 }

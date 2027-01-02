@@ -845,7 +845,16 @@ Run `blood run advent.day07.main --release` for both answers. Until
 `./get_input 7` saves your input, the [entry point](day07/main.blood)
 prints only Part 1 because the example has no `X`.
 
-[Part 1](day07/solver.blood) follows only
+The [combined solver](day07/packed.blood) reads the instructions once.
+For Part 1 it remembers the last row defining each name. For Part 2 it
+keeps every row, with up to three coefficients per equation. Six ASCII
+capitals fit into 48 bits, leaving 16 bits for a column ID in the same
+word. The 4,096-slot table accepts up to 2,048 names, including the two
+reserved targets. Longer names, repeated terms within one row, literals
+over nine digits, CRLF and unsupported graphs use the original solvers.
+The CLI still prints Part 1 when only Part 2 fails.
+
+In the original solver, [Part 1](day07/solver.blood) follows only
 the dependencies of `SHOVEL`, caching resolved locations and reporting a
 cycle if it reaches a location still being evaluated.
 
@@ -868,9 +877,11 @@ instructions](day07/generator_tests.blood) built backwards from a known answer,
 
 With your input saved, run `blood run advent.day07.compare.main --release`.
 The [benchmark](day07/bench.blood) reads the file once outside the timer.
-It times Part 1 parsing, evaluation with a fresh memo table, and both together
-in separate batches. Part 2 includes parsing, matrix construction and
-elimination. Each row reports the median over 31 samples, heap
+The first two timing rows compare both parts together, including parsing
+and checking all four coordinates. The [chapter notes](SECOND_ADVENT.md#day-7--lava-flows)
+record the result on our input. The remaining rows time the original
+Part 1 parser and evaluator separately and together, then compare dense
+elimination with the sparse certificate for Part 2. Each row reports the median over 31 samples, heap
 allocations per iteration and total bytes allocated per iteration.
 
 On the M5 Max with Blood 0.0.25, the median of five release runs on our
@@ -905,13 +916,41 @@ exponent from every exponent makes all weights integral. The verifier adds
 the weighted original equations, checks that only `X` survives with the
 expected scale, then divides the two coordinates exactly.
 
-This proves the value of `X` in every solution. It does not establish that
-a solution exists. The regular solver still checks the entire system for
-contradictions and works on graphs outside the BFS assumptions.
+This proves the value of `X` in every solution. To show that a solution
+exists, [count the equations](day07/certificate.blood) reached by BFS or
+removed by pruning. On our input all 791 are accounted for.
+
+Assign arbitrary rational values to the 96 edges outside the tree, one
+coordinate at a time. Work from the leaves up. Each non-root row has a
+distinct parent edge whose coefficient is nonzero. Solve its value and
+move up a level. At the root only `X` remains. Restore the pruned equations
+in reverse order, using the private variable each had when removed.
+This gives a pivot for each row and proves consistency without computing
+any of the free values. The solver checks that `X` itself is integral.
+
+If any row is left out, the CLI falls back to elimination. For example,
+`X = 7` still has a certificate alongside `A = 1` and `A = 2`.
+The [regression tests](day07/packed_tests.blood) require the solver to
+report a contradiction. Caldera also checks disconnected rows by elimination
+before displaying an answer and declines the recording if that check fails.
 
 ### Caldera · An equation graph on the GPU
 
-Run the native application or generate a standalone page from `2026/`.
+For the shareable offline page, run these commands from `2026/`.
+
+```sh
+blood run advent.day07.caldera.export.main --release -- --public
+open .blood/day07/caldera-public.html
+```
+
+The [generated graph](day07/caldera/showcase.blood) has 527 equations and
+96 independent loops, plus a separate eight-row example in the selector.
+Neither recording uses personal data. Try **Cycles** and drag **Circulation**.
+The edge changes respond while `X` stays at (7, 12) on the larger graph.
+Open **How do we know a solution exists?** to see the row count for either
+example. **Replay** starts with the purple outer ring of 96 removable rows.
+
+For the native application or a personal page, use the original commands.
 
 ```sh
 blood run advent.day07.caldera.main --release

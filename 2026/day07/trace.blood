@@ -75,6 +75,12 @@ pub fn trace(input: str) -> FlowTrace
         via[i] = id
     })?
     let answer = verify_certificate(graph, proof)?
+    // A disconnected component can be consistent yet invisible to the
+    // trace. Confirm that case with elimination before showing an answer.
+    if removed.len() + order.len() != n {
+        let checked: Option<Point> = try part_two(input)
+        if checked != .Some(answer) { fail NoCertificate {} }
+    }
     for k in 0..removed.len() { nodes[removed[k]].drop_at = k + 1 }
 
     // Only emit a variable once both ends are known, in BFS arrival order.
