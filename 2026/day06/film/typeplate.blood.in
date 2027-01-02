@@ -1,0 +1,74 @@
+namespace bloodshot.airfield
+
+priv struct Chapter {
+    tag: str
+    first: str
+    second: str
+    line1: str
+    line2: str
+    result: bool = false
+}
+
+priv fn chapter(mut st: bloodshot.Stage, t: f32, start: f32, text: Chapter) {
+    let u = phase(t, start, 0.48)
+    let y = 14.0 * (1.0-u)*(1.0-u)*(1.0-u)
+    let color = if text.result { RED } else { PAPER }
+    label(mut st, text.tag, 38.0, 81.0, 1.5, MUTED)
+    label(mut st, text.first, 38.0, 112.0+y, 5.0, PAPER)
+    label(mut st, text.second, 38.0, 159.0+1.35*y, 5.0, color)
+    label(mut st, text.line1, 38.0, 235.0, 2.0, PAPER)
+    label(mut st, text.line2, 38.0, 259.0, 2.0, PAPER)
+    let index = (text.tag.byte(1) - '0').to_u64()
+    for i in 0..8u64 {
+        block(mut st, 285.0+i.to_f32()*12.0, 82.0, 8.0, 8.0, if i == index { RED } else if i < index { PAPER } else { RULE })
+    }
+}
+
+priv fn captions(r: Airfield, t: f32, mut st: bloodshot.Stage) {
+    block(mut st, 37.0, 30.0, 177.0, 28.0, RED)
+    label(mut st, "ADVENT OF BLOOD", 48.0, 38.0, 1.75, INK)
+    label(mut st, "06 / 12", 230.0, 39.0, 1.5, PAPER)
+    if r.demo { label(mut st, "DEMO", 334.0, 39.0, 1.5, MUTED) }
+    if t < 2.0 {
+        chapter(mut st, t, 0.0, Chapter {
+            tag: "00 / NIGHT SHIFT", first: "OBSCURED", second: "AIRFIELD"
+            line1: "1 681 LIGHTS. 3 280 WIRES.", line2: "ONE TANGLED RUNWAY."
+        })
+    } else if t < 6.5 {
+        chapter(mut st, t, 2.0, Chapter {
+            tag: "01 / RECONSTRUCTION", first: "UNTANGLE", second: "THE WIRES"
+            line1: "PULL THE LIGHTS INTO PLACE.", line2: "LET THE SPRINGS SETTLE."
+        })
+    } else if t < 9.5 {
+        chapter(mut st, t, 6.5, Chapter {
+            tag: "02 / BREADTH-FIRST SEARCH", first: "FOUR", second: "CORNERS"
+            line1: "SEND A PULSE FROM EACH.", line2: "THE CENTRE LIGHTS UP LAST."
+        })
+    } else if t < 11.5 {
+        chapter(mut st, t, 9.5, Chapter {
+            tag: "03 / PART ONE", first: "CENTRE", second: "LIGHT ${r.center}", result: true
+            line1: "40 STEPS FROM EACH CORNER.", line2: "NOW FIND NORTH."
+        })
+    } else if t < 14.5 {
+        chapter(mut st, t, 11.5, Chapter {
+            tag: "04 / LOCAL COORDINATES", first: "PICK TWO", second: "CORNERS"
+            line1: "COUNT FROM BOTH ENDS.", line2: "TWO TIMES FIX A POSITION."
+        })
+    } else if t < 18.0 {
+        chapter(mut st, t, 14.5, Chapter {
+            tag: "05 / CALIBRATION", first: "ALIGN THREE", second: "BEACONS"
+            line1: "LINE UP LIGHT 1.", line2: "CHECK LIGHTS 2 AND 3."
+        })
+    } else if t < 19.5 {
+        chapter(mut st, t, 18.0, Chapter {
+            tag: "06 / FINAL APPROACH", first: "LOCATE", second: "LIGHT 2026"
+            line1: "READ THE COLUMN AND ROW", line2: "ON THE ALIGNED GRID."
+        })
+    } else {
+        let p = apply(r.pose, r.lamps[r.markers[3]])
+        chapter(mut st, t, 19.5, Chapter {
+            tag: "07 / PART TWO", first: "LIGHT 2026", second: "${p.x} / ${p.y}", result: true
+            line1: "RUNWAY LIGHTS ONLINE.", line2: "CLEARED FOR LANDING."
+        })
+    }
+}

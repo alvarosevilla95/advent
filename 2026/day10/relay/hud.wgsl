@@ -25,10 +25,15 @@ struct Label {
 @fragment fn hud(f: Label) -> @location(0) vec4f {
     let q = quads[f.index];
     if q.mask.z > 0 {
-        let radius = length(f.uv*2-1);
-        let fill = select(q.color.rgb,vec3f(0.25,1,0.68),q.mask.w>0);
-        let col = mix(fill,vec3f(0.025,0.05,0.14),smoothstep(0.59,0.68,radius));
-        return vec4f(mix(col,vec3f(1),smoothstep(0.81,0.9,radius)),1-smoothstep(0.9,1.0,radius));
+        let d = abs(f.uv*2-1);
+        let r = length(d);
+        let white = vec3f(.933,.918,.894);
+        var ink = mix(q.color.rgb, vec3f(.035), smoothstep(.50,.59,r));
+        if q.mask.w > 0 {
+            let cross = max(max(d.x,d.y)-.52,min(d.x,d.y)-.15);
+            ink = mix(white,vec3f(.035),smoothstep(-.04,.04,cross));
+        }
+        return vec4f(mix(ink,white,smoothstep(.75,.83,r)),1-smoothstep(.9,1.,r));
     }
     if q.mask.x+q.mask.y > 0 {
         let p = min(vec2u(clamp(f.uv,vec2f(0),vec2f(1))*vec2f(5,7)),vec2u(4,6));

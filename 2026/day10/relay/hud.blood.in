@@ -50,11 +50,11 @@ priv fn glyph(ch: u8) -> [u32; 7] {
     }
 }
 
-priv const INK: u32 = 0x07152b
-priv const MINT: u32 = 0x6afbd6
-priv const PAPER: u32 = 0xf1faff
-priv const GOLD: u32 = 0xffad42
-priv const MUTED: u32 = 0xa6c4e4
+priv const INK: u32 = 0x090909
+priv const RED: u32 = 0xff4258
+priv const PAPER: u32 = 0xeeeae4
+priv const MUTED: u32 = 0xaaa7a4
+priv const RULE: u32 = 0x494746
 
 priv fn rect(mut out: Vec<f32>, x: f32, y: f32, w: f32, h: f32, rgb: u32, alpha: f32,
     ch: u8 = 255)
@@ -88,40 +88,55 @@ priv fn overlay(a: Replay, p: Player, w: u32, h: u32) -> Vec<f32> {
         if p.wide {
             // World-space centre, screen-space diameter. Keep markers behind the text.
             let (x,z) = centre(a,i,p.t)
-            let green = if home { 1.0f32 } else { 0.0f32 }
-            for value in [x,z,28.0,28.0,1.0,0.55,0.05,1.0,0.0,0.0,1.0,green] { out.push(value) }
+            let arrived = if home { 1.0f32 } else { 0.0f32 }
+            for value in [x,z,32.0,32.0,1.0,0.26,0.345,1.0,0.0,0.0,1.0,arrived] { out.push(value) }
         }
     }
     let status = if step == total { "ALL HOME" } else if p.paused { "PAUSED" } else { "LIVE" }
     let camera_name = if p.wide { "OVERVIEW" } else { "ROVER ${p.bot+1}" }
     let rate = if p.speed == 0.75 { "0.25X" } else if p.speed == 1.5 { "0.5X" } else { "${(p.speed/3.0).to_u64()}X" }
 
-    rect(mut out,28.0,28.0,318.0,86.0,INK,0.9)
-    rect(mut out,28.0,28.0,5.0,86.0,GOLD,1.0)
-    label(mut out,51.0,44.0,4.0,PAPER,"POLAR RELAY")
-    let sector = if p.recording { "DEMO" } else { "SECTOR 0${p.sector+1}" }
-    label(mut out,52.0,86.0,2.0,MINT,"$sector / $camera_name")
-    rect(mut out,right-269.0,28.0,241.0,86.0,INK,0.9)
-    label(mut out,right-249.0,45.0,2.0,MINT,"$docked / ${a.count} HOME")
-    let signal = if p.recording { if step == total { "ALL HOME" } else { "ONE SIGNAL" } } else { "$status  $rate" }
-    label(mut out,right-249.0,81.0,2.0,PAPER,signal)
+    rect(mut out,28.0,28.0,316.0,86.0,INK,0.94)
+    rect(mut out,28.0,28.0,316.0,47.0,RED,1.0)
+    label(mut out,49.0,38.0,4.0,INK,"POLAR RELAY")
+    let sector = if p.recording { "10 / 12" } else { "SECTOR 0${p.sector+1}" }
+    label(mut out,49.0,88.0,2.0,PAPER,"$sector   $camera_name")
+    rect(mut out,right-269.0,28.0,241.0,86.0,INK,0.94)
+    label(mut out,right-249.0,45.0,2.4,PAPER,"$docked / ${a.count} HOME")
+    let signal = if p.recording {
+        if step == total { "ALL HOME" }
+        else if !p.wide && a.grid[a.positions[step*a.count+p.bot]] == 'S' { "ROVER ${p.bot+1} DOCKED" }
+        else { "ONE SIGNAL" }
+    } else { "$status  $rate" }
+    label(mut out,right-249.0,81.0,2.0,if docked > 0 { RED } else { MUTED },signal)
+    for i in 0..a.count {
+        let home = a.grid[a.positions[step*a.count+i]] == 'S'
+        let stride = std.num.min(16.0f32,200.0/a.count.to_f32())
+        rect(mut out,right-249.0+i.to_f32()*stride,28.0,stride-2.0,4.0,if home { RED } else { RULE },1.0)
+    }
 
     let y = bottom-133.0
     let x = right*0.5-488.0
-    rect(mut out,x,y,976.0,107.0,INK,0.93)
+    rect(mut out,x,y,976.0,107.0,INK,0.96)
+    for px in [x,x+976.0] {
+        for py in [y,y+107.0] {
+            rect(mut out,px-6.0,py,13.0,1.0,PAPER,1.0)
+            rect(mut out,px,py-6.0,1.0,13.0,PAPER,1.0)
+        }
+    }
     label(mut out,x+22.0,y+22.0,2.0,MUTED,"BROADCAST")
     label(mut out,x+22.0,y+48.0,2.0,PAPER,"$step / $total")
     for i in 0..17u64 {
         let tx = x+174.0+i.to_f32()*46.0
         if step+i < 4 || step+i >= total+4 { continue }
         let d = a.commands[step+i-4]
-        let col = if i == 4 { GOLD } else { 0x1d3551u32 }
-        let fg = if i == 4 { INK } else if i < 4 { 0x7089a6u32 } else { PAPER }
+        let col = if i == 4 { RED } else { 0x211f1fu32 }
+        let fg = if i == 4 { INK } else if i < 4 { 0x817d79u32 } else { PAPER }
         rect(mut out,tx,y+17.0,39.0,42.0,col,1.0)
         rect(mut out,tx+9.5,y+24.0,20.0,28.0,fg,1.0,d.to_u8())
     }
-    rect(mut out,x,y,976.0,3.0,0x385579,1.0)
-    rect(mut out,x,y,976.0*p.t/total.to_f32(),3.0,MINT,1.0)
+    rect(mut out,x,y,976.0,3.0,RULE,1.0)
+    rect(mut out,x,y,976.0*p.t/total.to_f32(),3.0,RED,1.0)
     if p.recording {
         let caption = if step < 4 { "THREE ROVERS RECEIVE THE SAME COMMAND." }
             else if step < 9 { "WALLS LET A ROVER WAIT WHILE THE OTHERS MOVE." }
@@ -129,7 +144,7 @@ priv fn overlay(a: Replay, p: Player, w: u32, h: u32) -> Vec<f32> {
             else if step < 16 { "THE NEXT TURN CAN SEND IT BACK OUT." }
             else if step < total { "ALL THREE MUST BE HOME AT THE SAME TIME." }
             else { "ALL THREE HOME IN 21 COMMANDS.   /   MADE WITH BLOOD" }
-        label(mut out,x+22.0,y+75.0,2.45,if step == total { MINT } else { PAPER },caption)
+        label(mut out,x+22.0,y+75.0,2.45,if step == total { RED } else { PAPER },caption)
     } else {
         label(mut out,x+22.0,y+78.0,2.0,MUTED,"SPACE PLAY  L/R STEP  U/D SPEED  TAB ROVER  V VIEW  R RESET  NUM SECTOR  ESC")
     }

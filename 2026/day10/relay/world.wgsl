@@ -95,22 +95,28 @@ fn hash(p: vec2f) -> f32 {
     let direct = max(dot(n,light),0.0)*lit;
     let rim = pow(1.0-clamp(dot(n,view),0.0,1.0),3.0);
     let spec = pow(max(dot(n,normalize(view+light)),0.0),32.0);
-    let ambient = vec3f(0.39,0.54,0.77)+n.y*0.2+n.x*0.06;
-    var color = p.paint.rgb*(ambient+vec3f(0.62,0.48,0.32)*direct);
-    color += vec3f(0.25,0.6,0.86)*rim*0.45+spec*0.26*lit;
+    // Warm paper in a single hard light. Hatch only in shadow, holding
+    // the screen against the frame like a stationary engraving plate.
+    let grain = hash(floor(f.clip.xy));
+    let hatch = smoothstep(.75,.99,sin((f.clip.x+f.clip.y)*.79));
+    let ambient = .36+.19*n.y+.12*n.x;
+    let shadeInk = (1.-direct) * hatch;
+    var color = p.paint.rgb*(ambient+.65*direct-.095*shadeInk);
+    color += vec3f(1.,.96,.90)*(.19*rim+spec*.16*lit);
     if p.profile.z == 1 {
         let band = sin(17*f.world.y+f.world.x+sin(f.world.z));
-        color += vec3f(0.04,0.19,0.22)*(band*0.18+smoothstep(-0.6,0.3,f.world.y));
-        color *= smoothstep(-2.35,0.24,f.world.y);
+        color += .045*band+.18*smoothstep(-.4,.3,f.world.y);
+        color *= smoothstep(-2.,.24,f.world.y);
     }
     if p.profile.z == 2 {
         let edge = max(abs(f.world.x-p.origin.x),abs(f.world.z-p.origin.z));
-        color += vec3f(0.03,0.23,0.28)*(1.0-smoothstep(0.34,0.5,edge));
-        color += 0.045*sin(f.world.x*8+f.world.z*3.2);
+        color += .08*(1.-smoothstep(.37,.5,edge));
+        color += .055*smoothstep(.46,.48,edge);
     }
     color = mix(color,p.paint.rgb,p.paint.w);
-    let haze = smoothstep(0.22,1.12,(distance(f.eye,f.world)-cam.focus.w)/cam.focus.w);
-    return vec4f(mix(color,vec3f(0.13,0.29,0.5),0.86*haze),1);
+    let haze = smoothstep(.22,1.12,(distance(f.eye,f.world)-cam.focus.w)/cam.focus.w);
+    color = mix(color,vec3f(.06,.055,.055),.9*haze);
+    return vec4f(color*(.94+.12*grain),1);
 }
 
 @vertex fn sky_vertex(@builtin(vertex_index) id: u32) -> @builtin(position) vec4f {
@@ -122,11 +128,20 @@ fn hash(p: vec2f) -> f32 {
     let x = uv.x+0.14*cam.orbit.x;
     let wave = 0.20+0.055*sin(x*8+t*0.26)+0.037*sin(x*16-t*0.15);
     let ribbon = exp(-abs(uv.y-wave)*10)*(0.75+0.25*sin(90*x+2*sin(x*115+t)));
-    let tint = mix(vec3f(0.2,0.16,0.46),vec3f(0.03,0.56,0.58),0.5+0.5*sin(5*x+t*0.25));
-    var rgb = vec3f(0.025,0.056,0.147)+tint*ribbon*0.63;
-    rgb += vec3f(0.07,0.18,0.28)*exp(-length(uv-0.5)*3.0);
-    let stars = pixel.xy/34;
+    let frost = vec3f(.933,.918,.894);
+    var rgb = vec3f(.035)+frost*(ribbon*.12+.04*exp(-length(uv-.5)*3.));
+    // The same red disc as the factory in the workshop. The camera
+    // turns beneath it, so the moon and aurora share the same drift.
+    let disc = vec2f((x-.545)*cam.screen.w,uv.y-.18);
+    let radius = length(disc);
+    let grain = hash(floor(pixel.xy));
+    let moon = vec3f(.85,.088,.185)*(.8+.2*grain);
+    let phase = 1.-smoothstep(.102,.104,radius);
+    rgb += moon*.14*exp(-radius*7.);
+    rgb = mix(rgb,moon,phase);
+    let stars = pixel.xy/28.;
     let rnd = hash(floor(stars));
-    rgb += (1.0-smoothstep(0.0,0.045,length(fract(stars)-vec2f(rnd,fract(rnd*99)))))*rnd*rnd;
-    return vec4f(rgb,1);
+    let star = length(fract(stars)-vec2f(rnd,fract(rnd*99)));
+    rgb += frost*(1.-smoothstep(.006,.058,star))*rnd*rnd*(1.-phase);
+    return vec4f(rgb*(.89+.22*grain),1);
 }

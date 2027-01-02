@@ -38,6 +38,15 @@ fi
 mkdir -p "$film"
 stage=$(mktemp -d "$PWD/.blood/day06/stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
+# Use the workshop's exact 5-by-7 type. Its GPU renderer belongs to the
+# newer compiler, so stage just the row masks alongside the film's painter.
+{
+    echo 'namespace bloodshot.airfield'
+    sed -n '/^priv fn glyph(/,/^}/p' day12/workshop/type.blood.in
+} > "$stage/glyph.blood"
+if ! cmp -s "$stage/glyph.blood" "$film/glyph.blood"; then
+    mv "$stage/glyph.blood" "$film/glyph.blood"
+fi
 # Share the solver verbatim apart from the film's namespace. Keep private input
 # out of the source tree and let Bloodshot evaluate it once at scene creation.
 for src in day06/{solver,geometry,part_two,demo}.blood day06/film/*.blood.in; do

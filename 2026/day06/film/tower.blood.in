@@ -1,67 +1,156 @@
 namespace bloodshot.airfield
 
-priv fn ridge(mut st: bloodshot.Stage, level: f32, height: f32, freq: f32, ink: ui.Color) {
-    let last = xy(0.0, level)
-    for i in 1..49u64 {
-        let x = i.to_f32()*20.0
-        let y = level - height*(0.5 + 0.28*std.f32.sin(x*freq) + 0.19*std.f32.sin(x*0.103) + 0.09*std.f32.cos(x*0.82))
-        let p = xy(x,y)
-        st.fill_polygon([last, p, xy(x, 540.0), xy(x-20.0, 540.0)], ink, 1.0)
-        last = p
+// The same three cuts per fir and low red moon as the workshop print.
+priv fn forest(mut st: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    let moon = xy(284.0,363.0)
+    for i in 0..48u64 {
+        let a = i.to_f32()*PI/24.0
+        let b = (i+1).to_f32()*PI/24.0
+        st.fill_polygon([moon, xy(moon.x+55.0*std.f32.cos(a),moon.y+55.0*std.f32.sin(a)),
+            xy(moon.x+55.0*std.f32.cos(b),moon.y+55.0*std.f32.sin(b))],RED,1.0)
+    }
+    // Cut short flecks out of the disc. Keep the print registered as the
+    // snow falls in front of it by seeding from the mark number alone.
+    for i in 0..164u64 {
+        let x = ((i*31)%108).to_f32()-54.0
+        let y = ((i*i*23+i*7)%109).to_f32()-54.0
+        if x*x+y*y < 2800.0 {
+            let p = xy(moon.x+x,moon.y+y)
+            st.fill_polygon([p,xy(p.x+1.6,p.y-1.8),xy(p.x+1.3,p.y+0.2)],INK,0.51)
+        }
+    }
+    v.canvas("firs", ui.Size { w: 960.0, h: 540.0 }) { mut c, _ =>
+        for i in 0..26u64 {
+            let x = 48.0+12.5*i.to_f32()
+            let h = 45.0 + ((i*127+i*i*13)%62).to_f32()
+            let color = if i%2 == 0 { RULE } else { COAL }
+            for k in 0..3u64 {
+                let top = 434.0 - h + h*0.28*k.to_f32()
+                let width = 5.0 + 2.0*k.to_f32()
+                let a = xy(x,top)
+                let b = xy(x-width,top+h*0.45)
+                let d = xy(x+width,top+h*0.45)
+                st.fill_polygon([a,b,d],color,1.0)
+                if x < 86.0 || x > 320.0 || (x > 170.0 && top+h*0.45 < 371.0) {
+                    segment(mut c,a,b,0.85,PAPER,0.65)
+                    segment(mut c,a,d,0.8,INK,0.86)
+                }
+            }
+        }
+    }
+}
+
+priv fn hangars(mut st: bloodshot.Stage) {
+    for i in 0..3u64 {
+        let x = 161.0 + 51.0*i.to_f32()
+        let y = 403.0 - 8.0*i.to_f32()
+        block(mut st,x,y,51.0,448.0-y,RULE)
+        st.fill_polygon([xy(x-2.0,y),xy(x+25.5,y-15.0),xy(x+53.0,y)],INK,1.0)
+        st.fill_polygon([xy(x-2.0,y),xy(x+25.5,y-15.0),xy(x+25.5,y-11.0),xy(x+4.0,y)],PAPER,1.0)
+        block(mut st,x+4.0,y+4.0,43.0,444.0-y,COAL)
+        for j in 0..5u64 {
+            block(mut st,x+7.0+7.8*j.to_f32(),y+7.0,5.0,6.0,if (i+j)%3 == 0 { PAPER } else { RED })
+        }
+    }
+}
+
+priv fn tower(t: f32, mut st: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    let lamp = xy(128.0,302.0)
+    st.fill_polygon([xy(116.0,353.0),xy(140.0,353.0),xy(149.0,447.0),xy(107.0,447.0)],RULE,1.0)
+    st.fill_polygon([xy(116.0,353.0),xy(130.0,353.0),xy(131.0,447.0),xy(107.0,447.0)],INK,1.0)
+    st.fill_polygon([xy(91.0,333.0),xy(165.0,333.0),xy(152.0,359.0),xy(104.0,359.0)],INK,1.0)
+    st.fill_polygon([xy(93.0,334.0),xy(163.0,334.0),xy(156.0,348.0),xy(100.0,348.0)],PAPER,1.0)
+    st.fill_polygon([xy(88.0,331.0),xy(115.0,320.0),xy(141.0,320.0),xy(168.0,331.0)],RED,1.0)
+    let theta = 1.35*t
+    let beam = std.f32.cos(theta)
+    let by = 318.0 + std.f32.sin(theta)*12.0
+    let end = lamp.x + beam*if beam < 0.0 { 89.0f32 } else { 226.0f32 }
+    st.tri(ui.engine.tri_inst(lamp.x,lamp.y,end,by-19.0,end,by+19.0,
+        bloodshot.with_alpha(PAPER,0.48),bloodshot.with_alpha(PAPER,0.0),bloodshot.with_alpha(PAPER,0.0),1.0,ui.engine.NO_CLIP,0u32))
+    glow(mut st,lamp,26.0,RED,0.88)
+    diamond(mut st,lamp,3.0,PAPER)
+    v.canvas("gallery", ui.Size { w: 960.0, h: 540.0 }) { mut c, _ =>
+        segment(mut c,xy(128.0,305.0),xy(128.0,320.0),1.4,PAPER,1.0)
+        segment(mut c,xy(88.0,331.0),xy(115.0,320.0),2.0,PAPER,1.0)
+        segment(mut c,xy(115.0,320.0),xy(141.0,320.0),2.0,PAPER,1.0)
+        segment(mut c,xy(116.0,360.0),xy(108.0,445.0),1.2,PAPER,0.84)
+        for i in 0..8u64 {
+            let x = 93.0+10.0*i.to_f32()
+            segment(mut c,xy(x,333.0),xy(128.0+(x-128.0)*0.81,348.0),2.5,INK,1.0)
+        }
+        for i in 0..6u64 {
+            let y = 368.0+i.to_f32()*12.0
+            segment(mut c,xy(119.0,y),xy(123.0,y),4.0,if i%3 == 0 { PAPER } else { RED },1.0)
+        }
+        for i in 0..18u64 {
+            let y = 359.0+i.to_f32()*4.5
+            segment(mut c,xy(131.0,y+5.0),xy(140.0+0.42*i.to_f32(),y),0.65,INK,0.86)
+        }
+        for i in 0..2u64 {
+            let y = 351.0+i.to_f32()*7.0
+            segment(mut c,xy(95.0,y),xy(161.0,y),1.2,MUTED,1.0)
+        }
+        for i in 0..9u64 {
+            let x = 95.0+i.to_f32()*8.25
+            segment(mut c,xy(x,351.0),xy(x,358.0),0.7,PAPER,1.0)
+        }
+        for i in 0..3u64 {
+            let x = 170.0+51.0*i.to_f32()
+            for j in 0..6u64 {
+                let y = 440.0-j.to_f32()*4.0
+                segment(mut c,xy(x,y),xy(x+33.0,y),0.6,RULE,1.0)
+            }
+        }
     }
 }
 
 priv fn backdrop(t: f32, mut st: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
-    let sea = ui.Color.from_rgb(0x12374eu32, 1.0)
-    let steel = ui.Color.from_rgb(0x275169u32, 1.0)
-    let dark = ui.Color.from_rgb(0x030c19u32, 1.0)
-    let lamp = xy(127.0, 365.0)
-    glow(mut st, xy(642.0, 265.0), 263.0, SEA, 0.12)
-    glow(mut st, xy(120.0, 423.0), 115.0, ICE, 0.12)
-    ridge(mut st, 507.0, 59.0, 0.032, sea)
-    ridge(mut st, 519.0, 43.0, 0.067, ui.Color.from_rgb(0x0c253bu32, 1.0))
-    ridge(mut st, 540.0, 33.0, 0.042, dark)
-
-    // Control tower, glass gallery and a revolving beacon in the snow.
-    st.fill_polygon([xy(116.0,407.0), xy(138.0,407.0), xy(148.0,535.0), xy(106.0,535.0)], dark, 1.0)
-    st.fill_polygon([xy(130.0,412.0), xy(138.0,412.0), xy(148.0,535.0), xy(134.0,535.0)], sea, 1.0)
-    st.fill_polygon([xy(99.0,391.0), xy(155.0,391.0), xy(147.0,411.0), xy(107.0,411.0)], dark, 1.0)
-    st.fill_polygon([xy(99.0,391.0), xy(155.0,391.0), xy(152.0,401.0), xy(102.0,401.0)], GOLD, 0.89)
-    st.fill_polygon([xy(95.0,390.0), xy(116.0,382.0), xy(138.0,382.0), xy(159.0,390.0)], steel, 1.0)
-    let theta = 1.35*t
-    let beam = std.f32.cos(theta)
-    let by = 362.0 + std.f32.sin(theta)*25.0
-    st.tri(ui.engine.tri_inst(lamp.x,lamp.y,127.0+228.0*beam,by-27.0,127.0+228.0*beam,by+27.0,
-        bloodshot.with_alpha(GOLD,0.23),bloodshot.with_alpha(GOLD,0.0),bloodshot.with_alpha(GOLD,0.0),1.0,ui.engine.NO_CLIP,0u32))
-    glow(mut st, lamp, 24.0, GOLD, 0.58)
-    glow(mut st, xy(127.0,396.0), 48.0, GOLD, 0.28)
-    diamond(mut st, lamp, 3.0, WHITE)
-
-    v.canvas("winter", ui.Size { w: 960.0, h: 540.0 }) { mut c, _ =>
-        for i in 0..158u64 {
-            let a = ((i*853+17)%971).to_f32()
-            let b = ((i*i*37+21)%563).to_f32() + t*(5.0 + (i%11).to_f32())
-            let y = b - std.f32.floor(b/560.0)*560.0 - 10.0
-            let x = a - t*1.6 + 4.0*std.f32.sin(t + a)
-            let alpha = if x > 405.0 { 0.18f32 } else { 0.36f32 }
-            segment(mut c, xy(x,y), xy(x-0.7,y+1.8), 0.8, ICE, alpha)
+    forest(mut st,mut v)
+    hangars(mut st)
+    tower(t,mut st,mut v)
+    // Hatch the chart bed in alternating squares as the grid settles.
+    let registration = phase(t,4.7,1.15)
+    st.fill_polygon([xy(CX-201.0,CY-201.0),xy(CX+201.0,CY-201.0),
+        xy(CX+201.0,CY+201.0),xy(CX-201.0,CY+201.0)], COAL, 0.58*registration)
+    v.canvas("plate", ui.Size { w: 960.0, h: 540.0 }) { mut c, _ =>
+        for i in 0..32u64 {
+            let x = CX - 192.0 + (i%4).to_f32()*96.0 + (i/4%2).to_f32()*48.0
+            let y = CY - 192.0 + (i/4).to_f32()*48.0
+            for k in 0..7u64 {
+                let offset = (k.to_f32()-3.0)*12.0
+                let lo = std.num.max(0.0f32,offset)
+                let hi = std.num.min(48.0f32,48.0+offset)
+                segment(mut c,xy(x+lo,y+hi),xy(x+hi,y+lo),0.6,RULE,0.24*registration)
+            }
         }
-        segment(mut c, xy(127.0, 366.0), xy(127.0,382.0), 1.2, MUTED, 0.78)
-        segment(mut c, xy(103.0, 411.0), xy(151.0,411.0), 2.0, steel, 1.0)
-        segment(mut c, xy(96.0, 390.0), xy(158.0,390.0), 2.0, dark, 1.0)
-        for i in 0..7u64 {
-            let x = 100.0 + 9.0*i.to_f32()
-            segment(mut c, xy(x,390.0), xy(127.0+(x-127.0)*0.84,402.0), 1.6, dark, 1.0)
-        }
-        for i in 0..4u64 {
-            let y = 422.0 + i.to_f32()*11.0
-            segment(mut c, xy(121.0,y), xy(124.0,y), 1.3, GOLD, 0.9)
-        }
-        for i in 0..35u64 {
-            let x = i.to_f32()*29.0
-            let a = 0.5 + 0.45*std.f32.cos(t*4.0 - x*0.04)
-            segment(mut c, xy(x,512.0), xy(x+2.0,512.0), 1.5, GOLD, a)
-        }
-        segment(mut c, xy(0.0,534.0), xy(960.0*t/22.0,534.0), 1.6, GOLD, 0.9)
     }
+    let cursor = xy(38.0+884.0*t/22.0,495.0)
+    v.canvas("winter", ui.Size { w: 960.0, h: 540.0 }) { mut c, _ =>
+        for i in 0..94u64 {
+            let a = ((i*853+17)%337).to_f32()
+            let b = ((i*i*37+21)%154).to_f32() + t*(5.0 + (i%11).to_f32())
+            let y = 290.0 + b - std.f32.floor(b/154.0)*154.0
+            let x = 40.0 + a + 2.7*std.f32.sin(t + a)
+            segment(mut c,xy(x,y),xy(x-0.6,y+1.3),0.95,PAPER,0.83)
+        }
+        segment(mut c,xy(38.0,448.0),xy(378.0,448.0),2.0,INK,1.0)
+        segment(mut c,xy(38.0,449.0),xy(378.0,449.0),0.8,PAPER,1.0)
+        segment(mut c,xy(38.0,464.0),xy(378.0,464.0),0.8,MUTED,1.0)
+        for i in 0..28u64 {
+            let x = 40.0+i.to_f32()*12.3
+            let a = 0.62 + 0.38*std.f32.cos(t*4.0 - x*0.04)
+            segment(mut c,xy(x,456.0),xy(x+4.0,456.0),2.0,RED,a)
+        }
+        for i in 0..89u64 {
+            let h = if i%8 == 0 { 8.0f32 } else { 3.0f32 }
+            let x = 38.0+884.0*i.to_f32()/88.0
+            segment(mut c,xy(x,503.0),xy(x,503.0+h),0.8,RULE,1.0)
+        }
+        segment(mut c,xy(38.0,495.0),xy(922.0,495.0),2.0,RULE,1.0)
+        segment(mut c,xy(38.0,495.0),cursor,2.0,RED,1.0)
+        ring(mut c,cursor,7.0,0.7,PAPER,1.0)
+        segment(mut c,xy(cursor.x,484.0),xy(cursor.x,506.0),0.6,PAPER,1.0)
+    }
+    glow(mut st,cursor,19.0,RED,0.9)
+    diamond(mut st,cursor,3.5,PAPER)
 }

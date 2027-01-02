@@ -1,13 +1,13 @@
 namespace bloodshot.airfield
 
-priv const CX: f32 = 651.0
-priv const CY: f32 = 266.0
-priv const INK: ui.Color = ui.Color.from_rgb(0x071323u32, 1.0)
-priv const ICE: ui.Color = ui.Color.from_rgb(0x88e9f3u32, 1.0)
-priv const GOLD: ui.Color = ui.Color.from_rgb(0xffbc55u32, 1.0)
-priv const WHITE: ui.Color = ui.Color.from_rgb(0xfff6e3u32, 1.0)
-priv const MUTED: ui.Color = ui.Color.from_rgb(0xa2c3d6u32, 1.0)
-priv const SEA: ui.Color = ui.Color.from_rgb(0x367994u32, 1.0)
+priv const CX: f32 = 670.0
+priv const CY: f32 = 256.0
+priv const INK: ui.Color = ui.Color.from_rgb(0x090909u32, 1.0)
+priv const PAPER: ui.Color = ui.Color.from_rgb(0xeeeae4u32, 1.0)
+priv const RED: ui.Color = ui.Color.from_rgb(0xff4258u32, 1.0)
+priv const MUTED: ui.Color = ui.Color.from_rgb(0xaaa7a4u32, 1.0)
+priv const RULE: ui.Color = ui.Color.from_rgb(0x494746u32, 1.0)
+priv const COAL: ui.Color = ui.Color.from_rgb(0x1b1a1au32, 1.0)
 
 priv fn segment(mut c: ui.canvas.Ctx, a: ui.canvas.Pt, b: ui.canvas.Pt, w: f32, ink: ui.Color, alpha: f32) {
     if alpha > 0.001 {
@@ -31,9 +31,33 @@ priv fn diamond(mut st: bloodshot.Stage, p: ui.canvas.Pt, radius: f32, ink: ui.C
     st.fill_polygon([xy(p.x, p.y-radius), xy(p.x+radius, p.y), xy(p.x, p.y+radius), xy(p.x-radius, p.y)], ink, 1.0)
 }
 
-priv fn label(mut v: ui.View<bloodshot.PreviewMsg>, mut st: bloodshot.Stage, key: str,
-              text: str, x: f32, y: f32, size: f32, face: u8, ink: ui.Color) {
-    bloodshot.draw_text(mut v, mut st, key, text, bloodshot.TextSpec { x, y, size_pt: size, face, ink, loose: 1.0 })
+priv fn block(mut st: bloodshot.Stage, x: f32, y: f32, w: f32, h: f32, ink: ui.Color) {
+    st.fill_polygon([xy(x,y), xy(x+w,y), xy(x+w,y+h), xy(x,y+h)], ink, 1.0)
+}
+
+// The workshop's fragment shader reads a bit for each pixel. Here a
+// horizontal run of ink needs just one pair of triangles, at any scale.
+priv fn label(mut st: bloodshot.Stage, text: str, x: f32, y: f32, size: f32, ink: ui.Color) {
+    for i in 0..text.len() {
+        let ch = text.byte(i)
+        if ch == ' ' { continue }
+        let rows = glyph(ch)
+        let left = x + 6.0*size*i.to_f32()
+        for row in 0..7u64 {
+            let bits = rows[row]
+            let col = 0u64
+            while col < 5 {
+                if bits & (16u32 >> col.to_u32()) == 0 {
+                    col += 1
+                    continue
+                }
+                let start = col
+                while col < 5 && bits & (16u32 >> col.to_u32()) != 0 { col += 1 }
+                block(mut st,left + size*start.to_f32(),y + size*row.to_f32(),
+                      size*(col-start).to_f32(),size,ink)
+            }
+        }
+    }
 }
 
 // Decompose each square symmetry into a turn and an optional flip about y.
@@ -77,7 +101,7 @@ priv fn band(distance: f32, wave: f32) -> f32 {
 
 priv fn mesh(r: Airfield, screen: [ui.canvas.Pt], t: f32, mut st: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
     let clear = phase(t, 3.0, 2.5)
-    let alpha = 0.13 + 0.37*clear
+    let alpha = 0.15 + 0.44*clear
     // ui.canvas retains at most 256 strokes per canvas, so batch the wires.
     for batch in 0..((r.wires.len()+255)/256) {
         let start = batch * 256
@@ -85,7 +109,7 @@ priv fn mesh(r: Airfield, screen: [ui.canvas.Pt], t: f32, mut st: bloodshot.Stag
         v.canvas("nets$batch", ui.Size { w: 960.0, h: 540.0 }) { mut c, _ =>
             for k in start..end {
                 let edge = r.wires[k]
-                segment(mut c, screen[edge.a], screen[edge.b], 0.55, SEA, alpha)
+                segment(mut c, screen[edge.a], screen[edge.b], 0.55, RULE, alpha)
             }
         }
     }
@@ -93,7 +117,6 @@ priv fn mesh(r: Airfield, screen: [ui.canvas.Pt], t: f32, mut st: bloodshot.Stag
     let reach = (t - 11.5) * (80.0 / 2.8)
     let lock = phase(t, 19.42, 0.16)
     let goal = r.lamps[r.markers[3]]
-    let night = ui.Color.from_rgb(0x3885a3u32, 1.0)
     for i in 0..r.lamps.len() {
         let p = r.lamps[i]
         let x = p.x.to_f32()
@@ -107,13 +130,13 @@ priv fn mesh(r: Airfield, screen: [ui.canvas.Pt], t: f32, mut st: bloodshot.Stag
         let shine = std.num.max(front, std.num.max(left, right))
         let pulse = 0.5 + 0.5*std.f32.sin(2.6*t + i.to_f32()*3.17)
         let remain = sat(wave - d) * (1.0 - phase(t, 9.6, 1.0))
-        let lit = sat(0.18 + 0.32*pulse*(1.0-clear) + 0.36*remain + left - 0.15*lock)
-        let gold = sat(front + right + scan + hit)
-        let ink = bloodshot.mix_color(bloodshot.mix_color(night, ICE, lit), GOLD, gold)
-        let radius = 1.35 + 0.42*pulse*(1.0-clear) + 1.1*shine + 0.5*scan + 2.1*hit
+        let lit = sat(0.20 + 0.61*pulse*(1.0-clear) + 0.36*remain + left - 0.15*lock)
+        let red = sat(1.5*front + 1.5*right + scan + hit)
+        let ink = bloodshot.mix_color(bloodshot.mix_color(RULE, PAPER, lit), RED, red)
+        let radius = 1.35 + 0.42*pulse*(1.0-clear) + 1.65*shine + 0.5*scan + 2.1*hit
         diamond(mut st, screen[i], radius, ink)
         if shine > 0.03 || scan > 0.0 || (i%7 == 0 && clear < 1.0) {
-            glow(mut st, screen[i], 9.0, ink, 0.46*shine + 0.28*scan + 0.16*(1.0-clear)*pulse)
+            glow(mut st, screen[i], 11.0, ink, 0.69*shine + 0.46*scan + 0.12*(1.0-clear)*pulse)
         }
     }
 }
@@ -124,10 +147,12 @@ impl bloodshot.Painter for Airfield {
         let screen = project(r, t)
         let style = v.style(ui.Style { bg: .Some(INK) })
         v.stack("root", ui.Box { style, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            // Keep each draw pass below the 4,096 triangle upload limit.
+            // The lamp mesh alone takes 3,362, hence a separate plate for type.
+            stage.layered_tri_limit = .Some(8192)
             backdrop(t, mut stage, mut v)
             mesh(r, screen, t, mut stage, mut v)
             markers(r, screen, t, mut stage, mut v)
-            captions(r, t, mut stage, mut v)
         }
     }
 }
