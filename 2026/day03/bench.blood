@@ -126,13 +126,16 @@ pub fn compare_input(input: str)
     let density = std.text.fmt_f64_fixed(100.0 * trees.to_f64() / (width * height).to_f64(), 2)
     let answer = count_squares(forest)
     std.sys.Stdio.write_out("$width × $height, $trees trees ($density%)\n")?
+    let expected = count_all_squares(forest)
+    std.sys.Stdio.write_out("Both parts including parsing\n")?
+    report_both(input, (answer, expected), "original", reference)?
+    report_both(input, (answer, expected), "solve_both", solve_both)?
     std.sys.Stdio.write_out("Part 1: $answer\n")?
     report(forest, "scalar", count_squares)?
     report(forest, "eager", count_squares_eager)?
     report(forest, "packed", count_squares_packed)?
 
     let workers = std.tasks.Tasks.width()
-    let expected = count_all_squares(forest)
     std.sys.Stdio.write_out("Part 2: $expected (pool width $workers)\n")?
     report_part_two(forest, expected, "sequential", count_all_squares)?
     report_part_two(forest, expected, "two halves", count_halves)?
@@ -162,4 +165,20 @@ priv fn report_part_two(forest: std.BitMatrix, expected: u64, name: str, solve: 
     let _ = measure_checked(mut b, forest, expected, solve)
     let median = std.text.fmt_f64_fixed(b.finish().stats.median_ns_per_iter / 1000.0, 2)
     std.sys.Stdio.write_out("$name  $median µs/solve (median)\n")?
+}
+
+priv fn report_both(input: str, expected: (u64, u64), name: str, run: str -> (u64, u64) fails E)
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, E }
+{
+    let b = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    while b.step() {
+        let (one, two) = run(input)?
+        assert one.black_box() == expected.0
+        assert two.black_box() == expected.1
+    }
+    let stats = b.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
+    let bytes = stats.heap_bytes_per_iter
+    std.sys.Stdio.write_out("$name  $median µs/solve (median)  $bytes heap bytes/solve\n")?
 }
