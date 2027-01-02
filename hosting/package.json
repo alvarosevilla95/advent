@@ -1,0 +1,18 @@
+{
+  "name": "advent-of-blood-hosting",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@distilled.cloud/cloudflare": "1.0.0-rc.23",
+    "@effect/platform-bun": "4.2.3",
+    "@effect/platform-node": "4.2.3",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261229.1",
+    "@types/bun": "1.5.0",
+    "typescript": "7.1.2"
+  }
+}

@@ -53,8 +53,9 @@ already in memory. All 23 answers were checked after each pass.
 4. **Write the chapters.** All twelve essays and the performance story
    are now in the [local site](README.md#advent-of-blood-site). The
    Playroom is a second way in for people arriving for a particular project.
-5. **Publish under Álvaro's domain.** Hosting and publication remain
-   separate from this local build. The [compiler project](LEARNING.md#after-advent--a-compiler-in-blood),
+5. **Host under Álvaro’s domain.** The [private preview](https://advent.alvarosevilla.dev/2026/)
+   uses the [Advent stack](../hosting/README.md) behind Cloudflare Access.
+   Public release remains a separate decision. The [compiler project](LEARNING.md#after-advent--a-compiler-in-blood),
    [upstream investigations](COMPILER.md), game and synthesizer can wait.
 
 ## Checklist for each day

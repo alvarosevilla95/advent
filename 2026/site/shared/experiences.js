@@ -31,8 +31,28 @@ for (const film of document.querySelectorAll('.screening video')) {
   const move = film.closest('figure').querySelector('button');
   if (!move) continue;
   move.hidden = false;
-  move.onclick = () => {
+  move.onclick = async () => {
     film.pause();
+    // Some static hosts answer Range with the entire film. A non-seekable
+    // stream stays at zero in Chrome, even after loadedmetadata.
+    const wantBuffer = location.protocol !== 'file:' && !film.src.startsWith('blob:') &&
+      (!film.seekable.length || film.seekable.end(0) < 7.6);
+    if (wantBuffer) {
+      move.disabled = true;
+      try {
+        const response = await fetch(film.src);
+        if (!response.ok || !response.headers.get('content-type')?.startsWith('video/mp4')) {
+          throw Error('Missing film');
+        }
+        film.src = URL.createObjectURL(await response.blob());
+      } catch {
+        move.textContent = 'Retry move 12';
+        return;
+      } finally {
+        move.disabled = false;
+      }
+    }
+    move.textContent = 'Pause at move 12';
     const seek = () => { film.currentTime = 7.6; };
     if (film.readyState) seek();
     else {

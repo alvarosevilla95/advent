@@ -1,0 +1,86 @@
+export DO_NOT_TRACK := "1"
+export ALCHEMY_PROFILE := "personal"
+alchemy := "bun --bun run alchemy"
+args := "alchemy.run.ts --stage preview --profile personal --no-input"
+
+default:
+  @just --list
+
+setup:
+  bun install --frozen-lockfile
+
+build:
+  node ../2026/site/build.mjs
+  node ../2026/site/check.mjs
+  bun release.ts build
+
+check:
+  bun run tsc --noEmit
+  bun --no-env-file test
+
+assets:
+  node ../2026/site/check.mjs
+  bun release.ts check
+
+dev: assets
+  {{alchemy}} dev alchemy.run.ts --stage local
+
+smoke:
+  bun verify.ts local
+
+state-connect:
+  {{alchemy}} state list --config alchemy.run.ts --profile personal --no-input
+
+plan: assets
+  {{alchemy}} plan {{args}}
+
+# First launch only. Check hostname, owner and account before creating the gate.
+gate: check
+  bun audit.ts vacant
+  bun dns.ts removed
+  just assets
+  {{alchemy}} deploy {{args}} --include Gate --yes
+  bun audit.ts gate
+
+# First launch only, after reviewing the remaining plan.
+activate: check
+  bun audit.ts gate
+  just assets
+  {{alchemy}} deploy {{args}} --detect-drift --yes
+  bun audit.ts audit
+
+# Subsequent editions require the existing deployment to be private and intact.
+deploy: check audit assets
+  {{alchemy}} deploy {{args}} --detect-drift --yes
+  bun audit.ts audit
+
+audit:
+  bun audit.ts audit
+
+verify:
+  bun verify.ts private
+
+verify-edge:
+  bun verify.ts edge
+
+dns expected="live":
+  bun dns.ts {{quote(expected)}}
+
+remove-plan: audit
+  {{alchemy}} destroy {{args}} --dry-run
+
+[confirm("Remove Advent and its owner-only Access application at advent.alvarosevilla.dev?")]
+remove:
+  bun audit.ts prepare
+  {{alchemy}} destroy {{args}} --yes
+  bun audit.ts removed
+
+verify-removed:
+  bun audit.ts removed
+
+receipt:
+  bun audit.ts receipt
+
+# When this Mac's DNS times out, open a fresh Chrome window using a public A record.
+open-edge:
+  bun open-edge.ts

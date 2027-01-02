@@ -6,7 +6,8 @@ import { inventory } from './day01/chapter.mjs';
 const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const browser = await chromium.launch({channel:'chrome'});
 const failures = [];
-const base = new URL('../.blood/site/public/index.html',import.meta.url).href;
+const base = process.argv.includes('--local-worker') ? 'http://127.0.0.1:8787/2026/' :
+  new URL('../.blood/site/public/index.html',import.meta.url).href;
 
 async function navigate(page, hash) {
   await page.evaluate(id => {location.hash = id}, hash);
@@ -121,7 +122,8 @@ try {
     const p=await browser.newPage({viewport:{width,height:850},hasTouch:phone,isMobile:phone,reducedMotion:phone?'reduce':'no-preference'});
     p.setDefaultTimeout(5500);
     p.on('pageerror',e=>failures.push(e.message));
-    p.on('request',r=>{if(/^https?:/.test(r.url())) failures.push(r.url())});
+    p.on('request',r=>{if(/^https?:/.test(r.url()) && !r.url().startsWith(base)) failures.push(r.url())});
+    p.on('console',m=>{if(m.type()==='error' && /Content Security Policy/i.test(m.text())) failures.push(m.text().slice(0,140))});
     await p.goto(base);
     await p.evaluate(()=>document.fonts.ready);
     await layout(p);

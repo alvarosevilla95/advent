@@ -14,6 +14,10 @@ Setup and run commands are below.
 
 ## Advent of Blood site
 
+[Open the owner-only preview](https://advent.alvarosevilla.dev/2026/).
+The [hosting runbook](../hosting/README.md) covers release checks, Cloudflare
+Access and recovery. The generated workshop includes the real Day 12 input.
+
 **Read it locally.** The [site](site/index.html) has twelve illustrated essays, an
 [interactive Playroom](site/shared/playroom.mjs) and a [replay](site/player.js)
 of a single measured 896.833 µs pass. Pick a stamp or use a URL such
@@ -54,7 +58,7 @@ Keep the output directory together. **The workshop page embeds the
 complete Day 12 input in recoverable form.** This is a deliberate
 exception. Days 1–11 use examples, generated fixtures and recordings.
 All generated site files stay out of Git. The directory name `public`
-is a build convention. No deployment is configured.
+is a build convention. Deployment is a separate step from the hosting directory.
 
 - To update a movie, rerun `day06/film/run.sh --public` or
   `day10/relay/run.sh --public`, then `site/films.sh` and rebuild the site.

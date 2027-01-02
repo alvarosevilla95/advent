@@ -1,0 +1,11 @@
+node_modules/
+.alchemy/
+.wrangler/
+.direnv/
+.env
+.env.*
+.dev.vars*
+.DS_Store
+result
+result-*
+dist/
