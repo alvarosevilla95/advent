@@ -1,5 +1,5 @@
 #motion svg, main svg { width:16px; height:16px; stroke:currentColor; stroke-width:1.8; fill:none }
-#motion { min-width:26px }
+#motion { min-width:44px }
 .vessel { animation:sail 10s ease-in-out infinite alternate }
 .beam { transform-origin:395px 26px; animation:sweep 6s ease-in-out infinite alternate }
 .paused :is(.vessel,.beam) { animation-play-state:paused }
@@ -16,7 +16,7 @@
   width:100%; min-height:48px; letter-spacing:.07em;
 }
 #scan[aria-invalid=true] { border-color:var(--red) }
-#clear { position:absolute; top:2px; right:3px; background:none; border:none; font-size:21px; width:40px }
+#clear { position:absolute; top:2px; right:3px; background:none; border:none; font-size:21px; width:44px }
 [data-c=r] { --c:var(--red) } [data-c=o] { --c:#ff984e } [data-c=y] { --c:#ffda5f }
 [data-c=g] { --c:#48dbab } [data-c=b] { --c:#58b0ff } [data-c=v] { --c:#b48afc }
 [data-c="?"] { --c:var(--rule) }
@@ -26,7 +26,7 @@
 .hint { margin:10px 0 14px }
 #length { margin-left:auto }
 nav { flex-wrap:wrap; gap:5px }
-nav button { min-height:38px; padding:5px 7px; font-size:12px; text-transform:none }
+nav button { min-height:44px; min-width:44px; padding:5px 7px; font-size:12px; text-transform:none }
 #errorBox { margin-top:12px; color:var(--red) }
 #ticket { border-top:1px solid var(--rule); padding-top:14px }
 #play,#sweep { color:var(--ink); background:var(--red); border-color:var(--red) }
@@ -44,7 +44,7 @@ code { font:700 16px var(--mono); letter-spacing:.05em; overflow-wrap:anywhere }
 #ticket.waiting { opacity:.62 }
 #inspector { margin-top:var(--gap); padding-top:var(--gap); border-top:1px solid var(--rule) }
 .dial { margin:12px 0 }
-.dial button { font-size:19px; width:40px; padding:5px }
+.dial button { font-size:19px; width:44px; padding:5px }
 #value { width:3ch; font:700 21px var(--mono); text-align:center }
 #period { flex:1; margin-left:8px }
 #candidates { gap:5px; flex-wrap:wrap; margin-bottom:18px }
@@ -70,7 +70,15 @@ code { font:700 16px var(--mono); letter-spacing:.05em; overflow-wrap:anywhere }
   #length,nav small { display:none }
   nav button { flex:auto; padding-inline:3px }
   #ticket h2 { font-size:13px }
-  #cost,.stub small { font-size:10px }
+  #cost,.stub small { font-size:11px }
+  #candidates { display:grid; grid-template-columns:repeat(auto-fit,minmax(44px,1fr)); gap:3px }
+  #candidates:has(:nth-child(8)) { grid-template-columns:repeat(4,1fr) }
+}
+@media(max-width:361px) {
+  nav { display:grid; grid-template-columns:repeat(6,1fr) }
+  nav button { grid-column:span 2 }
+  nav button:nth-last-child(-n+2) { grid-column:span 3 }
+  #candidates:has(:nth-child(7)) { grid-template-columns:repeat(4,1fr) }
 }
 @media(prefers-reduced-motion:no-preference) {
   #strip.printing i { animation:print .2s ease-out backwards; animation-delay:var(--lag) }

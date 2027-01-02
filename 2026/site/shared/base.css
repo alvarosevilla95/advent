@@ -40,7 +40,7 @@ i { font-family:Fraunces,Georgia,serif; font-weight:500 }
 .rule { border-block:1px solid currentColor; padding:1.2cqw 0; min-height:36px }
 /* The night print */
 #woodcut { position:relative; isolation:isolate; padding:6.1cqw var(--gutter) 7.4cqw }
-canvas { position:absolute; right:0; bottom:0; width:70%; height:100%; z-index:-1; mask-image:linear-gradient(to right,transparent 9%,#000 36%),linear-gradient(to top,transparent,#000 5%,#000 97%,transparent); mask-composite:intersect }
+#woodcut canvas { position:absolute; right:0; bottom:0; width:70%; height:100%; z-index:-1; mask-image:linear-gradient(to right,transparent var(--fade,9%),#000 36%),linear-gradient(to top,transparent,#000 5%,#000 97%,transparent); mask-composite:intersect }
 .intro .eyebrow { display:flex; align-items:center; gap:1em }
 .intro .eyebrow:before { content:''; width:2.8em; height:2px; background:var(--accent) }
 .intro h1 { font-size:10.9cqw; line-height:.88; margin:3.4cqw 0 3cqw -.045em }
@@ -75,7 +75,7 @@ canvas { position:absolute; right:0; bottom:0; width:70%; height:100%; z-index:-
 #dial { width:100%; display:block }
 .reading { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3cqw }
 #counter { font:700 15.2cqw/1 var(--mono); letter-spacing:-.09em; margin-left:-.09em }
-#current,.reading .eyebrow { font-size:clamp(9px,3.2cqw,22px) }
+#current,.reading .eyebrow { font-size:clamp(12px,3.2cqw,22px) }
 .unit { text-transform:none }
 @container (max-width:680px) {
   #stamps { grid-template-columns:repeat(4,1fr); gap:3cqw }
@@ -92,17 +92,18 @@ canvas { position:absolute; right:0; bottom:0; width:70%; height:100%; z-index:-
   header { gap:5cqw }
   .identity svg { width:27px }
   #woodcut { padding:8cqw var(--gutter) 67cqw }
-  canvas { width:110%; height:87cqw; right:-3%; mask-image:linear-gradient(155deg,transparent 15%,#000 35%),linear-gradient(to top,transparent,#000 6%,#000 94%,transparent) }
+  #woodcut canvas { width:110%; height:87cqw; right:-3%; mask-image:linear-gradient(155deg,transparent 15%,#000 35%),linear-gradient(to top,transparent,#000 6%,#000 94%,transparent) }
   .intro h1 { font-size:19.3cqw; margin:6cqw 0 5cqw }
-  .intro p { font-size:4.65cqw }
-  .intro p+p { font-size:3.75cqw; margin:2cqw 0 5cqw }
-  .plate { bottom:3cqw; min-height:26px }
+  .intro p { font-size:max(17px,4.65cqw) }
+  .intro p+p { font-size:max(15px,3.75cqw); margin:2cqw 0 5cqw }
+  .plate { bottom:1cqw }
   #stamps { grid-template-columns:repeat(3,1fr); gap:4cqw; padding:6cqw 0 0 }
-  .instrument { flex-direction:column; padding:7cqw 0 4cqw; gap:4cqw }
-  .face { width:88%; flex:auto }
+  .instrument { flex-direction:column; padding:5cqw 0 1cqw; gap:2cqw }
+  .face { width:min(87%, max(200px,39svh)); flex:auto }
   .challenge { width:100% }
-  .challenge h1 { font-size:15cqw; margin:3cqw 0 4cqw }
+  .challenge h1 { font-size:11.7cqw; line-height:.95; word-spacing:.05em; margin:3cqw 0 4cqw }
+  .challenge em { display:inline }
 
-  .challenge p { font-size:4.2cqw }
-  .challenge .action { margin-top:4cqw }
+  .challenge p { font-size:max(16px,4.2cqw) }
+  .challenge .action { margin-top:3cqw }
 }

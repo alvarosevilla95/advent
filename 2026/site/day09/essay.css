@@ -9,7 +9,9 @@
 #day-09 .switches span { display:grid; place-items:center; min-height:44px; border:1px solid #777471 }
 #day-09 .switches input:checked + span { background:#eeeae4; color:#090909 }
 #day-09 .switches input:focus-visible + span { outline:2px solid #ff4258; outline-offset:2px }
-#day-09 .switches label:hover span { border-color:#fff0d4 }
+@media (hover:hover) {
+  #day-09 .switches label:hover span { border-color:#fff0d4 }
+}
 #day-09 .splice svg { display:block; width:min(100%,21em); margin:.8em auto; font:700 38px var(--mono) }
 #day-09 .splice .bend, #day-09 .splice .line,
 #day-09 .splice:has([value="bend"]:checked) .open,
@@ -28,4 +30,12 @@
   #day-09 .paper-panel { grid-template-columns:1fr }
   #day-09 .splice, #day-09 .paper-panel { padding:.8em }
   #day-09 .switches label:last-child { flex:1.2 }
+}
+
+@media (orientation:landscape) and (max-height:480px) and (min-width:550px) {
+  #day-09 .splice { display:grid; grid-template-columns:7em 1fr; align-items:center; gap:.5em; padding:.7em }
+  #day-09 .switches { flex-direction:column; align-items:stretch; font-size:14px }
+  #day-09 .splice svg { width:min(100%,118svh); margin:0 auto }
+  #day-09 .splice figcaption { grid-column:1/-1; min-height:3em }
+  #day-09 .paper-panel { grid-template-columns:1fr 1fr }
 }

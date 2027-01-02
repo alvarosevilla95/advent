@@ -10,3 +10,6 @@
 #day-11 .receipt div { display:flex; justify-content:space-between; align-items:baseline; gap:.5em; border-top:1px dashed var(--hair); padding:.7em 0 }
 #day-11 .receipt b { white-space:nowrap; color:var(--accent) }
 #day-11 .receipt figcaption { font-weight:400; margin-top:.65em }
+@container (max-width:440px) {
+  #day-11 .inventory .tags text { font-size:15px; letter-spacing:.08em }
+}

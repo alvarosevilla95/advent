@@ -34,7 +34,9 @@
 #day-02 .transport input { flex:1; min-width:0; height:44px; accent-color:#ff4258; cursor:pointer }
 #day-02 .farm button { height:44px; min-width:44px; border:1px solid #494746 }
 #day-02 .farm .play { width:7.5ch; background:#ff4258; color:#090909; border:none }
-#day-02 .farm button:hover { background:#eeeae4; color:#090909 }
+@media (hover:hover) {
+  #day-02 .farm button:hover { background:#eeeae4; color:#090909 }
+}
 #day-02 .farm :focus-visible { outline:2px solid #eeeae4; outline-offset:2px }
 #day-02 .farm figcaption { text-align:center; padding:1em; color:#aaa7a4; text-wrap:balance }
 #day-02 .itinerary { width:100%; color:inherit; font:500 clamp(12px,1.8cqw,19px)/2 var(--mono); text-align:center; margin-bottom:1em }
@@ -58,4 +60,14 @@
   #day-02 .letters span { width:1.94em; line-height:1.94 }
   #day-02 .rail i { width:2.9%; border-width:1px }
   #day-02 .road { padding-inline:7% }
+}
+
+@media (orientation:landscape) and (max-height:480px) and (min-width:550px) {
+  #day-02 .sky { max-width:380px; margin:auto }
+  #day-02 .farm { font-size:13px }
+  #day-02 .readout { padding-block:.55em .28em }
+  #day-02 .road { padding-block:48px 15px }
+  #day-02 .bot { width:32px; bottom:6px }
+  #day-02 .transport { margin-top:.5em }
+  #day-02 .farm figcaption { padding:.5em }
 }

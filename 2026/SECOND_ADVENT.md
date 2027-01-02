@@ -76,21 +76,25 @@ standalone site pages and [winter scenery](site/day01/winter.mjs) for
 the train, farm, forest and rover diagrams. The Playroom links straight
 to the projects so each needs to work outside its essay.
 
-## Next site pass · Mobile first
+## Mobile first
 
-Start with Day 12. Its
-[browser host](day12/workshop/web/host.js) tracks a single pointer.
-Add two-finger zoom around the midpoint, test transitions between pan
-and pinch, and handle a lifted or cancelled finger without a jump or
-an accidental tap. Keep the zoom buttons and desktop controls.
+On Day 12 the [browser](day12/workshop/web/host.js) tracks both fingers.
+[Blood](day12/camera.blood) keeps the point between them steady while
+the camera pans and zooms. A twofold stretch magnifies the picture by
+two. A whole level would magnify it by nineteen. Lift one finger to pan,
+tap to descend one level, or use the buttons beside the timeline.
 
-Walk the whole site on a phone, from the cover through the Playroom
-and each essay. Try each project both embedded and on its own where
-available. Check portrait and landscape, readable labels, comfortable
-tap targets, scrolling past interactive surfaces, and alternatives to
-hover and keyboard shortcuts. Keep browser page zoom available. Check
-iOS Safari and Android Chrome on real devices alongside automated tests.
-Use these checks as the starting point for each subsequent redesign.
+In the grove, scrolling over a tree used to plant or erase it. A tap
+now edits one cell. Choose **Paint** to drag across several, then **Undo**
+to take back a stroke. The Playroom action opens the project and the
+day number takes you to its essay. In landscape, the stopwatch controls
+sit beside the dial and the interactive diagrams make use of the width.
+
+Run the [site checks](README.md#advent-of-blood-site) on each redesign.
+Keep page zoom available outside the workshop map, preserve keyboard
+access and try both embedded and separate projects. Emulation leaves
+physical iOS Safari and Android Chrome checks outstanding, particularly
+browser bars, pinch transitions and audio after returning from sleep.
 
 ## Checklist for each day
 

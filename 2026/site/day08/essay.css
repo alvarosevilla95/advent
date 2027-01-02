@@ -11,12 +11,15 @@
 #day-08 .settings label { position:relative; display:block; cursor:pointer }
 #day-08 .settings input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
 #day-08 .settings span {
-  display:grid; place-items:center; width:clamp(40px,5.5cqw,58px); min-height:44px; border:1px solid var(--hair);
+  display:grid; place-items:center; width:clamp(44px,5.5cqw,58px); min-height:44px; border:1px solid var(--hair);
 }
 #day-08 .settings input:checked + span { color:var(--paper); background:var(--accent) }
 #day-08 .settings input:focus-visible + span { outline:2px solid var(--ink); outline-offset:2px }
-#day-08 .settings label:hover span { border-color:var(--accent) }
+@media (hover:hover) {
+  #day-08 .settings label:hover span { border-color:var(--accent) }
+}
 #day-08 .impression { display:none }
+#day-08 .append::before { content:" · "; white-space:pre }
 #day-08 .press:has([value="1"]:checked) .impression:nth-child(1),
 #day-08 .press:has([value="2"]:checked) .impression:nth-child(2),
 #day-08 .press:has([value="3"]:checked) .impression:nth-child(3),
@@ -27,7 +30,25 @@
 #day-08 .press figcaption {
   margin-top:.7em; color:var(--accent); font:italic 500 clamp(18px,3.1cqw,32px)/1.3 Fraunces,Georgia,serif;
 }
+@container (max-width:520px) {
+  #day-08 .impression svg { font-size:26px }
+  #day-08 .append { display:block }
+  #day-08 .append::before { content:none }
+}
 @container (max-width:420px) {
   #day-08 .settings { gap:3px }
+  #day-08 .settings b { margin-right:0 }
   #day-08 .press figcaption { word-spacing:-.09em }
+}
+
+@media (orientation:landscape) and (max-height:480px) and (min-width:550px) {
+  #day-08 .press { display:grid; grid-template-columns:1fr 1.45fr; align-items:center; gap:.55em; padding-block:.6em }
+  #day-08 .settings { display:grid; grid-template-columns:repeat(6,1fr); width:fit-content; margin:auto }
+  #day-08 .settings label { grid-column:span 2 }
+  #day-08 .settings label:nth-of-type(4) { grid-column:2 / span 2 }
+  #day-08 .settings b { grid-column:1/-1; margin:0 0 .3em }
+  #day-08 .append { display:block }
+  #day-08 .append::before { content:none }
+  #day-08 .impression svg { font-size:26px; max-width:82svh; margin-bottom:.3em }
+  #day-08 .press figcaption { grid-column:1/-1; margin-top:0 }
 }

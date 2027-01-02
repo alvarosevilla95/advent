@@ -17,7 +17,8 @@ nav button[aria-pressed=true] { color:var(--paper); border-color:var(--red) }
 .mapHead { position:relative; padding:10px 10px 0 }
 .tools { gap:4px }
 .tools button { padding:0; min-height:36px; width:36px; font-size:16px }
-#screen { flex:auto; position:relative; min-height:260px; aspect-ratio:1.95 }
+/* Keep WebKit from deriving the width from the minimum height and aspect ratio. */
+#screen { flex:auto; width:100%; min-width:0; position:relative; min-height:260px; aspect-ratio:1.95 }
 #map { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab }
 #map:active { cursor:grabbing }
 #map:focus-visible { outline-offset:-3px }
@@ -42,12 +43,16 @@ nav button[aria-pressed=true] { color:var(--paper); border-color:var(--red) }
 #track { flex:1 0 100%; order:-1 }
 #readout { font-size:12px; white-space:nowrap; flex:1; text-align:center }
 details { margin-top:12px; border-top:1px solid var(--rule); padding-top:12px }
-summary { font-size:13px; padding-block:5px }
+summary { font-size:13px; min-height:44px; padding-block:12px }
 article { max-width:72ch; margin:12px auto }
 strong { color:var(--paper) }
 @media(pointer:coarse) {
   #map { touch-action:pan-y pinch-zoom }
-  .tools button { min-height:40px; min-width:40px }
+  .tools button,.player button { min-height:44px; min-width:44px }
+  #speed { min-width:44px; padding-inline:3px }
+  .mapHead { justify-content:center }
+  .mapHead .meta { margin-right:auto }
+  .tools button { font-size:20px }
 }
 @media(min-width:570px) {
   nav button span { display:inline }

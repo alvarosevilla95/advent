@@ -77,9 +77,14 @@ is a build convention. Deployment is a separate step from the hosting directory.
   `.blood/day01/{express,ties}.cast` into `site/day01/`. The build reads
   the terminal output. [Checks](site/day01/check.mjs) compare every
   recorded leaderboard to an independent stable ranking.
-- To run the optional [browser checks](site/smoke.mjs), install Chrome and
-  provide `playwright-core` via Node resolution or an absolute path in
-  `PLAYWRIGHT_CORE`. Run `node site/smoke.mjs` after building both editions.
+- After building both editions, run the [browser checks](site/smoke.mjs)
+  with `node site/smoke.mjs` and the [touch checks](site/touch.mjs) with
+  `node site/touch.mjs`. Install Chrome and provide `playwright-core` via
+  Node resolution or an absolute path in `PLAYWRIGHT_CORE`. Add `--webkit`
+  to either command to use Playwright’s WebKit build. Add `--local-worker`
+  to check the local Cloudflare emulator. Chrome drives multi-finger input
+  through its debugging protocol. Both engines exercise portrait, landscape,
+  navigation, tap controls and the workshop’s real Wasm module.
 - Keep each chapter in `site/dayNN/essay.html`. The [chapter builder](site/chapters.mjs)
   resolves `@src/` links within that puzzle and `@root/` within `2026/`.
   An excerpt such as `<!-- blood:solver.blood:7-15 -->` quotes inclusive
@@ -1949,9 +1954,10 @@ open .blood/day12/browser/public/index.html
 Both editions open paused at step 0, the west door. **Play** starts
 there. **Take the tour** jumps near the middle for a 24-second descent
 and return. Try pausing at depth 9 and stepping with
-the arrow keys. On touchscreens, tap the map to zoom in, drag to pan
-and use − or + beside the timeline to change depth by one level.
-Open **Field notes** for the active renderer. **Full screen** hides
+the arrow keys. On touchscreens, pinch the map to zoom around the
+midpoint, then lift one finger to pan. Tap the map to dive a level or
+use − and + beside the timeline. **Follow** returns to the moving light.
+Open **Field notes** for the active renderer or to return to the west door. **Full screen** hides
 the browser toolbar so the desktop scene fills the viewport.
 
 To build without personal data, run `day12/workshop/web/build.sh --example`

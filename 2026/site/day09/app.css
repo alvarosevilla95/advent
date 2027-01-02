@@ -39,6 +39,14 @@ strong { color:var(--paper) }
 .direction svg { width:23px }
 #ccw svg { transform:scaleX(-1) }
 .controls [aria-pressed=true],.linked #next { color:var(--ink); background:var(--red); border-color:var(--red) }
+/* Keep both the board and its turn controls visible on a sideways phone. */
+@media(min-width:500px) and (max-width:879px) and (pointer:coarse) {
+  .panel { display:grid; grid-template-columns:minmax(0,1fr) 108px; column-gap:14px; align-items:center }
+  .meters { grid-column:1/-1 }
+  .controls,.direction { width:100% }
+  .controls { margin:0 }
+  .controls>button { width:100% }
+}
 @media(prefers-reduced-motion:reduce) { .rail { transition:none } }
 @media(min-width:880px) {
   body { grid-template-rows:46px 55px min(10.6vw,119px) auto }

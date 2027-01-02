@@ -1,10 +1,10 @@
-// Optional Chrome integration test for the finished local edition.
+// Optional Chrome and WebKit integration test for the finished local edition.
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { inventory } from './day01/chapter.mjs';
 
-const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const browser = await chromium.launch({channel:'chrome'});
+const {chromium, webkit} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const browser = process.argv.includes('--webkit') ? await webkit.launch() : await chromium.launch({channel:'chrome'});
 const failures = [];
 const base = process.argv.includes('--local-worker') ? 'http://127.0.0.1:8787/2026/' :
   new URL('../.blood/site/public/index.html',import.meta.url).href;
@@ -97,7 +97,7 @@ async function interactions(page) {
 }
 
 async function workshop(page, frame, day) {
-  const touch = page.viewportSize().width < 600;
+  const touch = await page.evaluate(()=>matchMedia('(pointer:coarse)').matches);
   const press = locator => touch ? locator.tap() : locator.click();
   await press(frame.locator('#guide'));
   const dialog = frame.locator('dialog');
@@ -186,11 +186,11 @@ async function applications(page) {
 }
 
 try {
-  for (const width of [1280,390,320,728]) {
-    const phone = width<600;
-    const p=await browser.newPage({viewport:{width,height:850},hasTouch:phone,isMobile:phone,reducedMotion:phone?'reduce':'no-preference'});
+  for (const [width,height] of [[1280,850],[390,844],[320,568],[728,850],[568,320],[844,390]]) {
+    const phone = width<600 || height<500;
+    const p=await browser.newPage({viewport:{width,height},hasTouch:phone,isMobile:phone,reducedMotion:phone?'reduce':'no-preference'});
     p.setDefaultTimeout(5500);
-    p.on('pageerror',e=>failures.push(e.message));
+    p.on('pageerror',e=>failures.push([width,p.url(),p.frames().map(f=>f.url()),e.message]));
     p.on('request',r=>{if(/^https?:/.test(r.url()) && !r.url().startsWith(base)) failures.push(r.url())});
     p.on('console',m=>{if(m.type()==='error' && /Content Security Policy/i.test(m.text())) failures.push(m.text().slice(0,140))});
     await p.goto(base);
@@ -199,7 +199,7 @@ try {
     if(width===1280 || width===390) await interactions(p);
     await applications(p);
     await p.close();
-    console.log(width, 'checked');
+    console.log(width, height, 'checked');
   }
   const reader=await browser.newPage({javaScriptEnabled:false,viewport:{width:375,height:810}});
   await reader.goto(new URL('../.blood/site/standalone/index.html',import.meta.url).href);

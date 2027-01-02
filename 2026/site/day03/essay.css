@@ -12,7 +12,7 @@
   background:linear-gradient(#49474688 1px,transparent 1px) 0 0 / 100% calc(100% / 9),
     linear-gradient(90deg,#49474688 1px,transparent 1px) 0 0 / calc(100% / 9) 100%;
   outline:1px solid #494746;
-  touch-action:none; user-select:none; -webkit-user-select:none;
+  touch-action:manipulation; user-select:none; -webkit-user-select:none;
 }
 #day-03 .plots span { position:absolute; transform:translate(-50%,-50%); color:#aaa7a4 }
 #day-03 .outlines { position:absolute; inset:0; width:100%; height:100%; color:var(--trace); pointer-events:none }
@@ -71,5 +71,24 @@
 @container (max-width:430px) {
   #day-03 .inspector .presets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
   #day-03 .presets .undo { grid-column:span 2 }
-  #day-03 .description { font-size:clamp(11px,3.12cqw,13px) }
+  #day-03 .description { font-size:clamp(12px,3.12cqw,13px) }
+}
+
+#day-03 .paint, #day-03 .touch-help { display:none }
+@media (any-pointer:coarse) {
+  #day-03 .paint { display:block }
+  #day-03 .mouse-help { display:none }
+  #day-03 .touch-help { display:inline }
+  #day-03 .plots.painting { touch-action:pinch-zoom; outline-color:#ff4258 }
+  #day-03 .inspector .presets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  #day-03 .presets .undo { grid-column:auto }
+}
+@media (orientation:landscape) and (max-height:480px) and (min-width:550px) {
+  #day-03 .grove { grid-template-columns:1fr 1fr; align-items:start; font-size:12px }
+  #day-03 .wood { width:min(100%,100svh); margin:0 auto }
+  #day-03 .inspector { padding:clamp(1em,calc(24cqw - 125px),9em) .4em 1em }
+  #day-03 .inspector button { padding:0 .22em }
+  #day-03 .tally, #day-03 .select-square { margin:.65em 0 }
+  #day-03 .description { margin-top:.6em }
+  #day-03 .masks th:first-child { width:34%; white-space:nowrap }
 }

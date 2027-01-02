@@ -108,12 +108,13 @@ export function gallery(standalone) {
     const readOnly = standalone && (app || films[day] || day==='12');
     let target = readOnly ? '#day-'+day : '#try-'+day;
     if (external) target = app ? app[1]+'.html' : 'workshop.html';
+    const action = readOnly ? 'Read' : actions[i];
     return `<li>
-      <a href="${target}" ${external?'target="_blank" rel="noopener"':''}>
+      <a href="${target}" aria-label="${action} · ${name}${external?', opens in a new tab':''}" ${external?'target="_blank" rel="noopener"':''}>
         ${print(i)}
-        <strong>${name} ${external?'↗':'→'}</strong>
+        <strong>${name}&nbsp;${external?'↗':'→'}</strong>
       </a>
-      <div><span>${readOnly?'Read':actions[i]}</span><a href="#day-${day}">Day ${day}</a></div>
+      <div><span>${action}</span><a href="#day-${day}">Day ${day}</a></div>
     </li>`;
   }).join('');
 }

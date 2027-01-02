@@ -16,7 +16,7 @@ code { font:500 clamp(12px,2.6vw,16px)/1.5 var(--mono); overflow-wrap:anywhere }
 #count { margin:20px 0 14px }
 #rank,#x { font:600 26px/1 var(--mono) }
 #bins { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); background:var(--hatch); margin:8px 0 }
-#bins span { font-size:clamp(11px,2vw,15px); text-align:center; color:var(--muted); padding:26px 0; border-right:1px solid var(--rule) }
+#bins span { font-size:clamp(12px,2vw,15px); text-align:center; color:var(--muted); padding:26px 0; border-right:1px solid var(--rule) }
 #bins .present { color:var(--ink); background:var(--paper); font-weight:bold }
 #bins .counted { background:var(--red) }
 #bins span:first-child:before { position:absolute; content:""; top:-6px; bottom:-7px; left:var(--cut); width:2px; margin-left:-1px; background:var(--red); box-shadow:0 0 7px var(--red) }

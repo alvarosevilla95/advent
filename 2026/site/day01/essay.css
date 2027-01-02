@@ -24,7 +24,9 @@
 #day-01 .transport { margin-top:1em; font-size:clamp(12px,1.6cqw,17px) }
 #day-01 .transport button { border:1px solid var(--scan); min-height:44px; padding:.5em .8em; font-weight:bold }
 #day-01 .transport .play { background:var(--scan); color:#090909 }
-#day-01 .transport button:hover { background:#eeeae4; color:#090909; border-color:#eeeae4 }
+@media (hover:hover) {
+  #day-01 .transport button:hover { background:#eeeae4; color:#090909; border-color:#eeeae4 }
+}
 #day-01 .transport input { flex:1; height:44px; min-width:0; accent-color:var(--scan); cursor:pointer }
 #day-01 .transport :focus-visible { outline:2px solid #eeeae4; outline-offset:3px }
 #day-01 .express figcaption { margin-top:1em; color:#aaa7a4; text-align:center; text-wrap:balance; text-transform:none }
@@ -34,7 +36,7 @@
 #day-01 .slip b:last-child { border-style:dashed; color:var(--accent); text-decoration:line-through }
 #day-01 .slip figcaption { text-align:center; font-weight:400 }
 @container (max-width:540px) {
-  #day-01 .express { padding:4cqw; font-size:clamp(11px,3.42cqw,16px) }
+  #day-01 .express { padding:4cqw; font-size:clamp(12px,3.42cqw,16px) }
   #day-01 .ranking { padding:.65em }
   #day-01 .entry { grid-template-columns:4ch 1fr 1ch }
   #day-01 .ranking > div:last-child { flex-wrap:wrap; gap:0 .6em }
@@ -58,3 +60,13 @@
 }
 #day-01 .ranking::before { top:-5px; left:-5px }
 #day-01 .ranking::after { bottom:-5px; right:-5px }
+
+@media (orientation:landscape) and (max-height:480px) and (min-width:550px) {
+  #day-01 .express { padding:1em; font-size:13px }
+  #day-01 .express svg { max-width:420px; margin:.3em auto .65em }
+  #day-01 .ranking { padding:.55em .9em }
+  #day-01 .ranking > b { margin-bottom:.3em }
+  #day-01 .ranking > div:last-child { margin-top:.45em; padding-top:.45em }
+  #day-01 .entry { padding-block:.08em }
+  #day-01 .transport, #day-01 .express figcaption { margin-top:.6em }
+}

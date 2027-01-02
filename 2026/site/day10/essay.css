@@ -14,7 +14,9 @@
 #day-10 .keys button { min-height:48px; border:1px solid #494746 }
 #day-10 .keys button:nth-child(-n+2) { color:#090909; background:#ff4258; border-color:transparent }
 #day-10 .keys button[aria-disabled=true] { opacity:.5; cursor:default }
-#day-10 .keys button[aria-disabled=false]:hover { border-color:#eeeae4; color:#090909; background:#eeeae4 }
+@media (hover:hover) {
+  #day-10 .keys button[aria-disabled=false]:hover { border-color:#eeeae4; color:#090909; background:#eeeae4 }
+}
 #day-10 .keys button:focus-visible { outline:2px solid #eeeae4; outline-offset:2px }
 #day-10 .radio figcaption { text-align:center; margin-top:1em; text-wrap:balance; color:#aaa7a4 }
 #day-10 .estimate { text-align:center; border-block:1px solid var(--hair); padding:1.1em 0; max-width:33em }
@@ -31,4 +33,11 @@
   #day-10 .fields { grid-template-columns:1fr; gap:1.1em; width:min(100%,272px); margin-inline:auto }
   #day-10 .radio figcaption { min-height:3em }
   #day-10 .radio-label { font-size:12px }
+}
+
+@media (orientation:landscape) and (max-height:480px) and (min-width:550px) {
+  #day-10 .radio { padding:.75em }
+  #day-10 .aerial { max-width:390px; margin:0 auto .6em }
+  #day-10 .fields { max-width:186svh; margin:auto }
+  #day-10 .keys, #day-10 .radio figcaption { margin-top:.65em }
 }

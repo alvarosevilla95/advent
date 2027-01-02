@@ -59,3 +59,11 @@
   #day-06 .arrivals + .arrivals { margin-bottom:.6em }
   #day-06 .field label { grid-column:1/-1 }
 }
+
+@media (orientation:landscape) and (max-height:480px) and (min-width:550px) {
+  #day-06 .field { grid-template-columns:1fr 1fr; gap:.6em 4cqw; padding:1em 3cqw; font-size:13px }
+  #day-06 .field svg { max-width:74svh; margin:auto }
+  #day-06 .field > div { display:block }
+  #day-06 .arrivals { flex-direction:row; gap:.5em }
+  #day-06 .field input { flex:1 }
+}

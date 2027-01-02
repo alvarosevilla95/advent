@@ -73,16 +73,36 @@ dialog p { clear:both; line-height:1.65 }
 dialog dl { display:grid; grid-template-columns:auto 1fr; gap:8px 20px; padding:16px 0; border-block:1px solid var(--rule); margin:18px 0 }
 dialog dt { color:var(--red) }
 dialog dd { margin:0 }
-@media(max-width:360px) {
+@media(max-width:382px) {
   .masthead { font-size:10px; gap:6px }
   .masthead button { font-size:10px }
   .masthead strong { padding-inline:4px }
-  .masthead #expand { font-size:0; min-width:28px }
-  .masthead #expand:before { content:"⛶"; font-size:18px }
+  .masthead #expand { font-size:0; min-width:44px }
+  .masthead #expand:before {
+    content:""; width:18px; height:18px; border:2px solid currentColor;
+    mask:linear-gradient(90deg,#000 34%,transparent 34% 66%,#000 66%),
+         linear-gradient(#000 34%,transparent 34% 66%,#000 66%);
+    mask-composite:intersect;
+  }
+  :fullscreen .masthead #expand:before { content:none }
+  :fullscreen .masthead #expand { font-size:11px }
+}
+@media(any-pointer:coarse) {
+  body { font-size:14px }
+  input[type=range] { height:44px }
+  .masthead button { min-width:44px }
+  .masthead { gap:4px }
+  .masthead button:hover { color:inherit }
+}
+@media (pointer:coarse) and (hover:none) {
+  dialog dl,dialog small { display:none }
+}
+@media(max-width:319px) {
+  .masthead:has(#motion) span { display:none }
+  .masthead strong { margin-right:auto }
 }
 @media(min-width:580px) {
-  .masthead small { display:block; margin-right:auto; text-transform:uppercase; letter-spacing:.06em }
-  .masthead { gap:16px; font-size:13px }
+  .masthead { gap:12px; font-size:13px }
   button,select { font-size:12px; padding-inline:11px }
   h2 { font-size:17px }
 }
@@ -98,6 +118,10 @@ dialog dd { margin:0 }
   .nameplate h1 svg { max-height:44px }
   footer,details { grid-column:1/-1 }
 }
-@media(min-width:880px) and (max-width:1220px) {
-  .masthead small { display:none }
+@media(min-width:640px) and (max-width:879px), (min-width:1221px) {
+  .masthead small { display:block; margin-right:auto; text-transform:uppercase; letter-spacing:.06em }
+}
+/* Avoid automatic browser zoom on focus without disabling pinch. */
+@media(any-pointer:coarse) {
+  select { font-size:16px }
 }

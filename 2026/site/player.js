@@ -18,19 +18,20 @@ function seek(ns) {
   byId('counter').textContent = (ns / 1000).toFixed(3);
   // The hand can be in Day 10 while only nine days are complete. In that
   // case the next keyboard step must land on the end of Day 10.
-  const i = ends.findIndex(end => ns <= end);
-  const completed = ns === ends[i] ? i+1 : i;
+  const i = ns ? ends.findIndex(end => ns <= end) : -1;
+  const completed = i < 0 ? 0 : ns === ends[i] ? i+1 : i;
   if (completedDays !== completed) {
     completedDays = completed;
     const label = completed ? String(completed).padStart(2, '0')+' · '+
       rows[completed-1].querySelector('strong').textContent : '00 · Start';
     step.value = completed;
-    step.setAttribute('aria-valuetext', label);
+    const total = (completed ? ends[completed-1] : 0) / 1000;
+    step.setAttribute('aria-valuetext', label + ', ' + total.toFixed(3) + ' microseconds elapsed');
     byId('split').textContent = label;
   }
   if (activeDay !== i) {
     activeDay = i;
-    byId('current').textContent = 'Day '+String(i+1).padStart(2, '0');
+    byId('current').textContent = i < 0 ? 'Start' : 'Day '+String(i+1).padStart(2, '0');
     rows.forEach((row,index) => row.classList.toggle('active', index === i));
   }
 }
@@ -54,6 +55,7 @@ replay.addEventListener('click', () => {
   }
   frame = requestAnimationFrame(tick);
 });
+step.addEventListener('pointerdown', pause);
 step.addEventListener('input', () => {
   seek(ends[step.valueAsNumber - 1] ?? 0);
   pause();
@@ -72,4 +74,4 @@ seek(finish);
 changePage();
 replay.hidden = false;
 step.parentElement.hidden = false;
-printWorkshop(document.querySelector('canvas'));
+printWorkshop(document.querySelector('#woodcut canvas'));

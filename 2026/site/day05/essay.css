@@ -25,6 +25,8 @@
 }
 #day-05 .recipe button[aria-pressed=true] { background:#ff4258 }
 #day-05 .recipe button:focus-visible { outline-color:#ff6374 }
-#day-05 .recipe button:hover { background:#ff6374 }
+@media (hover:hover) {
+  #day-05 .recipe button:hover { background:#ff6374 }
+}
 #day-05 .recipe b { color:#ff6374 }
 #day-05 .recipe figcaption { grid-column:1/-1; padding-top:.8em; border-top:1px dashed #494746 }

@@ -3,13 +3,17 @@
   const get = selector => grove.querySelector(selector);
   const grid = get('.plots');
   get('figcaption span:first-child').hidden = true;
-  get('figcaption span:last-child').hidden = false;
+  get('figcaption > span:last-child').hidden = false;
   const cells = [...grid.querySelectorAll('button')];
   const presets = [...grove.querySelectorAll('[data-plot]')];
   const filters = [...grove.querySelectorAll('.filters button:not(.rays)')];
   const slider = get('input');
   const undo = get('.undo');
   const rays = get('.rays');
+  const paint = get('.paint');
+  paint.onclick = () => {
+    paint.setAttribute('aria-pressed',grid.classList.toggle('painting'));
+  };
   const snapshots = [];
   let plot = [...presets[0].dataset.plot];
   let index = 0, filter = 0, focus = 10, gesture = null;
@@ -145,9 +149,14 @@
     return inside([x,y]) ? x+9*y : -1;
   }
   grid.onpointerdown = e => {
-    if (gesture || e.button!==0) return;
+    if (gesture || !e.isPrimary || e.button!==0) return;
     const i = hit(e);
     if (i<0) return;
+    // Wait for the end of a tap. Scrolling and zooming cancel the pointer.
+    if (e.pointerType==='touch' && !grid.classList.contains('painting')) {
+      gesture = {id:e.pointerId,tap:i};
+      return;
+    }
     e.preventDefault();
     grid.setPointerCapture(e.pointerId);
     select(i);
@@ -155,7 +164,7 @@
     gesture = {id:e.pointerId,brush:plot[i],last:i};
   };
   grid.onpointermove = e => {
-    if (gesture?.id!==e.pointerId) return;
+    if (gesture?.id!==e.pointerId || gesture.tap!=null) return;
     const i=hit(e);
     if (i<0 || i===gesture.last) return;
     const [x,y]=point(gesture.last);
@@ -169,11 +178,19 @@
     refresh();
   };
   grid.onpointerup = e => {
-    grid.onpointermove(e);
-    if (gesture?.id===e.pointerId) gesture=null;
+    if (gesture?.id!==e.pointerId) return;
+    const {tap} = gesture;
+    if (tap==null) grid.onpointermove(e);
+    else if (hit(e)===tap) { select(tap); flip(tap); }
+    gesture=null;
   };
   grid.onlostpointercapture = grid.onpointercancel = e => {
-    if (gesture?.id===e.pointerId) gesture=null;
+    if (gesture?.id!==e.pointerId) return;
+    if (gesture.tap==null && snapshots.length) {
+      plot = snapshots.pop();
+      refresh();
+    }
+    gesture=null;
   };
   for (const name of ['.presets','.filters','.select-square']) get(name).hidden=false;
   refresh();

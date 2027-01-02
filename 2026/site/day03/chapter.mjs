@@ -29,7 +29,7 @@ const sky = `<svg class="skyline" viewBox="0 0 760 188" aria-hidden="true">
 </svg>`;
 function grid() {
   const tree = i => plots[1][i]==='#';
-  return `<div class="plots" role="group" aria-label="Nine by nine orchard" aria-describedby="d03-help">
+  return `<div class="plots" id="d03-trees" role="group" aria-label="Nine by nine orchard" aria-describedby="d03-help">
     <svg viewBox="0 0 360 360" class="outlines" aria-hidden="true">
       <polygon points="60,60 180,60 180,180 60,180" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="3"/>
       <path class="first-edge" d="M60 60H180" stroke="currentColor" stroke-width="7"/>
@@ -49,6 +49,7 @@ export function render(html) {
       <div class="presets" role="group" aria-label="Plantings" hidden>
         ${['Orchard','Tilted','Grove','Clear'].map((name,i)=>`<button data-plot="${plots[[1,2,0][i]] ?? '.'.repeat(81)}">${name}</button>`).join('')}
         <button class="undo" disabled>Undo</button>
+        <button class="paint" aria-pressed="false" aria-controls="d03-trees">Paint</button>
       </div>
       <div class="tally">9 trees · 5 aligned · 1 tilted</div>
       <div class="filters" role="group" aria-label="Square filters and guides" hidden><button>All</button><button>Aligned</button><button>Tilted</button><button class="rays" aria-pressed="false">Rays</button></div>
@@ -64,6 +65,6 @@ export function render(html) {
       </table>
       <div class="matches" aria-live="polite">From (1, 1) along level sides, the three rays meet trees at distances 3 and 6.</div>
     </div>
-    <figcaption id="d03-help"><span>Orchard · Nine trees, six squares</span><span hidden>Tap to plant or erase. Drag to paint a line. Use the arrow keys and Space on the grid. Undo takes back a whole stroke.</span></figcaption>
+    <figcaption id="d03-help"><span>Orchard · Nine trees, six squares</span><span hidden>Tap to plant or erase. <span class="touch-help">Turn on Paint to drag a line. Turn it off to scroll over the grid.</span><span class="mouse-help">Drag to paint a line.</span> Use the arrow keys and Space on the grid. Undo takes back a whole stroke.</span></figcaption>
   </figure>`);
 }

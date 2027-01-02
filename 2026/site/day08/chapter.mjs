@@ -32,7 +32,7 @@ function impressions() {
         ${tiles.join('')}
         <g fill="none" stroke-width="4">${threads.join('')}</g>
       </svg>
-      <div>Step ${n} &nbsp;·&nbsp; Copy ${2*n-1}${n === 1 ? '' : ' → ' + n} &nbsp;·&nbsp; Append ${reversed} at ${start}</div>
+      <div>Step ${n} &nbsp;·&nbsp; Copy ${2*n-1}${n === 1 ? '' : ' → ' + n}<span class="append">Append ${reversed} at ${start}</span></div>
     </div>`);
   }
   return `<figure class="press">

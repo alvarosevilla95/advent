@@ -9,7 +9,8 @@
 .showcase h2 { font-size:clamp(28px,5.5cqw,62px); margin:.16em 0 .34em; line-height:1.05 }
 .showcase .eyebrow { color:var(--light) }
 .launch { display:flex; align-items:center; gap:1.7em }
-.launch button,.screening button { min-height:42px; padding:.4em .8em; font-weight:700; background:var(--light,var(--cream)); color:var(--back,#191918) }
+.launch a { display:inline-flex; align-items:center; min-height:44px }
+.launch button,.screening button { min-height:44px; padding:.4em .8em; font-weight:700; background:var(--light,var(--cream)); color:var(--back,#191918) }
 .launch button:hover, .screening button:hover { background:white }
 .launch button:focus-visible,.screening button:focus-visible { outline-color:var(--cream) }
 .showcase iframe { display:block; width:100%; min-height:340px; border:0; border-top:1px solid #ffffff55 }
@@ -23,7 +24,9 @@
   .showcase h2 { font-size:clamp(23px,6.25cqw,34px); margin:.3em 0 .7em }
   .showcase .print { flex-basis:21% }
   .launch { gap:1em; font-size:12px; flex-wrap:wrap }
+  .screening figcaption { gap:5px 12px; padding:10px 14px }
   .screening button { order:3; width:100% }
+  .screening a { margin-inline:0 }
 }
 
 .essay .showcase p { font:normal clamp(14px,1.6cqw,18px)/1.45 var(--mono) }
