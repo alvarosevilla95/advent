@@ -63,7 +63,7 @@ pub fn compare_input(input: str)
     needs { std.sys.Stdio }
     fails { std.sys.IoError, InvalidBarcode, std.Overflow }
 {
-    let (one, two) = solve(input)?
+    let (one, two) = reference(input)?
     let rows = std.text.lines_views(input)
     let joined = Vec.with_capacity<u8>(input.len())
     for row in rows { joined.push_str(row) }
@@ -91,8 +91,13 @@ pub fn compare_input(input: str)
         for row in rows { buffer.push_str(row) }
         assert buffer.len().black_box() == joined.len()
     }?
-    report("Both, including parsing") {
-        let result = solve(input) ?? (0u64, 0u64)
+    report("Both, original including parsing") {
+        let result = reference(input) ?? (0u64, 0u64)
+        assert result.0.black_box() == one
+        assert result.1.black_box() == two
+    }?
+    report("Both, optimized including parsing") {
+        let result = solve_both(input) ?? (0u64, 0u64)
         assert result.0.black_box() == one
         assert result.1.black_box() == two
     }?

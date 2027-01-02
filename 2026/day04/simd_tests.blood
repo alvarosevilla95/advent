@@ -1,0 +1,106 @@
+namespace advent.day04
+
+test "all short rows of three colours and wildcards match the strided solver" {
+    // Surround each row with enough stripes to exercise the vector path.
+    for n in 1..9u64 {
+        let row = Vec.filled<u8>(n, '?')
+        for bits in 0..(1u64 << (2 * n)) {
+            for i in 0..n { row[i] = "rg?b".byte((bits >> (2 * i)) & 3) }
+            let text = std.text.from_utf8_slice(row)?
+            let input = "r?y?b?v?\n$text\nb?b?g?r?\n"
+            assert short_rows(input) == .Some(reference(input)?)
+        }
+    }
+}
+
+test "SIMD period candidates keep wildcard matches" {
+    for period in 1..120u64 {
+        let data: Vec<u8> = []
+        for i in 0..320u64 {
+            let j = i % period
+            data.push(if (i * 37 + period) % 11 < 6 { '?' } else { "roygbv".byte((j * j + j / 3) % 6) })
+            if i % 8 == 7 { data.push('\n') }
+        }
+        let input = std.text.from_utf8_slice(data.view_of())?
+        assert short_rows(input) == .Some(reference(input)?)
+    }
+}
+
+test "segmented scan agrees across offsets, lengths and partial vectors" {
+    let rng = std.rand.seeded(42)
+    for offset in 0..16u64 {
+        for tail in 0..16u64 {
+            let data: Vec<u8> = []
+            for _ in 0..offset { data.push_str("r?\n") }
+            for i in 0..40u64 {
+                let size = 1 + (i + tail) % 8
+                for _ in 0..size { data.push("roygbv????".byte(rng.below(10))) }
+                data.push('\n')
+            }
+            for _ in 0..tail { data.push_str("??\n") }
+            let input = std.text.from_utf8_slice(data.view_of())?
+            assert short_rows(input) == .Some(reference(input)?)
+        }
+    }
+}
+
+test "longer rows, CRLF and missing final line breaks use scalar semantics" {
+    for input in [example(), "rbg\nroygbv??r\n??\ng\n", "roygbv\r\n?????\r\no\r\n", "??????\nroygbv\nrrr"] {
+        assert short_rows(input) is .None
+        assert solve_both(input)? == reference(input)?
+    }
+}
+
+test "empty rows and invalid bytes preserve the parser's row and column" {
+    for (input, y, x) in [
+        ("royg\n?b??\nrbbcc\n", 2u64, 3u64),
+        ("royg\n?b??\n\nrbbr\n", 2, 0),
+        ("\nroyg\n?b??\nrbbv\n", 0, 0),
+        ("roygbv??\nroygbv\n\n", 2, 0),
+        ("roygbv??\nroygbv\n?c???\n", 2, 1),
+        ("roygbv??\nroygbv\n?é???\n", 2, 1),
+    ] {
+        assert short_rows(input) is .None
+        let rejected = try {
+            let _ = solve_both(input)?
+            false
+        } catch {
+            InvalidBarcode { row, col } => row == y && col == x
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+test "a wildcard can hide a conflict across several repeats of a vector slot" {
+    let bytes = Vec.filled<u8>(128, '?')
+    bytes[0] = 'r'
+    bytes[32] = 'b'
+    assert !fits_vector(bytes, 16)
+    assert fits_vector(bytes, 17)
+    assert joined_cost(bytes) == 3
+}
+
+@tag("vm")
+test "a blank screening prefix still needs a complete period check" (seed: u64, mut t: std.Tape) {
+    // All candidates pass the 80-stripe screen. An intact block of p-1
+    // reds and a single blue forces period p, wherever the block starts.
+    let p = t.uint_span(16, 32)
+    let width = t.uint_span(1, 8)
+    let n = 80 + p + 16
+    let document: Vec<u8> = []
+    let row: Vec<u8> = []
+    let one = 0u64
+    for i in 0..n {
+        let stripe = if i < 80 || i >= 80 + p { '?' } else if i == 79 + p { 'b' } else { 'r' }
+        document.push(stripe)
+        row.push(stripe)
+        if row.len() == width || i + 1 == n {
+            one += cost_with<Slots>(row)
+            row.clear()
+            document.push('\n')
+        }
+    }
+    assert short_rows(document) == .Some((one, p))
+    assert solve_both(document.to_str_ascii()?)? == (one, p)
+}

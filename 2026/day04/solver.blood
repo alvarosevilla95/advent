@@ -62,7 +62,7 @@ pub fn minimum_cost(barcode: advent.day04.model.Barcode) -> std.NonZeroU64
     std.NonZeroU64(cost_with<Strided>(barcode.bytes))
 }
 
-priv fn solve(input: str) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
+pub fn reference(input: str) -> (u64, u64) fails { InvalidBarcode, std.Overflow } {
     let rows = std.text.lines_views(input)
     if rows.len() == 0 { fail InvalidBarcode { row: 0, col: 0 } }
     let first = advent.day04.model.parse(rows[0])?

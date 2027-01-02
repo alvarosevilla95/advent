@@ -18,7 +18,7 @@ test "the shortest programs for the six example barcodes cost 16 in total" {
     assert cost_of("??bg?v??")? == 4
     assert cost_of("??b?????")? == 1
     assert cost_of("???")? == 1
-    assert solve(example())?.0 == 16
+    assert solve_both(example())?.0 == 16
 }
 
 test "the second example is a single barcode with period 16" {
@@ -38,12 +38,12 @@ test "the second example is a single barcode with period 16" {
         ?????
         ?r??v?r
         """
-    assert solve(input)?.1 == 16
+    assert solve_both(input)?.1 == 16
 }
 
 test "only the first part resets the printer at a line break" {
-    assert solve("r\r\nr\r\n")? == (2, 1)
-    assert solve("rr\nb")? == (2, 3)
+    assert solve_both("r\r\nr\r\n")? == (2, 1)
+    assert solve_both("rr\nb")? == (2, 3)
 }
 
 test "a concatenation owns its bytes after the original rows change" {
@@ -71,7 +71,7 @@ test "joining two validated slices recovers the original barcode" (seed: u64, mu
 
 test "in-place compaction handles overlapping rows without allocating" {
     let input = "r\r\noygbvroygbv\n??r???\r\nrb"
-    let expected = solve(input)?
+    let expected = reference(input)?
     let buffer = std.bytes.of_str(input)
     assert compact_and_solve(mut buffer)? == expected
 }
@@ -117,7 +117,7 @@ test "a shortest printer program reproduces every known stripe" (seed: u64, mut 
 test "both parsers reject empty documents and report the first bad position" {
     for (input, y, x) in [("", 0u64, 0u64), ("\n", 0, 0), ("r\n\nb", 1, 0), ("r\n?x", 1, 1)] {
         let rejected = try {
-            let _ = solve(input)?
+            let _ = reference(input)?
             false
         } catch {
             InvalidBarcode { row, col } => row == y && col == x
@@ -215,7 +215,7 @@ test "inserting line breaks anywhere preserves the single barcode cost" (seed: u
         if document.len() > 0 && t.bool() { document.push('\n') }
         document.push(color)
     }
-    let expected = solve(document.to_str_ascii()?)?
+    let expected = reference(document.to_str_ascii()?)?
     assert expected.1 == sample.cost
     assert compact_and_solve(mut document)? == expected
 }
