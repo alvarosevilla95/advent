@@ -33,7 +33,7 @@ priv fn check_score() {
 }
 
 // One video frame at 30 fps spans exactly 1,600 stereo frames.
-priv fn soundtrack(plan: Schematic, j: Journey) needs { std.sys.Fs } fails { audio.Error } {
+priv fn soundtrack(plan: Schematic, j: Journey, output: str) needs { std.sys.Fs } fails { audio.Error } {
     check_score()
     let p = start_tour(j)
     let box = MusicBox {}
@@ -52,10 +52,10 @@ priv fn soundtrack(plan: Schematic, j: Journey) needs { std.sys.Fs } fails { aud
     }
     assert !p.tour && !p.playing && p.camera.zoom == 0.0
     assert track.all_finite() && peak > 0.08 && peak < 1.0
-    audio.write_wav_i16(".blood/day12/workshop/music-box.wav",track)?
+    audio.write_wav_i16(output,track)?
 }
 
-priv fn film(source: str, plan: Schematic, j: Journey)
+priv fn film(source: str, plan: Schematic, j: Journey, demo: bool)
     needs { Graphics, std.sys.Stdio } fails { bgpu.Error, std.sys.IoError }
 {
     let instance = bgpu.Instance.from_env()
@@ -72,6 +72,7 @@ priv fn film(source: str, plan: Schematic, j: Journey)
         usage: bgpu_types.BufferUsages.COPY_DST | bgpu_types.BufferUsages.MAP_READ)
     let output = d.create_view(target)
     let p = start_tour(j)
+    p.demo = demo
     for n in 0..720u64 {
         draw(d,mut r,output,1536,960,plan,j,p,n.to_f32()/30.0)
         std.sys.Stdio.write_out(read_frame(d,target,pixels)?)?

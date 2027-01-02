@@ -130,9 +130,10 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     let profiling = pairs || mode == "--profile" || mode == "--profile-glow" || mode == "--profile-bloom"
     let blur = pairs || mode == "--bloom" || mode == "--profile-bloom" || mode == "--smoke-bloom"
     let smoke = mode == "--smoke" || mode == "--smoke-bloom"
-    let recording = mode == "--frames" || mode == "--soundtrack" || mode == "--check-audio"
+    let demo = mode == "--public-frames" || mode == "--public-soundtrack"
+    let recording = demo || mode == "--frames" || mode == "--soundtrack" || mode == "--check-audio"
     if !recording && mode != "--tour" && mode != "" && mode != "--capture" && mode != "--sample" && !blur && !smoke && !profiling {
-        std.sys.Stdio.eprintln("Usage: run.sh [--tour | --frames | --soundtrack | --check-audio | --sample | --smoke | --capture | --profile | --profile-glow | --profile-bloom | --profile-pairs | --bloom | --smoke-bloom]")
+        std.sys.Stdio.eprintln("Usage: run.sh [--public | --tour | --frames | --soundtrack | --check-audio | --sample | --smoke | --capture | --profile | --profile-glow | --profile-bloom | --profile-pairs | --bloom | --smoke-bloom]")
         return 2
     }
     provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null, Speaker } {
@@ -144,7 +145,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             }
             if pairs { source.push(std.sys.Fs.read_text("day12/workshop/pairs.wgsl")?) }
             let path = "inputs/day12.txt"
-            let input = if mode != "--sample" && std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
+            let input = if !demo && mode != "--sample" && std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
             let plan = parse(input)?
             let j = journey(plan, 8)?
             let last = j.routes[j.root].count - 1
@@ -152,8 +153,12 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             let probe = std.num.min(last, 500_000_000_000_000u64)
             let tile = tile_at(j, probe)
             std.sys.Stdio.eprintln("$last steps, ${j.routes.len()} shared routes, step $probe at ${tile.x},${tile.y}")
-            if mode == "--soundtrack" { soundtrack(plan,j)? }
-            else if mode == "--frames" { film(source,plan,j)? }
+            if demo { assert plan.width == 5 && last == 19_472_200 }
+            if mode == "--public-soundtrack" {
+                let .Some(output) = std.sys.Env.arg(1) else { return 2 }
+                soundtrack(plan,j,output)?
+            } else if mode == "--soundtrack" { soundtrack(plan,j,".blood/day12/workshop/music-box.wav")? }
+            else if mode == "--frames" || mode == "--public-frames" { film(source,plan,j,demo)? }
             else if mode == "--capture" { capture(source, plan, j)? }
             else if profiling {
                 profile(source, plan, j, mode)?

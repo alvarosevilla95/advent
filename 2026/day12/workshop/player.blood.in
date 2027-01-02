@@ -7,6 +7,7 @@ priv struct Player {
     muted: bool = false
     available: bool = true
     tour: bool = false
+    demo: bool = false
     elapsed: f64 = 0.0
     music_down: bool = false
     pressed_button: Option<bgpu_window.Key> = .None
