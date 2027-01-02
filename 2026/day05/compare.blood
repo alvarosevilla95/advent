@@ -1,0 +1,37 @@
+namespace advent.day05
+
+// The sum alone cannot detect swapping two pairs of displays of equal total.
+pub fn check_displays(input: str) -> (u64, bool) fails { std.Malformed, std.Overflow, ZeroDivisor } {
+    let buttons = parse_buttons(input)?
+    let expected = reachable_displays(buttons)?
+    let .Some(seen) = prefix_closure(buttons) else { return (expected.count_ones(), false) }
+    for v in 0..DISPLAY_COUNT { assert (seen[v] == 1) == expected.get(v) }
+    (expected.count_ones(), true)
+}
+
+namespace advent.day05.compare
+
+priv fn report(label: str, expected: (u64, u64), run: () -> (u64, u64) fails E)
+    needs { std.sys.Stdio } fails { std.sys.IoError, E }
+{
+    let b = std.perf.Bencher.with_config(label, .{ samples: 31 })
+    while b.step() {
+        let (one, two) = run()?
+        assert one.black_box() == expected.0 && two.black_box() == expected.1
+    }
+    let stats = b.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 2)
+    std.sys.Stdio.write_out("$label  $median µs  ${stats.heap_bytes_per_iter} heap bytes\n")?
+}
+
+pub fn main() needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow, advent.day05.ZeroDivisor }
+{
+    let input = std.sys.Fs.read_text("inputs/day5.txt")?
+    let (count, proved) = advent.day05.check_displays(input)?
+    let expected = advent.day05.reference(input)?
+    let label = if proved { "Prefix proof" } else { "BFS fallback" }
+    std.sys.Stdio.write_out("$count reachable displays · ${expected.0} and ${expected.1}\n")?
+    report("Original BFS", expected, { => advent.day05.reference(input)? })?
+    report(label, expected, { => advent.day05.solve_both(input)? })?
+}
