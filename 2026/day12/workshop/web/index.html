@@ -33,8 +33,8 @@ dl { display:grid; grid-template-columns:auto 1fr; gap:9px 18px; padding:18px 0;
 dt { color:var(--red) }
 dd { margin:0 }
 small { color:#bbb5af }
-header, #press, #readout { display:none }
-@media (min-width:761px) {
+header, #press, #readout, .zoom { display:none }
+@media (min-width:761px) and (min-height:531px) and (hover:hover) {
   /* Keyboard and screen-reader equivalents for controls painted by Blood. */
   #controls { position:absolute; inset:0; pointer-events:none }
   #controls button, #controls input { position:absolute; opacity:0; margin:0 }
@@ -46,8 +46,8 @@ header, #press, #readout { display:none }
   #controls #seek:focus-visible { appearance:none; background:transparent }
   #seek { top:91%; left:3.75%; width:92.5%; height:4% }
 }
-@media (max-width:760px) {
-  article { width:min(100vw, 570px); padding:14px 16px 0 }
+@media (max-width:760px), (max-height:530px), (hover:none) {
+  article { width:min(100vw, 570px, (100svh - 272px) / 1.27); padding:14px 16px 0 }
   header { display:flex; align-items:center; justify-content:space-between; font-size:11px; text-transform:uppercase; letter-spacing:.08em }
   header b { background:var(--red); color:var(--ink); padding:4px 7px }
   h1 { margin:0; font-size:clamp(15px,4.4vw,22px); letter-spacing:.03em }
@@ -60,13 +60,32 @@ header, #press, #readout { display:none }
   #controls #play, #controls #sound { grid-column:span 3 }
   #controls #sound[aria-pressed="true"] { color:var(--red) }
   #controls #play { color:var(--ink); font-weight:bold; background:var(--red); border-color:var(--red) }
-  #seek { grid-column:1/-1; grid-row:1; width:100%; margin:0; height:36px }
+  #seek { grid-column:2/6; grid-row:1; width:100%; margin:0; height:44px }
+  #controls .zoom { display:block; grid-column:1; grid-row:1; font-size:22px; background:none; border:none }
+  #controls .zoom:last-child { grid-column:6 }
   nav { margin:14px 0 0; gap:2px }
   nav button { padding:0 4px; font-size:11px }
   #expand { display:none }
 }
-@media (max-height:740px) { #press { display:none } }
-@media (max-height:530px) and (min-width:761px) { article { width:min(100vw, 780px) } }
+@media (max-height:740px) and (max-width:760px), (max-height:740px) and (hover:none) {
+  #press { display:none }
+  article { width:min(100vw, max(320px, 100svh - 248px)) }
+  nav { height:44px; margin-top:6px }
+}
+@media (max-height:530px) and (min-width:550px), (hover:none) and (min-width:761px) and (orientation:landscape) {
+  article {
+    width:min(100vw, 1040px); padding:10px; display:grid; align-items:center;
+    grid-template-columns:min(46vw, 460px, 100svh - 20px) 1fr; column-gap:16px;
+  }
+  #press { display:none }
+  #stage { display:contents }
+  #viewport { grid-row:1/5; grid-column:1; margin:0; width:100% }
+  header, #readout, #controls, nav { grid-column:2 }
+  h1 { font-size:clamp(13px, 2.2vw, 20px) }
+  header { font-size:10px }
+  nav { height:44px; margin:0 }
+  #status { grid-column:1/-1 }
+}
 </style>
 <main>
 <article>
@@ -83,7 +102,9 @@ header, #press, #readout { display:none }
     <button id="top" data-key="84">Ceiling</button>
     <button id="follow" data-key="67">Follow</button>
     <button id="floor" data-key="70">Floor</button>
+    <button class="zoom" data-key="40" aria-label="Zoom out one level">−</button>
     <input id="seek" aria-label="Step along the route" type="range" min="0" max="19472200" value="9736100">
+    <button class="zoom" data-key="38" aria-label="Zoom in one level">+</button>
   </div>
 </div>
 <nav aria-label="Workshop">

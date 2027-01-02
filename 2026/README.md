@@ -1868,9 +1868,11 @@ day12/workshop/web/build.sh
 open .blood/day12/browser/public/index.html
 ```
 
-Turn on **Sound** and choose **Take the tour** for the 24-second
-descent. Try pausing at depth 9 and stepping with the arrow keys.
-Field notes explains the controls and shows the active renderer.
+Click **Muted** to turn on sound, then choose **Take the tour** for a
+24-second descent and return. Try pausing at depth 9 and stepping with
+the arrow keys. On touchscreens, tap the map to zoom in, drag to pan
+and use − or + beside the timeline to change depth by one level.
+Open **Field notes** for the controls and the active renderer.
 The page always uses the public example. It can run offline after
 the build and never asks for the personal input.
 

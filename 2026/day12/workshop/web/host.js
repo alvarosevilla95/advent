@@ -114,12 +114,22 @@ async function openWorkshop() {
     canvas.focus({preventScroll: true});
   };
   element("help").onclick = () => notes.showModal();
+  notes.onclose = () => canvas.focus({preventScroll: true});
   const expand = element("expand");
   expand.hidden = !document.fullscreenEnabled;
   expand.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.querySelector("main").requestFullscreen();
-  document.onfullscreenchange = () => text("expand", document.fullscreenElement ? "Exit full screen" : "Full screen");
+  document.onfullscreenchange = () => {
+    text("expand", document.fullscreenElement ? "Exit full screen" : "Full screen");
+    canvas.focus({preventScroll: true});
+  };
 
-  let pointer = null;
+  let pointer = null, tap = null;
+  // Keep a tap at its original position until the finger deliberately moves.
+  function drag(e) {
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8) return;
+    tap = null;
+    move(e);
+  }
   function move(e) {
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) * 1280 / r.width;
@@ -132,25 +142,35 @@ async function openWorkshop() {
     return map;
   }
   viewport.onpointerdown = e => {
-    if (pointer !== null || e.button !== 0) return;
+    if (pointer !== null || e.button !== 0 || e.ctrlKey) return;
     pointer = e.pointerId;
     viewport.setPointerCapture(pointer);
     canvas.focus({preventScroll: true});
-    move(e);
+    const map = move(e);
+    tap = map && e.pointerType === "touch" ? {x:e.clientX, y:e.clientY} : null;
     send(1, 1);
   };
-  viewport.onpointermove = e => { if (pointer === null || pointer === e.pointerId) move(e); };
+  viewport.onpointermove = e => {
+    if (pointer === null) move(e);
+    else if (pointer === e.pointerId) {
+      if (e.pointerType === "mouse" && !e.buttons) cancel();
+      else drag(e);
+    }
+  };
   viewport.onpointerup = e => {
     if (e.pointerId !== pointer) return;
     pointer = null;
-    move(e);
+    drag(e);
+    tap = null;
     send(1, 0);
   };
   function cancel() {
     pointer = null;
+    tap = null;
     send(6);
     send(0, -1, -1);
   }
+  viewport.onpointercancel = e => { if (e.pointerId === pointer) cancel(); };
   viewport.onlostpointercapture = e => { if (e.pointerId === pointer) cancel(); };
   viewport.onpointerleave = () => { if (pointer === null) send(0, -1, -1); };
   window.addEventListener("blur", cancel);
