@@ -22,7 +22,7 @@ priv enum Problem {
 }
 
 @derive(Copy, Eq, Show)
-priv struct ParseError { span: Span, problem: Problem }
+pub struct ParseError { priv span: Span, priv problem: Problem }
 
 priv struct Parser {
     lexer: Lexer

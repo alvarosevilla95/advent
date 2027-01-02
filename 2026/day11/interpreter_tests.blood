@@ -72,6 +72,9 @@ test "every prefix of a generated source program reaches its chosen accumulator"
         expected.push(before)
     }
     let program = parse(source)?
+    // Exercise the compact reader directly. Falling back to parse would
+    // make this comparison vacuous.
+    assert read_canonical(source)? == program
     assert program.len() == expected.len()
     for i in 0..program.len() {
         let actual = execute(program[..i + 1], initial)?

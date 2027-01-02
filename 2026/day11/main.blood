@@ -17,14 +17,24 @@ priv fn example() -> str {
     """
 }
 
+pub fn reference(input: str) -> (i64, u64) fails { ParseError, std.Overflow } {
+    let program = parse(input)?
+    (part_one(program)?, part_two(program)?)
+}
+
+pub fn solve_both(input: str) -> (i64, u64) fails { ParseError, std.Overflow } {
+    let program = try { read_canonical(input)? } catch {
+        _ => parse(input)?
+    }
+    (part_one(program)?, rank_count(program)?)
+}
+
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, ParseError, std.Overflow }
 {
     let path = "inputs/day11.txt"
     let source = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
-    let program = parse(source)?
-    let one = part_one(program)?
-    let two = part_two(program)?
+    let (one, two) = solve_both(source)?
     std.sys.Stdio.write_out("$one\n$two\n")?
 }

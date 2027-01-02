@@ -1,0 +1,90 @@
+namespace advent.day11
+
+test "rank counts match the sample, empty preimages and extreme guards" {
+    for input in [
+        example(), "",
+        "acc=0-acc if acc<0\nacc=8-acc if acc<4\nacc=12-acc if acc<6\nacc=acc+2019",
+        "acc=acc+-1 if acc>9223372036854775807",
+        "acc=acc+1 if acc<-9223372036854775808",
+        "acc=10-acc if acc<5\nacc=acc+2023",
+        "acc=acc+1 if acc<0\nacc=acc+2026",
+        "acc=acc+9223372036854775807",
+    ] {
+        let p = parse(input)?
+        assert rank_count(p)? == part_two(p)?
+    }
+}
+
+test "rank chain agrees with interval solver on generated guards and reflections" {
+    let rng = std.rand.seeded(42)
+    for j in 0..6000u64 {
+        let p: Vec<Instruction> = []
+        let options: [u64; 4] = [0, 1, 2, 3]
+        let values: [i64; 8] = [-2010, -12, -1, 0, 1, 14, 2026, 4000]
+        for i in 0..(j % 24) {
+            rng.shuffle(mut options)
+            rng.shuffle(mut values)
+            let op: Operation = if options[0] % 2 == 0 { .Add(values[0]) } else { .SubtractFrom(values[0]) }
+            let c: Option<Condition> = match options[1] {
+                0 => .None
+                1 => .Some(.LessThan(values[1]))
+                _ => .Some(.GreaterThan(values[1]))
+            }
+            p.push(Instruction { operation: op, condition: c })
+        }
+        assert rank_count(p)? == part_two(p)?
+    }
+}
+
+test "canonical parser and fallback agree with the full parser" {
+    for input in [
+        example(), "",
+        "acc = -7 - acc if acc > -4524",
+        "acc=acc+-1 if acc>9223372036854775807",
+        "acc=acc+1 if acc<-9223372036854775808",
+        "acc=10-acc if acc<5\r\nacc=acc+2023",
+        "acc=acc+1 if acc<0\nacc=acc+2026",
+    ] {
+        let p = parse(input)?
+        assert solve_both(input)? == (part_one(p)?, part_two(p)?)
+    }
+}
+
+test "the compact spelling preserves the exact diagnostic and byte span" {
+    for source in ["acc = acc + +2", "acc = acc + 1 if acc > -", "acc = 9223372036854775808 - acc",
+        "acc = acc + 1 if acc = hello", "acc = acc + 1\nacc = acc + 18446744073709551616"] {
+        let .Err(expected) = try parse(source) else { assert false; return }
+        let rejected = try {
+            let _ = solve_both(source)?
+            false
+        } catch {
+            ParseError { span, problem } => span == expected.span && problem == expected.problem
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+// Reduced from deleting the +1 in the reflected rank. Both 0 and 1 reach 0.
+test "strict reflection keeps both predecessors at the guard boundary" {
+    let p = parse("acc = 1 - acc if acc > 0\nacc = acc + 2026")?
+    let .Some(index) = build_rank(p) else { assert false; return }
+    assert below(index, 0) == 0
+    assert below(index, 1) == 1
+    assert below(index, 2) == 2
+    assert index.total == 2
+}
+
+test "wide arithmetic falls back to checked intervals and preserves overflow" {
+    let wide = "acc = acc + -9223372036854775808"
+    let program = read_canonical(wide)?
+    assert program == parse(wide)?
+    assert build_rank(program) is .None
+    assert (try part_two(program)).is_err()
+    assert (try rank_count(program)).is_err()
+    let within = parse("acc = 1152921504606844950 - acc")?
+    assert build_rank(within) is .Some(_)
+    let beyond = parse("acc = 1152921504606844951 - acc")?
+    assert build_rank(beyond) is .None
+    assert rank_count(beyond)? == part_two(beyond)?
+}

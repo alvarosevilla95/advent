@@ -97,7 +97,7 @@ test "three folds can produce eight disjoint singleton intervals" {
 }
 
 @tag("vm")
-test "both reverse solvers recover exactly the inputs found by forward execution" (seed: u64, mut t: std.Tape) {
+test "reverse solvers and every rank agree with forward execution" (seed: u64, mut t: std.Tape) {
     let target = t.int_span(-4, 4)
     let program = t.vec(8) { mut draw =>
         let a = draw.int_span(-4, 4)
@@ -125,6 +125,11 @@ test "both reverse solvers recover exactly the inputs found by forward execution
         assert last + 1 < r.low && r.low <= r.high && r.high <= 36
         last = r.high
     }
+    // Translate the small target to 2026 without changing its preimage.
+    program.push(Instruction { operation: .Add(2026 - target), condition: .None })
+    let .Some(index) = build_rank(program) else { assert false; return }
+    let _ = program.pop()?
+    let count = 0i64
     for i in 0..73 {
         let x = i.to_i64() - 36
         let reaches = execute(program, x)? == target
@@ -134,5 +139,8 @@ test "both reverse solvers recover exactly the inputs found by forward execution
         }
         assert seen[i] == reaches
         assert covered == reaches
+        assert below(index, x) == count
+        if reaches { count += 1 }
     }
+    assert index.total == count
 }

@@ -1,0 +1,42 @@
+namespace advent.day11
+
+priv fn general_rank(input: str) -> (i64, u64) fails { ParseError, std.Overflow } {
+    let program = parse(input)?
+    (part_one(program)?, rank_count(program)?)
+}
+
+priv fn report(input: str, expected: (i64, u64), name: str, run: str -> (i64, u64) fails E)
+    needs { std.sys.Stdio } fails { std.sys.IoError, E }
+{
+    let timer = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    while timer.step() {
+        let (one, two) = run(input)?
+        assert one.black_box() == expected.0 && two.black_box() == expected.1
+    }
+    let stats = timer.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 3)
+    std.sys.Stdio.write_out("$name  $median µs  ${stats.allocs_per_iter} allocations  ${stats.heap_bytes_per_iter} bytes\n")?
+}
+
+pub fn compare_input(input: str)
+    needs { std.sys.Stdio } fails { std.sys.IoError, ParseError, std.Overflow }
+{
+    let expected = reference(input)?
+    let program = parse(input)?
+    let compact: Option<Vec<Instruction>> = try read_canonical(input)
+    if compact is .Some(code) { assert code == program }
+    let reader = if compact is .Some(_) { "compact reader" } else { "parser fallback" }
+    let counter = if build_rank(program) is .Some(index) { "${index.chain.len()} rank steps" } else { "interval fallback" }
+    std.sys.Stdio.write_out("${program.len()} instructions, $reader, $counter\n")?
+    report(input, expected, "original", reference)?
+    report(input, expected, "original parser + rank", general_rank)?
+    report(input, expected, "combined", solve_both)?
+}
+
+namespace advent.day11.compare
+
+pub fn main() needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, advent.day11.ParseError, std.Overflow }
+{
+    advent.day11.compare_input(std.sys.Fs.read_text("inputs/day11.txt")?)?
+}
