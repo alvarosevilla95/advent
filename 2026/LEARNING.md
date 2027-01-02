@@ -860,6 +860,22 @@ a strict bound inclusive, Blood shrank the failure to `acc = -1 - acc if acc < 1
 with target `-2`. The only candidate for the taken branch is 1, which
 makes the guard false.
 
+**Second pass · What if we only need counts?** For a suffix of the
+program, let `F(x)` count the inputs below `x` that reach 2026. Undoing
+`acc = 12 - acc` gives `G(x) = total - F(13 - x)`. A strict comparison
+reverses direction on reflection. For integer outputs, greater than
+`12 - x` means at least `13 - x`. [Counting backwards](README.md#counting-backwards)
+lets you move that boundary yourself.
+
+The [new property](day11/preimage_tests.blood) checks all 73 cuts from
+−36 to 36 against forward execution for each generated program. One
+last addition translates the small generated target to 2026. Removing
+the +1 from the reflected cut failed on seed 2 and shrank to
+`acc = 1 - acc if acc > 0` with target 0. Both 0 and 1 finish at 0,
+but the mutant counted only one below 2. The corrected solver passed
+the reduced replay. The [rank tests](day11/rank_tests.blood) keep that
+example and check the arithmetic fallback.
+
 **Question to keep.** When can we fuse two arithmetic instructions
 without changing which inputs overflow? Try adding one and subtracting
 one at `i64.MAX` before trusting an algebraic simplification.

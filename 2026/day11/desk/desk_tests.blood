@@ -1,0 +1,21 @@
+namespace advent.day11
+
+test "every displayed count agrees with the values on the desk" {
+    for first in ["acc = 12 - acc", "acc = acc + 3 if acc < 7"] {
+        let demo = desk_demo("Test", first)?
+        assert demo.steps.len() == 6
+        assert demo.steps[0].after == [3i64, 5, 8, 10, 12]
+        assert demo.steps[5].after == [2026i64]
+        for i in 0..6u64 {
+            let step = demo.steps[i]
+            if i > 0 { assert step.before == demo.steps[i-1].after }
+            for cut in 0..14u64 {
+                let count = 0i64
+                for value in step.before {
+                    if value < cut.to_i64() { count += 1 }
+                }
+                assert step.ranks[cut] == count
+            }
+        }
+    }
+}

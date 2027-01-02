@@ -1,0 +1,60 @@
+namespace advent.day11
+
+@derive(std.Json)
+priv struct DeskStep {
+    line: str
+    before: Vec<i64>
+    after: Vec<i64>
+    ranks: Vec<i64>
+}
+
+@derive(std.Json)
+priv struct DeskDemo { name: str, steps: Vec<DeskStep> }
+
+// The last five lines make exactly {3, 5, 8, 10, 12} reach 2026.
+// Only these tiny, fixed examples expand the original intervals for display.
+priv fn desk_values(program: [Instruction]) -> Vec<i64> fails { std.Overflow } {
+    let values: Vec<i64> = []
+    let ranges = preimage(program, 2026)?
+    for r in ranges {
+        for x in r.low..(r.high + 1) { values.push(x) }
+    }
+    values
+}
+
+priv fn desk_demo(name: str, first: str) -> DeskDemo fails { ParseError, std.Overflow } {
+    let lines = [first.clone(), "acc = acc + 2 if acc < 5", "acc = acc + 3 if acc < 6",
+        "acc = acc + 2 if acc < 10", "acc = acc + 2 if acc < 12", "acc = acc + 2014"]
+    let source = ""
+    for line in lines { source.push(line); source.push("\n") }
+    let program = parse(source)?
+    let steps = Vec.new<DeskStep>()
+    for i in 0..program.len() {
+        let before = desk_values(program[i..])?
+        let after = desk_values(program[i+1..])?
+        let .Some(index) = build_rank(program[i..]) else { fail std.Overflow {} }
+        let ranks: Vec<i64> = []
+        for x in 0..14u64 { ranks.push(below(index, x.to_i64())) }
+        steps.push(DeskStep { line: lines[i].clone(), before: move before, after: move after, ranks: move ranks })
+    }
+    DeskDemo { name: name.clone(), steps: move steps }
+}
+
+pub fn desk_data() -> str fails { ParseError, std.Overflow } {
+    let demos = Vec.new<DeskDemo>()
+    demos.push(desk_demo("Reflection", "acc = 12 - acc")?)
+    demos.push(desk_demo("Guarded addition", "acc = acc + 3 if acc < 7")?)
+    std.json.encode(demos)
+}
+
+namespace advent.day11.desk
+
+pub fn main() needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, advent.day11.ParseError, std.Overflow }
+{
+    let html = std.sys.Fs.read_text("day11/desk/index.html")?
+    let page = html.replace("__DEMOS__", advent.day11.desk_data()?)
+    std.sys.Fs.make_dir_all(".blood/day11")?
+    std.sys.Fs.write_atomic(".blood/day11/counting-backwards.html", page)?
+    std.sys.Stdio.write_out(".blood/day11/counting-backwards.html\n")?
+}

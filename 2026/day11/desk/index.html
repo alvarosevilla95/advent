@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Counting backwards · Sprawling Warehouse</title>
+<style>
+:root { --red:#a51c30; --ink:#2a2220; --muted:#675752; --rule:#bcae99; --paper:#f6eedc; --mono:ui-monospace,Menlo,Consolas,monospace }
+* { box-sizing:border-box }
+body { margin:0; font:15px/1.45 system-ui,sans-serif; color:var(--paper); background:radial-gradient(ellipse at top,#331e22,transparent 480px),#141213 }
+main { width:min(93%,690px); margin:auto; padding:clamp(16px,4vw,36px) 0 }
+header,.pair,.controls,nav { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+header,.tag,.stamp { font:bold 11px/1.4 var(--mono); letter-spacing:.1em; text-transform:uppercase }
+header { color:#d2bfb4 }
+header b { color:#ff817e }
+h1 { font:italic clamp(34px,7vw,62px)/1 Georgia,serif; letter-spacing:-.055em; margin:18px 0 8px }
+p { margin:0 }
+.intro { color:#d8c9bf; max-width:60ch; margin-bottom:16px }
+button { border:1px solid var(--rule); border-radius:3px; min-height:40px; background:transparent; color:inherit; cursor:pointer; font:600 13px var(--mono); padding:5px 10px }
+button:disabled { opacity:.45; cursor:default }
+button:enabled:hover { text-decoration:underline; text-underline-offset:3px }
+button:focus-visible,input:focus-visible { outline:3px solid #2586be; outline-offset:2px }
+nav { flex-wrap:nowrap; gap:6px }
+nav button { flex:1; border-color:#705a55 }
+nav [aria-pressed=true] { color:var(--ink); background:var(--paper); border-color:var(--paper) }
+article { position:relative; margin-top:10px; color:var(--ink); background:var(--paper); padding:clamp(14px,4vw,26px); border-top:4px solid var(--red) }
+article::after { content:""; position:absolute; inset:100% 0 auto; height:7px; background:conic-gradient(from 135deg at 50% 0,var(--paper) 90deg,transparent 0) 0 0/14px 7px }
+.tag { color:var(--muted) }
+.stamp { color:var(--red); padding:3px 8px; border:2px solid; transform:rotate(-2deg) }
+#lines { margin:13px 0 10px; display:grid; grid-template-columns:repeat(6,1fr); gap:5px }
+#lines button { min-width:0; padding:4px }
+#lines [aria-pressed=true] { color:var(--paper); background:var(--red); border-color:var(--red) }
+code { font:600 clamp(12px,2.6vw,16px)/1.5 var(--mono); overflow-wrap:anywhere }
+#line { display:block; padding:10px; background:#eadfca; border-left:3px solid var(--red) }
+.controls { justify-content:flex-start; gap:5px; margin:6px 0 12px }
+.controls button { padding:3px; min-height:36px; font-size:12px; border:0 }
+#start { margin-left:auto; color:var(--red); text-decoration:underline; text-underline-offset:3px }
+#sets { border-block:1px dashed var(--rule); padding:10px 0 }
+#sets .pair + .pair { margin-top:5px }
+#sets code { font-weight:500 }
+#count { margin:12px 0 8px; font-size:16px; font-weight:600 }
+#rank,#x { color:var(--red); font:bold 26px/1.2 var(--mono) }
+#bins { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); position:relative }
+#bins::after { content:""; position:absolute; left:var(--cut); width:2px; margin-left:-1px; top:-4px; bottom:-11px; background:var(--red) }
+#bins span { font:clamp(11px,2.2vw,15px)/2.4 var(--mono); margin:0 1px; text-align:center; color:#796c61; border-bottom:1px dotted var(--rule) }
+#bins .present { background:#e3d5be; color:var(--ink); font-weight:bold; border-bottom:2px solid }
+#bins .counted { color:white; background:var(--red); border-color:var(--red) }
+#cut { display:block; margin:0 -9px; width:calc(100% + 18px); height:34px; appearance:none; background:none; cursor:ew-resize }
+#cut::-webkit-slider-runnable-track { height:3px; background:var(--rule) }
+#cut::-webkit-slider-thumb { appearance:none; background:var(--red); border:2px solid var(--paper); border-radius:50%; width:18px; height:18px; margin-top:-7.5px; box-shadow:0 0 0 1px var(--red) }
+#cut::-moz-range-track { height:3px; background:var(--rule) }
+#cut::-moz-range-thumb { background:var(--red); border:2px solid var(--paper); border-radius:50%; width:14px; height:14px; box-shadow:0 0 0 1px var(--red) }
+#why { font-size:14px; color:var(--muted) }
+#formula { display:block; color:var(--red); padding:12px 0 3px }
+@media(max-width:420px) {
+ body { font-size:14px } header,.tag,.stamp { font-size:10px }
+ button { padding:4px; font-size:12px }
+ .controls button { font-size:11px; padding:2px }
+}
+</style>
+<main>
+  <header>Advent of Blood <b>11 / Sprawling Warehouse</b></header>
+  <h1>Counting backwards</h1>
+  <p class="intro">Which starting values end at 2026? Pick a line to see which values work just before and after it. Move the red cut to count the inputs strictly below it.</p>
+  <noscript>For the first reflection, subtract each of 3, 5, 8, 10 and 12 from 12. The inputs are 0, 2, 4, 7 and 9. Only 0 and 2 lie strictly below 4.</noscript>
+  <section hidden>
+    <nav id="presets" aria-label="First instruction"></nav>
+    <article>
+      <div class="pair"><span class="tag">Instruction register</span><span class="stamp">Target 2026</span></div>
+      <div id="lines" role="group" aria-label="Program line"></div>
+      <code id="line"></code>
+      <div class="controls">
+        <button id="earlier">← Earlier</button>
+        <button id="later">Later →</button>
+        <button id="start">Start at 2026</button>
+      </div>
+      <div id="sets" aria-live="polite" aria-atomic="true">
+        <div class="pair"><span class="tag">After · F</span><code id="after"></code></div>
+        <div class="pair"><span class="tag">Before · G</span><code id="before"></code></div>
+      </div>
+      <div id="count" class="pair">
+        <label for="cut">Inputs below <b id="x"></b></label>
+        <span><output id="rank" for="cut"></output> of <span id="total"></span></span>
+      </div>
+      <div id="bins" aria-hidden="true"></div>
+      <input id="cut" type="range" min="0" max="13" value="4" step="1" aria-describedby="why">
+      <p id="why">Only red entries count. An input equal to the cut is excluded.</p>
+      <code id="formula"></code>
+      <p id="note"></p>
+    </article>
+  </section>
+</main>
+<script>
+const demos = __DEMOS__;
+const $ = id => document.getElementById(id);
+let demo = demos[0], line = 0;
+const buttons = (parent, labels, choose) => labels.map((label,i) => {
+  const button = document.createElement('button');
+  button.textContent = label;
+  button.onclick = () => choose(i);
+  $(parent).append(button);
+  return button;
+});
+const presets = buttons('presets', demos.map(d => d.name), i => {
+  demo = demos[i];
+  $('cut').value = 4;
+  select(0);
+});
+const lines = buttons('lines', demo.steps.map((_,i) => String(i+1).padStart(2,'0')), select);
+const bins = Array.from({length:13}, (_,i) => {
+  const slot = document.createElement('span');
+  slot.textContent = i;
+  $('bins').append(slot);
+  return slot;
+});
+
+function count() {
+  const {before,after,ranks} = demo.steps[line];
+  const x = $('cut').valueAsNumber;
+  $('rank').textContent = ranks[x];
+  $('x').textContent = x;
+  $('cut').setAttribute('aria-valuetext', x + ', counting ' + ranks[x] + ' of ' + before.length);
+  $('bins').style.setProperty('--cut', (100*x/bins.length) + '%');
+  bins.forEach((slot,i) => {
+    slot.className = before.includes(i) ? (i < x ? 'present counted' : 'present') : '';
+  });
+  const formula = $('formula'), note = $('note');
+  if (line === 0 && demo === demos[0]) {
+    formula.textContent = 'G(x) = 5 − F(13 − x)';
+    note.textContent = `For 12 − y to be below ${x}, the output y must be at least ${13-x}. Of the five outputs, F(${13-x}) = ${after.filter(y => y < 13-x).length} fall below that threshold. That leaves ${ranks[x]}.`;
+  } else if (line === 0) {
+    formula.textContent = x < 7 ? 'G(x) = F(x + 3)' : 'G(x) = F(10) + F(x) − F(7)';
+    note.textContent = x < 7
+      ? 'Every input below this cut adds 3. Count the outputs below ' + (x+3) + ' instead. Try moving the cut past 7.'
+      : 'Inputs below 7 add 3, giving outputs below 10. Inputs from 7 up to the cut pass through unchanged. Output 8 can come from both 5 and 8.';
+  } else {
+    formula.textContent = 'G(' + x + ') = ' + ranks[x];
+    note.textContent = line === demo.steps.length-1
+      ? 'Subtract 2014 from 2026 to recover 12. Choose Earlier to trace that value back one more line.'
+      : 'Undo the addition only when the resulting input passes the guard. Also keep each unchanged output whose guard is false.';
+  }
+}
+function select(index) {
+  line = index;
+  const step = demo.steps[line];
+  presets.forEach((btn,i) => btn.setAttribute('aria-pressed', demo === demos[i]));
+  lines.forEach((btn,i) => {
+    btn.setAttribute('aria-pressed', i === line);
+    btn.setAttribute('aria-label', 'Line ' + (i+1) + ', ' + demo.steps[i].line);
+  });
+  $('line').textContent = step.line;
+  // Keep keyboard focus on an enabled control when a step reaches an end.
+  if ((line === 0 && document.activeElement === $('earlier')) ||
+      (line === demo.steps.length-1 && document.activeElement === $('later'))) {
+    lines[line].focus();
+  }
+  $('earlier').disabled = line === 0;
+  $('later').disabled = line === demo.steps.length-1;
+  $('after').textContent = '{' + step.after.join(', ') + '}';
+  $('before').textContent = '{' + step.before.join(', ') + '}';
+  $('total').textContent = step.before.length;
+  count();
+}
+$('earlier').onclick = () => select(line-1);
+$('later').onclick = () => select(line+1);
+$('start').onclick = () => {
+  $('cut').value = 13;
+  select(demo.steps.length-1);
+};
+$('cut').oninput = count;
+select(0);
+document.querySelector('section').hidden = false;
+</script>
+</html>

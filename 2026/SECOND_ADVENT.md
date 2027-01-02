@@ -111,7 +111,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–10 complete · Day 11 next.** The ideas below are candidates. Day 12 is the
+**Days 1–11 complete · Day 12 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -126,7 +126,7 @@ flagship. The rest can earn their place during the walkthrough.
 | [8 · Word Pass](README.md#day-8--word-pass) | Views, integer arithmetic and mutation testing | [Follow the fold](README.md#follow-the-fold) |
 | [9 · Peaceful Parlor](README.md#day-9--peaceful-parlor) | SIMD tables, path endpoints and Wasm | Play [Continuity](README.md#continuity) in the browser |
 | [10 · Icy Expanse](README.md#day-10--icy-expanse) | Tree searches, bitsets and 3D rendering | Watch the [Polar Relay](README.md#polar-relay) demo |
-| [11 · Sprawling Warehouse](README.md#day-11--sprawling-warehouse) | Algebraic data types and interpretation | Step through a tiny program |
+| [11 · Sprawling Warehouse](README.md#day-11--sprawling-warehouse) | Parsing, interpretation and rank queries | [Count backwards](README.md#counting-backwards) through a tiny program |
 | [12 · Unfathomable Workshop](README.md#day-12--unfathomable-workshop) | Audio threads, FFI and rendering | Explore The Long Way In with sound |
 
 ### Day 1 · Dusty Shed
@@ -590,3 +590,43 @@ captioned demo uses only the example, 15 seconds of silent H.264 at
 Preserve the native orbit camera, aurora and mint docking colours.
 Credit [bgpu](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd)
 and FFmpeg. Decide on an interactive 3D port after Day 12's browser work.
+
+### Day 11 · Sprawling Warehouse
+
+**Puzzle.** Run a tiny guarded arithmetic language from 2026. Then turn
+the question around. How many starting values end at 2026?
+
+**Opening question.** Suppose the rest of the program accepts exactly
+`{3, 5, 8, 10, 12}`. Undo `acc = acc + 3 if acc < 7`. The output 8
+appears in both branches because both 5 and 8 can produce it. Counting
+inputs below a threshold gives `F(10) + 5 - F(7) = 6`. Can we answer
+the next question without ever listing those six inputs?
+
+**One branch per query.** The [rank index](day11/rank.blood) walks the
+program backwards. Each side of a guard transforms the cut and the
+count with a sign, a shift and an additive correction. The 174-line
+program produced 94 steps. The original solver needed 116,298 intervals
+to represent more than 134 trillion inputs. Keep it as the reference
+and fallback for large operands. Keep the lexer and recursive descent
+parser for diagnostics and the [future compiler](LEARNING.md#after-advent--a-compiler-in-blood).
+
+**What paid off?** Parsing and both parts went from 1,334.958 µs to
+4.955 µs, saving about 1,330 µs (269×). With the full parser the new
+counter already took the combined time down to 12.210 µs. Heap use fell
+from 8,410,104 bytes in 39 allocations to 22,696 in two. Medians of six
+31-sample release runs per version on one M5 Max thread, Blood 0.0.25.
+Original and final alternated, with the intermediate version measured
+separately. Both answers checked every iteration. File I/O excluded.
+
+**The test that mattered.** Reflecting a strict cut through `a - acc`
+requires `a + 1 - x`. Without the +1, seed 2 of our [exhaustive small
+domain property](day11/preimage_tests.blood) shrank to one instruction
+where two different inputs reach zero. The mutant counted only one.
+
+**Essay and showcase.** Embed [Counting backwards](README.md#counting-backwards).
+Let readers move the cut across 4, then change only the first instruction
+and predict which inputs reach the same five outputs. The warm paper
+and crimson ink fit the warehouse inventory theme. About 11 KiB of
+standalone HTML with two synthetic programs, six selectable lines and a
+keyboard-accessible range input. The static reflection example also
+works without JavaScript. Blood supplies both sets and counts.

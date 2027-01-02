@@ -1587,15 +1587,76 @@ ffmpeg -f rawvideo -pixel_format rgba -video_size 1536x960 \
 
 ## Day 11 · Sprawling Warehouse
 
-Run these from `2026` in the development shell. The [entry point](day11/main.blood)
-uses the example when `inputs/day11.txt` is absent. The example prints
-`3545` and `40`, one per line.
+The warehouse language has one integer accumulator. An instruction
+can add a constant or subtract the accumulator from a constant. An
+optional strict comparison decides whether to run it. Part 1 starts
+at 2026 and asks for the final value. Part 2 counts the starting
+integers that finish at 2026.
+
+Run these from `2026` in the development shell. The [CLI](day11/main.blood)
+uses the example when `inputs/day11.txt` is absent. It prints `3545`
+and `40` for the example. Only the comparison needs your input.
 
 ```sh
 blood run advent.day11.main --release
+blood run advent.day11.desk.main --release
 blood test day11 --skip-tag vm --engine native --release
 blood test day11 --tag vm --engine vm --seeds 1000
+BLOOD_THREADS=1 blood run advent.day11.compare.main --release
 ```
+
+### Counting backwards
+
+Open `.blood/day11/counting-backwards.html` after running the desk
+command. Choose **Start at 2026**, then **Earlier** to undo one line
+at a time. At line 1, try moving the cut from 4 to 5. The input 4
+starts counting only at 5. The [exporter](day11/desk/main.blood) uses
+two fixed six-line programs. Blood computes the displayed sets with
+the interval solver and the counts with the rank solver. The
+[page](day11/desk/index.html) works offline.
+
+### How many inputs lie below a cut?
+
+Suppose `S` is the set of values that still reach 2026 after a given
+line. Let `F(x)` count members of `S` strictly below `x`. At the end
+of the program, `S = {2026}`, so `F(x)` is 1 if `x > 2026` and 0
+otherwise. Working backwards, each instruction builds a new count `G`.
+
+- For `acc = acc + a`, use `G(x) = F(x + a)`.
+- For `acc = a - acc`, use `G(x) = |S| - F(a + 1 - x)`. The input
+  `a - y` is below `x` exactly when the output `y` is at least
+  `a + 1 - x`.
+- For `acc = acc + 3 if acc < 7`, use `F(x + 3)` below 7. From 7
+  onwards use `F(10) + F(x) - F(7)`. The two branches have disjoint
+  inputs even if they produce the same output.
+
+The [rank solver](day11/rank.blood) combines consecutive unconditional
+operations into one transform. At a guard, it adjusts the right branch
+by the difference between the two counts at the cut. The same difference
+updates the total. A query follows one branch per step. For `n` instructions
+the index uses O(n) space and takes O(n²) time to build in the worst
+case. If 2026 plus the running sum of absolute operands would exceed
+`2^60`, the checked interval solver takes over.
+
+The [compact reader](day11/canonical.blood) recognizes the standard
+spelling directly in ASCII. Other spacing, CRLF or malformed input goes
+through the full parser, preserving its diagnostic and byte span. Both
+paths use the same [interpreter](day11/interpreter.blood) for Part 1.
+
+| Both parts on the real input | Median | Allocations | Heap bytes |
+| --- | ---: | ---: | ---: |
+| Full parser and intervals | 1,334.958 µs | 39 | 8,410,104 |
+| Full parser and ranks | 12.210 µs | 8 | 35,296 |
+| Compact reader and ranks | 4.955 µs | 2 | 22,696 |
+
+The [comparison](day11/compare/main.blood) reports the active paths and
+checks both answers. The real program has 174 instructions and produced
+94 rank steps. Medians of six 31-sample release runs per version on one
+M5 Max thread with Blood 0.0.25, including parsing and answer checks,
+excluding file I/O. The first and last variants alternated. We measured
+the middle one separately.
+
+### Original language tools and interval solver
 
 The [lexer](day11/lexer.blood) scans ASCII bytes on demand. The
 [recursive descent parser](day11/parser.blood) accepts one instruction
@@ -1625,7 +1686,7 @@ One local release benchmark on the M5 Max with Blood 0.0.25 measured
 1.19 ms for Part 2 alone (31-sample median, excluding parsing and file I/O).
 Interval counts can still grow exponentially on other programs.
 
-The solver uses checked `i64` arithmetic for endpoints and counts in
+The interval solver uses checked `i64` arithmetic for endpoints and counts in
 `u64`. Each reverse step increases the magnitude by at most the absolute
 value of its operand. Adding those magnitudes to 2026 bounds every
 candidate on our input by 220,700,228,671,678, safely inside `i64`.
