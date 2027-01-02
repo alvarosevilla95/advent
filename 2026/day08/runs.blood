@@ -1,0 +1,72 @@
+namespace advent.day08
+
+pub fn reference(input: str) -> (str, str)
+    fails { std.Malformed, std.Overflow, advent.day08.model.InvalidRequest }
+{
+    let request = advent.day08.model.parse(input)?
+    (part_one(request)?, part_two(request)?)
+}
+
+// A visit describes one group of output letters at one level of the trace.
+// Step zero means we have reached the seed.
+@derive(Copy, std.Json)
+priv struct Run {
+    offset: u64
+    first: u64
+    count: u64
+    backwards: bool
+    step: u64
+    source: u64
+}
+
+// p is one-based and always points at the next letter in output order.
+// Stop at each boundary. Only the part inside one reversal travels together.
+priv fn emit_range(seed: [u8], first: u64, length: u64, backwards: bool, mut out: str,
+    visit: Run -> ()) fails { std.Overflow }
+{
+    let p = first
+    let remaining = length
+    while remaining > 0 {
+        let take = 0u64
+        if p <= seed.len() {
+            take = std.num.min(remaining, if backwards { p } else { seed.len() - p + 1 })
+            visit(Run { offset: out.len(), first: p, count: take, backwards, step: 0, source: p })
+            for i in 0..take {
+                let pos = if backwards { p - i } else { p + i }
+                out.push_byte(seed[pos - 1])
+            }
+        } else {
+            let d = p - seed.len()
+            let step = step_at(d)?
+            // tail counts letters strictly to the right in this step.
+            let tail = step * (step + 1) / 2 - d
+            take = std.num.min(remaining, if backwards { step - tail } else { tail + 1 })
+            let source = step + tail
+            visit(Run { offset: out.len(), first: p, count: take, backwards, step, source })
+            emit_range(seed, source, take, !backwards, mut out, visit)?
+        }
+        remaining -= take
+        if remaining > 0 { p = if backwards { p - take } else { p + take } }
+    }
+}
+
+priv fn password_range(seed: [u8], first: u64, length: u64) -> str fails { std.Overflow } {
+    let out = ""
+    emit_range(seed, first, length, false, mut out, { _ => () })?
+    out
+}
+
+pub fn solve_both(input: str) -> (str, str)
+    fails { std.Overflow, advent.day08.model.InvalidRequest }
+{
+    let request = advent.day08.model.parse(input)?
+    let length = request.end - request.offset
+    let end = request.end.checked_add(SHIFT)?
+    if length == 0 { return ("", "") }
+    // A run can start inside step_at's domain and end beyond it.
+    if end > request.seed.len() && end - request.seed.len() > (1u64 << 61) {
+        fail std.Overflow {}
+    }
+    let start = request.offset + 1
+    (password_range(request.seed, start, length)?, password_range(request.seed, start + SHIFT, length)?)
+}

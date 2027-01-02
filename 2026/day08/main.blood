@@ -14,8 +14,6 @@ pub fn main()
 {
     let path = "inputs/day8.txt"
     let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
-    let request = advent.day08.model.parse(input)?
-    let one = part_one(request)?
-    let two = part_two(request)?
+    let (one, two) = solve_both(input)?
     std.sys.Stdio.write_out("$one\n$two\n")?
 }

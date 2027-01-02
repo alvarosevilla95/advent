@@ -27,7 +27,7 @@ test "shifting the end of a valid request can overflow" {
 test "working backwards finds the same letter as building complete blocks" (seed: u64, mut t: std.Tape) {
     let letters = draw_seed(mut t)
     let p = t.uint_span(1, 256)
-    let expected = reference(letters, p)
+    let expected = reference_prefix(letters, p)
     assert letter_at(letters, p)? == expected[p - 1]
 }
 

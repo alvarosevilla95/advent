@@ -16,7 +16,22 @@ pub fn compare_input(input: str)
     fails { std.sys.IoError, std.Malformed, std.Overflow, advent.day08.model.InvalidRequest }
 {
     let request = advent.day08.model.parse(input)?
-    let expected = part_one(request)?
+    let both = (part_one(request)?, part_two(request)?)
+    report_both(input, both, "both (original)", reference)?
+    report_both(input, both, "both (runs)", solve_both)?
+
+    // Count only reversals. Visits to the seed perform no square root.
+    for shift in [0u64, SHIFT] {
+        let groups = 0u64
+        let letters = 0u64
+        let out = ""
+        emit_range(request.seed, request.offset + 1 + shift, request.end - request.offset,
+            false, mut out, { run =>
+                if run.step != 0 { groups += 1; letters += run.count }
+            })?
+        std.sys.Stdio.write_out("shift $shift  $groups grouped lookups  $letters individual lookups\n")?
+    }
+
     let config = std.perf.BenchConfig { samples: 31 }
 
     let parsing = std.perf.Bencher.with_config("parse", config)
@@ -26,17 +41,28 @@ pub fn compare_input(input: str)
     report("parse", parsing.finish().stats)?
 
     let solve = std.perf.Bencher.with_config("part 1", config)
-    while solve.step() { check_password(part_one(request)?, expected) }
+    while solve.step() { check_password(part_one(request)?, both.0) }
     report("part 1", solve.finish().stats)?
 
     let combined = std.perf.Bencher.with_config("parse + part 1", config)
     while combined.step() {
-        check_password(part_one(advent.day08.model.parse(input)?)?, expected)
+        check_password(part_one(advent.day08.model.parse(input)?)?, both.0)
     }
     report("parse + part 1", combined.finish().stats)?
 
-    let shifted = part_two(request)?
     let lookup = std.perf.Bencher.with_config("part 2", config)
-    while lookup.step() { check_password(part_two(request)?, shifted) }
+    while lookup.step() { check_password(part_two(request)?, both.1) }
     report("part 2", lookup.finish().stats)?
+}
+
+priv fn report_both(input: str, expected: (str, str), name: str, run: str -> (str, str) fails E)
+    needs { std.sys.Stdio } fails { std.sys.IoError, E }
+{
+    let timer = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    while timer.step() {
+        let (one, two) = run(input)?
+        check_password(one, expected.0)
+        check_password(two, expected.1)
+    }
+    report(name, timer.finish().stats)?
 }

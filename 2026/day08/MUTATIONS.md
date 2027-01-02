@@ -83,3 +83,26 @@ Read `lancet-results.json` and `pathogen-report/mutation.json` in that
 temporary directory. The five-second flags have different meanings.
 Lancet passes a limit to Blood and adds a process deadline. Pathogen
 adds time to a limit derived from the baseline.
+
+## Second pass · Crossing a reversal
+
+In [the range solver](runs.blood), `tail` counts the letters strictly to
+the right of the cursor in the current step. Reading backwards can take
+`step - tail` letters including the cursor. We changed that expression to
+`step` in an isolated copy. The result can walk left into a different
+reversal while still treating it as part of the current one.
+
+The [generator](runs_tests.blood) picks a start inside one step and an
+end beyond it. The near result must match reversing whole blocks, and
+the shifted result must match independent letter lookups. The mutation
+failed on seed 0. Blood shrank the failure and the restored solver passed
+the reduced replay. To repeat the experiment, make that one change in a
+scratch copy, run the command below, then restore the file and use the
+printed `--replay` command.
+
+```sh
+blood test day08 -k "runs across a reversal" --engine vm --seeds 1000
+```
+
+The Lancet and Pathogen counts above describe the original files.
+This additional mutation was done by hand.

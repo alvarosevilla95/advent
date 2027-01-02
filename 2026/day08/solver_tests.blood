@@ -62,7 +62,7 @@ test "asking for more letters preserves every earlier byte" (seed: u64, mut t: s
 }
 
 // Follow the puzzle literally. Finish each reversal before trimming the result.
-priv fn reference(seed: [u8], end: u64) -> Vec<u8> {
+priv fn reference_prefix(seed: [u8], end: u64) -> Vec<u8> {
     let buf = seed.to_vec()
     let n: u64 = 1
     while buf.len() < end {
@@ -81,7 +81,7 @@ test "indexed copying agrees with reversing whole blocks" (seed: u64, mut t: std
     let letters = draw_seed(mut t)
     let end = t.pick(257)
     let actual = prefix(letters, end)
-    let expected = reference(letters, end)
+    let expected = reference_prefix(letters, end)
     if actual != expected {
         let input = std.text.from_utf8_slice(letters.view_of())?
         let want = std.text.from_utf8_slice(expected.view_of())?
