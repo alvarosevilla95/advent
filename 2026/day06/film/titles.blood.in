@@ -21,7 +21,8 @@ priv fn chapter(mut v: ui.View<bloodshot.PreviewMsg>, mut st: bloodshot.Stage, t
 }
 
 priv fn captions(r: Airfield, t: f32, mut st: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
-    label(mut v, mut st, "series", "ADVENT OF BLOOD    /    06", 48.0, 39.0, 12.0, ui.FACE_MONO, GOLD)
+    let series = if r.demo { "ADVENT OF BLOOD   /   06   /   DEMO" } else { "ADVENT OF BLOOD    /    06" }
+    label(mut v, mut st, "series", series, 48.0, 39.0, 12.0, ui.FACE_MONO, GOLD)
     if t < 2.0 {
         chapter(mut v, mut st, t, 0.0, Chapter {
             tag: "00   /   NIGHT SHIFT", first: "Obscured", second: "Airfield"

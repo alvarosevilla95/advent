@@ -739,11 +739,22 @@ Run `blood run advent.day06.main --release` for the centre ID and the
 target's `x,y` coordinates. Without `inputs/day6.txt` the [entry point](day06/main.blood)
 uses the example's anchors and target 7, giving `6` and `12,22`.
 
-[Part 1](day06/solver.blood) starts one BFS from all four corners.
-[Part 2](day06/part_two.blood) keeps the distances from two adjacent
-corners separately. Only the three reference lights and the target
-need local coordinates. For each of the [eight symmetries](day06/geometry.blood),
+The [original solver](day06/solver.blood) runs one BFS from all four
+corners for Part 1. [Part 2](day06/part_two.blood) keeps the distances
+from two adjacent corners separately. Only the three reference lights and
+the target need local coordinates. For each of the [eight symmetries](day06/geometry.blood),
 light 1 fixes the translation. Lights 2 and 3 must agree on a unique fit.
+
+The [compact solver](day06/compact.blood) uses just the two adjacent
+corners. On a 41×41 grid the centre has distance 40 from each, so Part 1
+needs no separate search. The two distance arrays store distance plus
+one. Zero means unvisited. Four `u16` neighbours fit in eight bytes and
+the degree lives in a separate byte array. A light's label indexes both.
+
+The shortcut handles labels 1–2047 and verifies a connected odd square,
+unique positions and valid edges. Label zero, larger IDs, duplicate wires,
+CRLF and failed checks go back to the original map and parser.
+[Boundary tests](day06/compact_tests.blood) cover both paths.
 
 Run `blood test day06` for the solver tests and
 `blood test day06 --tag vm --seeds 1000` for the two properties.
@@ -755,30 +766,42 @@ An identity implementation passes the inverse round trip. The
 
 Run `blood run advent.day06.compare.main --release` with your input saved.
 The [benchmark](day06/bench.blood) reads the file once before timing.
-It measures parsing, each part on the same parsed graph, and a complete
-parse followed by both parts. Each row reports the median of 31 samples
-and the allocation count per iteration. The last row is timed independently.
+It measures parsing and each part on the same parsed map. The final two
+rows independently time both parts including parsing, checking the centre
+ID and both coordinates on every iteration. Each row reports the median
+of 31 samples and the allocation count per iteration. See the [chapter
+notes](SECOND_ADVENT.md#day-6--obscured-airfield) for the comparison.
 
 ### Obscured Airfield · a Bloodshot film
 
-From `2026/` on Apple Silicon with Xcode Command Line Tools, Git, FFmpeg
-and your `inputs/day6.txt` ready, run
+From `2026/` on Apple Silicon with Xcode Command Line Tools, Git and
+FFmpeg, render the public edition without downloading any puzzle input.
 
 ```sh
-./day06/film/run.sh --lint --json
-./day06/film/run.sh
-open .blood/day06/airfield.mp4
+./day06/film/run.sh --public --lint --json
+./day06/film/run.sh --public
+open .blood/day06/airfield-public.mp4
 ```
+
+The [demo](day06/demo.blood) generates its own labels, wires and anchors.
+Look for DEMO in the top left throughout. The centre is light 25 and the
+target lands on 24, 12. Put `--public` first for stills and previews too.
+Use a fresh directory for public frames. The launcher refuses `--resume`
+in public mode because Bloodshot's cache cannot tell the two grids apart.
+
+Omit `--public` to render your own `inputs/day6.txt` to
+`.blood/day06/airfield.mp4`. That film shows your answers. Keep it private.
 
 The [launcher](day06/film/run.sh) stages a pinned [Bloodshot checkout](https://github.com/anomalyco/bloodshot/tree/96c4383426c12df3f2dc7ea21c915391206dfa78)
 and its own Blood 0.0.23 toolchain in `.blood/day06/`. The solver stays
 on 0.0.25. Edit the `.blood.in` sources here. The launcher places them in
-the studio's film namespace alongside copies of the actual graph and
-geometry functions. The film reads the 41×41 input at startup and shows
-both answers. The input, checkout and renders stay outside Git.
+the studio's film namespace alongside the original graph and geometry
+functions. Both cuts animate the three-search explanation, which retains
+the four-corner wave that the optimized CLI can skip. The personal input,
+checkout and renders stay outside Git.
 
 Pass `--preview` for the native scrubber. For a still, try
-`./day06/film/run.sh --still ../turn.png --at f972`. Film paths resolve
+`./day06/film/run.sh --public --still ../turn.png --at f972`. Film paths resolve
 from the Bloodshot checkout, so this writes `.blood/day06/turn.png`.
 
 - [Scene](day06/film/main.blood.in) solves the graph once. The [spring

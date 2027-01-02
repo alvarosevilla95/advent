@@ -111,7 +111,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–5 complete · Day 6 next.** The ideas below are candidates. Day 12 is the
+**Days 1–6 complete · Day 7 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -121,7 +121,7 @@ flagship. The rest can earn their place during the walkthrough.
 | [3 · Foggy Forest](README.md#day-3--foggy-forest) | Bitsets, scoped concurrency and deterministic schedules | Edit a grove and inspect three rays |
 | [4 · Perilous Pier](README.md#day-4--perilous-pier) | SIMD, services and typed HTTP | Discover conflicting periods at the repair desk |
 | [5 · Rhythmic Factory](README.md#day-5--rhythmic-factory) | Model checking, induction and Wasm | Play a proof at Midnight Diner |
-| [6 · Obscured Airfield](README.md#day-6--obscured-airfield) | Layout, niches and generated code | A public cut of the Bloodshot film |
+| [6 · Obscured Airfield](README.md#day-6--obscured-airfield) | Compact graph storage and BFS | Screen the generated Bloodshot demo |
 | [7 · Lava Flows](README.md#day-7--lava-flows) | Static service wiring and specialization | Explore a proof in Caldera |
 | [8 · Word Pass](README.md#day-8--word-pass) | Views, integer arithmetic and mutation testing | Trace a letter backwards |
 | [9 · Peaceful Parlor](README.md#day-9--peaceful-parlor) | Linear GPU resources | Play Continuity in the browser |
@@ -371,3 +371,48 @@ shared [Blood update function](day05/lab/state.blood). Credit
 [blood-web](https://github.com/anomalyco/blood-web/tree/3f1b2592314d5529a44578bd515bc5dcc8f164f1)
 and retain its MIT notice. Load the standalone 342 KiB page on demand.
 Keep the manual Step control and offer a text recipe if Wasm is unavailable.
+
+### Day 6 · Obscured Airfield
+
+**Puzzle.** The wires connect adjacent lights in an odd square grid.
+Find the centre ID, then use the known positions of lights 1, 2 and 3
+to locate light 2026. Our airfield has 1,681 lights and 3,280 wires.
+
+**What paid off?** On one M5 Max thread the map and three searches took
+48.73 µs for both parts. [Two searches with direct indexing](day06/compact.blood)
+took 23.12 µs, saving 25.61 µs (2.11×). The first version allocated
+355,428 heap bytes across 65 allocations. The second used zero heap
+allocations on this input. Blood 0.0.25, medians of six 31-sample release
+medians per version, alternating order. Both parsed the same real input
+and checked all three result values. File I/O was excluded.
+
+**Which light is 40 steps from both corners?** Pick the top left and top
+right corners. Their distances are `x + y` and `40 - x + y`. Equality
+gives the middle column. Setting both distances to 40 fixes the row too.
+Keep the original eight orientations and let the three beacons choose.
+
+**What did our 20-byte Light become?** The [first pass](LEARNING.md#day-6--obscured-airfield)
+led us from struct alignment to virtual memory. Now four neighbour IDs use
+eight bytes, plus a separate degree byte. We reserve 2,048 slots including
+holes. The queue, two distance arrays and occupancy flags also have fixed
+sizes. Together the six arrays cost 32 KiB of stack storage. Label zero
+is the missing-edge sentinel. The map remains the fallback for inputs that
+don't fit, including legitimate zero IDs.
+
+**The test that mattered.** Our generator used billion-wide label ranges.
+It would have silently tested the fallback. The [revised property](day06/solver_tests.blood)
+also generates small labels and requires a compact result on those grids.
+Accepting equal distances alone failed on seed 3. The restored solver
+passed the replay. A disconnected graph can have four degree-two corners,
+so the compact solver checks more than the corner count.
+
+**Essay and showcase.** Start with the four waves meeting at the centre.
+Pause at the two-colour sweep and ask readers which search they can now
+remove. Keep the midnight palette, tower and synthesized score. The
+[public cut](README.md#obscured-airfield--a-bloodshot-film) uses a generated
+41×41 grid with a Christmas Eve landing and light 25 at the centre. Its
+22 seconds of 1080p60 H.264 and stereo AAC are about 30 MiB. Use a poster
+and user-initiated playback. Give readers a text account of the waves,
+rotation and final coordinates. Credit [Bloodshot](https://github.com/anomalyco/bloodshot/tree/96c4383426c12df3f2dc7ea21c915391206dfa78)
+and Copper Relay. Keep the [engine investigations](LEARNING.md#return-to-day-6--bloodshot)
+separate from checking the exported movie.

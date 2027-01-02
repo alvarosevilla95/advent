@@ -12,12 +12,13 @@ pub struct Airfield {
     lamps: Vec<Point>
     wires: Vec<Wire>
     markers: [u64; 4]
+    demo: bool
     center: u64
     pose: Transform
     track: Vec<ui.canvas.Pt>
 }
 
-priv fn rig_from(input: str) -> Airfield fails { std.Malformed, std.Overflow, InvalidGrid } {
+priv fn rig_from(input: str, demo: bool) -> Airfield fails { std.Malformed, std.Overflow, InvalidGrid } {
     let grid = parse(input)?
     let values = grid.values_view()
     let keys = grid.keys_view()
@@ -35,19 +36,25 @@ priv fn rig_from(input: str) -> Airfield fails { std.Malformed, std.Overflow, In
             if i < j { wires.push(Wire { a: i, b: j }) }
         }
     }
-    let pose = orient([lamps[markers[0]], lamps[markers[1]], lamps[markers[2]]], real_anchors())?
+    let world = if demo { demo_anchors() } else { real_anchors() }
+    let pose = orient([lamps[markers[0]], lamps[markers[1]], lamps[markers[2]]], world)?
     let center = part_one(grid)?
-    let target = part_two(grid, real_anchors(), 2026)?
+    let target = part_two(grid, world, 2026)?
     if frame.span != 40 || wires.len() != 3280 || target != apply(pose, lamps[markers[3]]) {
         fail InvalidGrid {}
     }
+    if demo && (center != 25 || target != point(24, 12)) { fail InvalidGrid {} }
     let track = simulate(lamps, wires)
-    Airfield { lamps: move lamps, wires: move wires, pose, center, markers, track: move track }
+    Airfield { lamps: move lamps, wires: move wires, pose, center, markers, demo, track: move track }
 }
 
-priv fn film(sound: Option<str>) -> bloodshot.Scene<Airfield> needs { std.sys.Fs } fails { bloodshot.Error } {
+priv fn film(sound: Option<str>) -> bloodshot.Scene<Airfield> needs { std.sys.Fs, std.sys.Env } fails { bloodshot.Error } {
     let rig = try {
-        rig_from(std.sys.Fs.read_text("../../../inputs/day6.txt")?)?
+        if std.sys.Env.var("ADVENT_AIRFIELD_SOURCE") == .Some("personal") {
+            rig_from(std.sys.Fs.read_text("../../../inputs/day6.txt")?, false)?
+        } else {
+            rig_from(demo_manual(), true)?
+        }
     } catch {
         _ => fail bloodshot.Error { kind: .InvalidInput, detail: "Expected the 41 by 41 Day 6 airfield manual" }
     }

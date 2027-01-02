@@ -5,8 +5,21 @@ cd "$(dirname "$0")/../.."
 rev=96c4383426c12df3f2dc7ea21c915391206dfa78
 studio=.blood/day06/bloodshot
 film="$studio/src/examples/studies/airfield"
-if [[ ! -s inputs/day6.txt ]]; then
-    echo 'Fetch the Day 6 input first with ./get_input 6.' >&2
+export ADVENT_AIRFIELD_SOURCE=personal
+output=../airfield.mp4
+if [[ ${1:-} == --public ]]; then
+    shift
+    # Bloodshot's resume stamp cannot distinguish the two sets of lights.
+    for arg in "$@"; do
+        if [[ $arg == --resume || $arg == --resume=* ]]; then
+            echo 'Public renders cannot resume cached personal frames. Use a fresh output without --resume.' >&2
+            exit 2
+        fi
+    done
+    export ADVENT_AIRFIELD_SOURCE=demo
+    output=../airfield-public.mp4
+elif [[ ! -s inputs/day6.txt ]]; then
+    echo 'Use --public for the generated airfield or fetch your input with ./get_input 6.' >&2
     exit 1
 fi
 if [[ ! -d "$studio/.git" ]]; then git init -q "$studio"; fi
@@ -27,7 +40,7 @@ stage=$(mktemp -d "$PWD/.blood/day06/stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 # Share the solver verbatim apart from the film's namespace. Keep private input
 # out of the source tree and let Bloodshot evaluate it once at scene creation.
-for src in day06/{solver,geometry,part_two}.blood day06/film/*.blood.in; do
+for src in day06/{solver,geometry,part_two,demo}.blood day06/film/*.blood.in; do
     name=$(basename "${src%.in}")
     sed 's/^namespace advent.day06$/namespace bloodshot.airfield/' "$src" > "$stage/$name"
     if ! cmp -s "$stage/$name" "$film/$name"; then
@@ -38,7 +51,7 @@ rm -rf "$stage"
 trap - EXIT
 cd "$studio"
 if [[ $# == 0 ]]; then
-    exec ./scripts/bloodshot render airfield ../airfield.mp4 --preset print
+    exec ./scripts/bloodshot render airfield "$output" --preset print
 fi
 if [[ $1 == --lint ]]; then
     shift
