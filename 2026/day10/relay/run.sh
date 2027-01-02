@@ -22,4 +22,18 @@ for file in "$src"/*.blood.in; do
     cp "$file" "$out/app/${name%.in}"
 done
 (cd "$out" && blood build advent.day10.main -o relay)
-exec "$out/relay" "$@"
+if [[ ${1:-} != --public ]]; then exec "$out/relay" "$@"; fi
+
+# Stream the demo directly into the encoder. A short or failed render
+# leaves both previous exports intact, including any personal captures.
+tmp=$(mktemp -d "$out/public.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+"$out/relay" --public | ffmpeg -nostdin -v error -f rawvideo -pixel_format rgba \
+    -video_size 1536x960 -framerate 30 -i pipe:0 -an -c:v libx264 -crf 19 \
+    -pix_fmt yuv420p -movflags +faststart "$tmp/relay.mp4"
+[[ $(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames \
+    -of csv=p=0 "$tmp/relay.mp4") == 450 ]]
+ffmpeg -nostdin -v error -ss 0.5 -i "$tmp/relay.mp4" -frames:v 1 -q:v 2 "$tmp/poster.jpg"
+mv "$tmp/relay.mp4" "$out/polar-relay-public.mp4"
+mv "$tmp/poster.jpg" "$out/polar-relay-public.jpg"
+printf '%s\n' "$out"/polar-relay-public.{mp4,jpg}

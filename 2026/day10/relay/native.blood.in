@@ -1,7 +1,47 @@
 namespace advent.day10
 
-priv fn capture(source: str, regions: [Replay])
-    needs { Graphics, std.sys.Fs } fails { bgpu.Error, std.sys.IoError }
+// 30 frames/s. Start the broadcast after 1.5 seconds, spend 15 frames
+// per command and let the camera settle for three seconds at the finish.
+priv fn shot(frame: u64) -> Player {
+    let t = std.num.clamp((frame.to_f32()-45.0)/15.0,0.0,21.0)
+    let p = Player { t, recording: true }
+    if frame < 105 {
+        let u = frame.to_f32()/105.0
+        p.bot = 2
+        p.pitch = 0.55+0.38*u
+        p.zoom = 0.47+0.43*u
+        p.yaw = -0.68+1.1*u
+    } else if frame < 180 {
+        let u = (frame-105).to_f32()/75.0
+        p.wide = true
+        p.pitch = 1.24+0.14*u
+        p.yaw = -0.11+0.16*u
+        p.zoom = 0.91
+    } else if frame < 315 {
+        let u = (frame-180).to_f32()/135.0
+        p.bot = 1
+        p.pitch = 0.97-0.30*u
+        p.zoom = 0.82-0.27*u
+        p.yaw = -0.58+1.27*u
+    } else if frame < 385 {
+        let u = (frame-315).to_f32()/70.0
+        p.wide = true
+        p.pitch = 1.36-0.27*u
+        p.yaw = 0.06-0.18*u
+        p.zoom = 0.91
+    } else {
+        let u = (frame-385).to_f32()/65.0
+        let ease = 1.0 - (1.0-u)*(1.0-u)
+        p.bot = 1
+        p.pitch = 0.86-0.33*ease
+        p.zoom = 0.70-0.24*ease
+        p.yaw = -0.68+0.84*ease
+    }
+    p
+}
+
+priv fn capture(source: str, regions: [Replay], film: bool)
+    needs { Graphics, std.sys.Fs, std.sys.Stdio } fails { bgpu.Error, std.sys.IoError }
 {
     let instance = bgpu.Instance.from_env()
     defer instance.close()
@@ -19,11 +59,14 @@ priv fn capture(source: str, regions: [Replay])
     let output = d.create_view(target)
     let base = stage(d, r, regions[0])
     let p = Player {}
-    for n in 0..(regions.len()+3) {
-        if n == 1 { p.t = std.num.min(6.4,regions[0].commands.len().to_f32()); p.zoom = 0.54 }
-        if n == 2 { p.wide = true; p.zoom = 1.0; p.yaw = 0.0; p.pitch = 1.22 }
-        if n == 3 { p.t = regions[0].commands.len().to_f32(); p.wide = false; p.zoom = 0.65; p.yaw = 0.55; p.pitch = 0.65 }
-        if n >= 4 {
+    if film { assert regions.len() == 3 && regions[0].count == 3 && regions[0].commands.len() == 21 }
+    let frames = if film { 450u64 } else { regions.len()+3 }
+    for n in 0..frames {
+        if film { p = shot(n) }
+        else if n == 1 { p.t = std.num.min(6.4,regions[0].commands.len().to_f32()); p.zoom = 0.54 }
+        else if n == 2 { p.wide = true; p.zoom = 1.0; p.yaw = 0.0; p.pitch = 1.22 }
+        else if n == 3 { p.t = regions[0].commands.len().to_f32(); p.wide = false; p.zoom = 0.65; p.yaw = 0.55; p.pitch = 0.65 }
+        else if n >= 4 {
             let digit = (49+n-3).to_u8()
             handle(mut p, regions, .Key { key: .Char(digit), pressed: true })
             assert p.sector == n-3 && p.t == 0.0
@@ -31,32 +74,35 @@ priv fn capture(source: str, regions: [Replay])
             base = stage(d,r,regions[p.sector])
             advance(mut p,regions[p.sector],1.0)
         }
-        draw(d,r,views,output,1536,960,regions[p.sector],p,base,2.0)
+        let time = if film { n.to_f32()/30.0 } else { 2.0f32 }
+        draw(d,r,views,output,1536,960,regions[p.sector],p,base,time)
         let encoder = d.create_command_encoder()
         encoder.copy_texture_to_buffer(.{ texture: target },
             .{ buffer: pixels, layout: .{ bytes_per_row: .Some(6144) } }, target.size())
         let _ = d.submit([encoder.finish()])
         let rgba = d.read_buffer(pixels)?
         // Check for orange paint or a green docked rover near the camera target.
-        if n == 0 || n == 3 {
+        if n == 0 || (!film && n == 3) || (film && n == frames-1) {
             let hits = 0u64
             for y in 330..565u64 {
                 for x in 680..856u64 {
                     let i = (y*1536+x)*4
                     if n == 0 && rgba[i] > 185 && rgba[i+2] < 80 { hits += 1 }
-                    if n == 3 && rgba[i] < 100 && rgba[i+1] > 170 && rgba[i+2] > 95 { hits += 1 }
+                    else if n > 0 && rgba[i] < 100 && rgba[i+1] > 170 && rgba[i+2] > 95 { hits += 1 }
                 }
             }
             assert hits > 100
         }
-        std.sys.Fs.write(".blood/day10/relay/frame-$n.rgba", rgba)?
+        if film { std.sys.Stdio.write_out(rgba.view_of())? }
+        else { std.sys.Fs.write(".blood/day10/relay/frame-$n.rgba", rgba)? }
     }
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let mode = std.sys.Env.arg(0) ?? ""
-    if mode != "" && mode != "--capture" && mode != "--smoke" && mode != "--sample" {
-        std.sys.Stdio.eprintln("Usage: run.sh [--sample | --smoke | --capture]")
+    let film = mode == "--public"
+    if !film && mode != "" && mode != "--capture" && mode != "--smoke" && mode != "--sample" {
+        std.sys.Stdio.eprintln("Usage: run.sh [--sample | --smoke | --capture | --public]")
         return 2
     }
     provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, std.Log.Null } {
@@ -64,9 +110,9 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             let source = std.sys.Fs.read_text("day10/relay/world.wgsl")?
             source.push(std.sys.Fs.read_text("day10/relay/hud.wgsl")?)
             let path = "inputs/day10.txt"
-            let input = if mode != "--sample" && std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
+            let input = if !film && mode != "--sample" && std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
             let regions = replays(input)?
-            if mode == "--capture" { capture(source, regions.view_of())? }
+            if film || mode == "--capture" { capture(source, regions.view_of(), film)? }
             else { play(source, regions.view_of(), mode == "--smoke")? }
             0u8
         } catch {

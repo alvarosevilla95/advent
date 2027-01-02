@@ -111,7 +111,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–9 complete · Day 10 next.** The ideas below are candidates. Day 12 is the
+**Days 1–10 complete · Day 11 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -125,7 +125,7 @@ flagship. The rest can earn their place during the walkthrough.
 | [7 · Lava Flows](README.md#day-7--lava-flows) | Sparse certificates and GPU rendering | Explore 96 loops in Caldera |
 | [8 · Word Pass](README.md#day-8--word-pass) | Views, integer arithmetic and mutation testing | [Follow the fold](README.md#follow-the-fold) |
 | [9 · Peaceful Parlor](README.md#day-9--peaceful-parlor) | SIMD tables, path endpoints and Wasm | Play [Continuity](README.md#continuity) in the browser |
-| [10 · Icy Expanse](README.md#day-10--icy-expanse) | Scoped arenas | Polar Relay recording, then consider a 3D port |
+| [10 · Icy Expanse](README.md#day-10--icy-expanse) | Tree searches, bitsets and 3D rendering | Watch the [Polar Relay](README.md#polar-relay) demo |
 | [11 · Sprawling Warehouse](README.md#day-11--sprawling-warehouse) | Algebraic data types and interpretation | Step through a tiny program |
 | [12 · Unfathomable Workshop](README.md#day-12--unfathomable-workshop) | Audio threads, FFI and rendering | Explore The Long Way In with sound |
 
@@ -547,3 +547,46 @@ keyboard and touch controls, labelled tiles and reduced motion. Keep
 an illustrated solution in the essay for readers without Wasm.
 Credit [bgpu](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd)
 for the native Metal version. The browser uses SVG.
+
+### Day 10 · Icy Expanse
+
+**Puzzle.** Get every robot to a shelter. Part 1 counts independent
+moves. Part 2 broadcasts one command to every robot in a region. A wall
+lets one robot wait while another advances. Being home is temporary.
+
+**Opening question.** Can `RRDR` solve both `RRD` and `RDR`? Both routes
+occur in order, but the extra command can push a robot off course.
+All 26 real mazes are trees. Their unique routes give us Part 1 and a
+way to estimate Part 2. In Region 5 the longest common subsequence saves
+at most 204 of 648 independent moves. The 444-command lower bound leaves
+only ten commands of slack in the optimal broadcast.
+
+**How expensive should a bound be?** For twelve robots the two longest
+routes give 11 + 10 distinct pairs. In a controlled [comparison](LEARNING.md#after-advent--one-millisecond-for-all-twelve-days)
+using the same heap we expanded 885 states with those pairs and 664
+with all 66. Both took 25 commands. The [anchor search](day10/anchors.blood)
+also packs a reverse BFS layer into bitsets. Its 31-command limit is
+a reason to retry with the general solver. It cannot prove impossibility.
+
+**What paid off?** [Both parts](README.md#one-tree-one-route-home) took
+10,549.54 µs originally and 470.17 µs together, saving 10,079.37 µs
+(22.44×). Heap use fell from 2,897,589 bytes in 1,355 allocations to
+1,613,184 in 474. Medians of six alternating 31-sample release runs on
+one M5 Max thread, Blood 0.0.25. Both versions parsed the same real input
+and checked both answers. File I/O was excluded.
+
+**The test that mattered.** Ask the reader what happens when the first
+matching command is just beyond bit 63. With wrapping subtraction, the
+borrow must still travel to the next word. The [generated test](day10/trees_tests.blood)
+compares every prefix to scalar dynamic programming. Removing the borrow
+failed on seed 0. A separate case verifies a 33-command broadcast beyond
+the anchor cutoff.
+
+**Essay and showcase.** Start [Polar Relay](README.md#polar-relay) on
+request with a static poster. Freeze at move 12 and ask whether Rover 2
+can stay home. It leaves on 16. All three arrive together on 21. The
+captioned demo uses only the example, 15 seconds of silent H.264 at
+1536 × 960 and 30 fps, about 8 MiB. Keep a text account beside it.
+Preserve the native orbit camera, aurora and mint docking colours.
+Credit [bgpu](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd)
+and FFmpeg. Decide on an interactive 3D port after Day 12's browser work.

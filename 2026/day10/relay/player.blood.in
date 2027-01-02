@@ -1,6 +1,7 @@
 namespace advent.day10
 
 priv struct Player {
+    recording: bool = false
     sector: u64 = 0
     bot: u64 = 0
     t: f32 = 0.0

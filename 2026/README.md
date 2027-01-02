@@ -1271,19 +1271,79 @@ to 2,063 without improving elapsed time. The game keeps degree pruning.
 ## Day 10 · Icy Expanse
 
 The [Day 10 retrospective](LEARNING.md#day-10--icy-expanse) follows one
-broadcast from a shortest path search to a 3D replay. The
-[end-of-Advent performance notes](LEARNING.md#after-advent--one-millisecond-for-all-twelve-days)
-keep the experimental tree search separate from the solver below.
+broadcast from a shortest path search to a 3D replay. In Part 1 each
+robot gets its own commands. Sum shortest distances within each region
+and multiply the totals. In Part 2 every robot in a region hears the same
+command. A wall makes a robot wait. A robot can leave its shelter again.
+Multiply the shortest broadcasts that bring everyone home together.
 
 ```sh
 blood run advent.day10.main --release
 blood test day10 --skip-tag vm --engine native --release
 blood test day10 --tag vm --engine vm --seeds 1000
+BLOOD_THREADS=1 blood run advent.day10.compare.main --release
 ```
 
-[Part 1](day10/solver.blood) adds shortest paths within a region and
-multiplies the region totals. The [entry point](day10/main.blood) uses the
-example (48,384) until you run `./get_input 10`. Each robot can reach
+The [CLI](day10/main.blood) uses the example (48,384 and 11,424) until
+you run `./get_input 10`. The [comparison](day10/bench.blood) requires
+the real input and labels any fallback. It also runs the original storage
+and search experiments below.
+
+### One tree, one route home
+
+All 26 reachable mazes in our input are trees. The [combined solver](day10/trees.blood)
+checks that property and uses each robot's route for both parts. Any
+successful broadcast must contain every route in order. The extra commands
+can send a robot off course, so a shortest common supersequence gives a
+lower bound. A* checks what the commands actually do.
+
+| Region | Robots | Tiles per robot | Independent sum | Broadcast | Search |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 4 | 31 | 64 | 30 | Pairwise route bounds |
+| 2 | 12 | 17 | 108 | 25 | Two anchors |
+| 3 | 5 | 31 | 76 | 32 | Pairwise route bounds |
+| 4 | 3 | 127 | 120 | 70 | Packed triples |
+| 5 | 2 | 1,151 | 648 | 454 | Bit-parallel LCS |
+
+- [Two robots](day10/tree_pair.blood). The routes have 320 and 328
+  commands. Their longest common subsequence has length 204. At least
+  `320 + 328 - 204 = 444` commands are needed. Reversing the routes
+  turns remaining suffixes into prefixes. One bit records each column
+  where the LCS length increases. At a branch use its junction's remaining
+  route and also bound the answer by each robot's actual distance home.
+- [Three to five](day10/tree_group.blood). Root each tree at the shelter.
+  Dynamic programming over parent pairs gives the shortest common
+  supersequence length from every pair of positions. A matching first
+  command advances both routes. Otherwise take the cheaper of consuming
+  either first command. Three seven-bit positions and an eight-bit bound
+  fit in one `u32` queue entry in Region 4.
+- [Twelve](day10/anchors.blood). Choose the two longest routes and keep
+  their 21 distinct pairs. For a fixed position of the first robot,
+  one `u64` holds the second robot's positions reachable in reverse
+  within the current budget. Shifts handle movement and masks keep
+  blocked robots in place. Reject projections that overlap or spill
+  out of the word. Distances saturate at 32. This search uses 32
+  priority buckets and checks the goal for all twelve robots.
+
+In the first two strategies a command changes the bound by at most one
+in either direction. The next priority can only be `f`, `f+1` or `f+2`.
+Three rotating vectors suffice. Close states when removing them. Cycles,
+unsupported layouts and search limits return control to the original
+solvers. The [tests](day10/trees_tests.blood) include a solvable 33-command
+region beyond the anchor cutoff and a scalar check of LCS across words.
+
+| Both parts | Median | Allocations | Heap bytes |
+| --- | ---: | ---: | ---: |
+| Independent BFS and general broadcast search | 10,549.54 µs | 1,355 | 2,897,589 |
+| Combined tree searches | 470.17 µs | 474 | 1,613,184 |
+
+Medians of six alternating 31-sample release runs per version on one
+M5 Max thread with Blood 0.0.25. Parsing and both answer checks included,
+file I/O excluded. All five regions finished on the tree path.
+
+### Original Part 1 · BFS
+
+In the [reference](day10/solver.blood), each robot can reach
 exactly one shelter and no other robot on the real input. BFS continues
 past the first shelter to check this assumption. A shared maze or an
 unpaired robot or shelter raises `NotIsolated`.
@@ -1390,7 +1450,7 @@ of 29.00 ms for Part 2. That prompted a separate experiment.
 
 ### Two robots · Bidirectional BFS
 
-For two robots, [Part 2](day10/astar.blood) now uses
+For two robots, the [general solver](day10/astar.blood) uses
 [bidirectional BFS](day10/pair_search.blood). We only need one distance.
 Each joint state gets one byte indicating unseen, reached from the start,
 or reached from the goal. The smaller frontier grows one layer at a time.
@@ -1448,7 +1508,7 @@ of 31 samples each on the M5 Max with Blood 0.0.25. Both searches took
 | One byte | 1,324,801 bytes | 7.512 ms |
 | Two bits | 331,201 bytes | 7.956 ms |
 
-The byte version won all eight pairs and remains the default. Both arrays
+The byte version won all eight pairs and remains the BFS default. Both arrays
 exceed the reported 64 or 128 KiB L1 data caches and fit within the shared
 8 or 16 MiB L2 capacity. A 128-byte line holds 128 or 512 labels, but that
 density helps only when nearby states are accessed.
@@ -1472,7 +1532,14 @@ day10/relay/run.sh            # Use inputs/day10.txt when present
 day10/relay/run.sh --sample   # Always use the three example regions
 day10/relay/run.sh --smoke    # Present, resize and exercise the input handlers
 day10/relay/run.sh --capture  # Render all regions offscreen and check rover colours
+day10/relay/run.sh --public   # Export a captioned example and poster
 ```
+
+The public export requires FFmpeg with libx264 and ffprobe. It always
+uses the first example region. The 15-second silent film and poster go to
+`.blood/day10/relay/polar-relay-public.mp4` and `polar-relay-public.jpg`.
+Rover 2 reaches its shelter on command 12 and leaves on 16. All three
+are home on command 21. The other capture mode can contain personal data.
 
 | Control | Action |
 | --- | --- |
@@ -1492,7 +1559,7 @@ next broadcast. Try stepping through the last few commands in overview.
 1. [Replay](day10/replay.blood) records a parent and direction on every
    improvement in A*. It walks back from the goal, reverses the commands
    and simulates them on the ASCII grid. Two robots use the full pair table
-   for the replay. The timed solver keeps bidirectional BFS. The
+   for the replay. The CLI checks for trees first. The
    [replay tests](day10/replay_tests.blood) check optimal lengths and every
    move against independent tiny-room simulations.
 2. [The scene](day10/relay/scene.blood.in) places one tile per unit in the

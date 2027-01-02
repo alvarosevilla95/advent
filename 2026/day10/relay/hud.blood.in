@@ -99,10 +99,12 @@ priv fn overlay(a: Replay, p: Player, w: u32, h: u32) -> Vec<f32> {
     rect(mut out,28.0,28.0,318.0,86.0,INK,0.9)
     rect(mut out,28.0,28.0,5.0,86.0,GOLD,1.0)
     label(mut out,51.0,44.0,4.0,PAPER,"POLAR RELAY")
-    label(mut out,52.0,86.0,2.0,MINT,"SECTOR 0${p.sector+1} / $camera_name")
+    let sector = if p.recording { "DEMO" } else { "SECTOR 0${p.sector+1}" }
+    label(mut out,52.0,86.0,2.0,MINT,"$sector / $camera_name")
     rect(mut out,right-269.0,28.0,241.0,86.0,INK,0.9)
     label(mut out,right-249.0,45.0,2.0,MINT,"$docked / ${a.count} HOME")
-    label(mut out,right-249.0,81.0,2.0,PAPER,"$status  $rate")
+    let signal = if p.recording { if step == total { "ALL HOME" } else { "ONE SIGNAL" } } else { "$status  $rate" }
+    label(mut out,right-249.0,81.0,2.0,PAPER,signal)
 
     let y = bottom-133.0
     let x = right*0.5-488.0
@@ -120,6 +122,15 @@ priv fn overlay(a: Replay, p: Player, w: u32, h: u32) -> Vec<f32> {
     }
     rect(mut out,x,y,976.0,3.0,0x385579,1.0)
     rect(mut out,x,y,976.0*p.t/total.to_f32(),3.0,MINT,1.0)
-    label(mut out,x+22.0,y+78.0,2.0,MUTED,"SPACE PLAY  L/R STEP  U/D SPEED  TAB ROVER  V VIEW  R RESET  NUM SECTOR  ESC")
+    if p.recording {
+        let caption = if step < 4 { "THREE ROVERS RECEIVE THE SAME COMMAND." }
+            else if step < 9 { "WALLS LET A ROVER WAIT WHILE THE OTHERS MOVE." }
+            else if step < 15 { "WATCH ROVER 2 REACH ITS SHELTER." }
+            else if step < total { "THE NEXT TURN CAN SEND IT BACK OUT." }
+            else { "ALL THREE HOME IN 21 COMMANDS.   /   MADE WITH BLOOD" }
+        label(mut out,x+22.0,y+75.0,2.45,if step == total { MINT } else { PAPER },caption)
+    } else {
+        label(mut out,x+22.0,y+78.0,2.0,MUTED,"SPACE PLAY  L/R STEP  U/D SPEED  TAB ROVER  V VIEW  R RESET  NUM SECTOR  ESC")
+    }
     out
 }

@@ -36,6 +36,16 @@ test "all three sample replays have the minimum length" {
     for i in 0..3 { assert all[i].commands.len() == lengths[i] }
 }
 
+// The public camera cuts and captions follow a particular optimal replay.
+test "the Polar Relay demo shows rover two docking and leaving again" {
+    let all = replays(example())?
+    let r = all[0]
+    assert r.count == 3 && r.commands.len() == 21
+    for (step, docked) in [(11u64, false), (12, true), (15, true), (16, false), (21, true)] {
+        assert (r.grid[r.positions[step * r.count + 1]] == 'S') == docked
+    }
+}
+
 priv fn check_frames(rooms: [str; 3]) fails { InvalidRegion, NotIsolated, std.Overflow } {
     let expected = forward(rooms)
     let all = try { replays(tiny_input(rooms))? } catch {

@@ -803,6 +803,21 @@ sequence together. The following experiments ran separately on the M5 Max.
   The local experiment notes and runners remain under
   `.blood/optimisation-95ef6dc/` and `.blood/day10/sub-ms-88c2dd0/`.
 
+**Second pass · What did the weaker bound cost?** In Region 2 we kept
+the same heap, robot order and larger-`g` tie-breaker, changing only the
+pairs used by the estimate. The two longest routes (robots 1 and 7,
+zero-based, breaking ties by input order) cover 21 pairs. This expanded
+885 states versus 664 using all 66 pairs. The [specialized search](day10/anchors.blood)
+also changed the queue and ordering. It expanded 980 states. All three
+needed 25 commands. These counts exclude the goal and stale entries.
+
+Region 4 now builds [route bounds](day10/tree_group.blood) from the
+unique parent of each tile instead of running reverse BFS for each pair.
+Region 5 uses [packed LCS](day10/tree_pair.blood). When we dropped the
+borrow between words, [the scalar oracle](day10/trees_tests.blood) failed
+on seed 0. Its first match is deliberately beyond the first 64 columns.
+Replaying the same tape passed after restoring the subtraction.
+
 ### Day 11 · Sprawling Warehouse
 
 *Blood 0.0.25 · [Run the warehouse program](README.md#day-11--sprawling-warehouse)*
