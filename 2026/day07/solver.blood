@@ -67,3 +67,12 @@ priv fn part_one(rules: Map<str, Instruction>) -> Point
     let memo = Map.new<str, Visit>()
     provide { Silent } { resolve(rules, "SHOVEL", mut memo)? }
 }
+
+pub fn reference(input: str) -> (i64, i64, i64, i64)
+    fails { std.NotFound, std.Malformed, std.Overflow, UndefinedLocation, Cycle, HalfStep,
+        Inconsistent, Underdetermined, NonIntegral }
+{
+    let p = part_one(parse(input)?)?
+    let x = part_two(input)?
+    (p.x, p.y, x.x, x.y)
+}

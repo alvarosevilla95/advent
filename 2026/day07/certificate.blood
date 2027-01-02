@@ -113,3 +113,18 @@ priv fn solve_sparse(input: str, target: str) -> Point
     let graph = equation_graph(input, target)?
     verify_certificate(graph, certificate(graph)?)?
 }
+
+// The certificate proves the value of X. For consistency we also need
+// a pivot per row. Each peeled row had a private column at removal.
+// In the remaining graph X anchors the root and each BFS edge supplies
+// a distinct column linking only parent and child. Full coverage gives
+// full row rank, hence a rational solution for both right-hand sides.
+priv fn covered_solution(graph: EquationGraph) -> Point
+    fails { NoCertificate, std.Overflow, NonIntegral }
+{
+    let peeled = 0u64
+    let reached = 0u64
+    let proof = trace_certificate(graph, { _, _ => peeled += 1 }, { _, _, _ => reached += 1 })?
+    if peeled + reached != graph.rows.len() { fail NoCertificate {} }
+    verify_certificate(graph, proof)?
+}

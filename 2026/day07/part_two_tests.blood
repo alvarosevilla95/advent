@@ -68,6 +68,8 @@ test "a free pair with a fixed midpoint determines X in any row order" (seed: u6
         "C is ${signed(2 * dx)},${signed(2 * dy)} from A",
         "D is between C and B",
         "D is at ${x + dx},${y + dy}",
+        "BASE is at $x,$y",
+        "SHOVEL is ${signed(dx)},${signed(dy)} from BASE",
     ]
     for i in 0..lines.len() { lines.swap(i, t.pick(i + 1)) }
     let input = std.text.join(lines, "\n")
@@ -76,4 +78,8 @@ test "a free pair with a fixed midpoint determines X in any row order" (seed: u6
         assert found == Point { x, y }
     }
     assert solve_sparse(input, "X")? == Point { x, y }
+    // Two rows peel away, leaving a free pair in the X component.
+    let expected = (x + dx, y + dy, x, y)
+    assert packed_solve(input)? == expected
+    assert solve_both(input)? == expected
 }

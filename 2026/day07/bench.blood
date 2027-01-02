@@ -24,6 +24,10 @@ pub fn compare_input(input: str)
     std.sys.Stdio.write_out("Part 1  ${expected.x},${expected.y}\n")?
     std.sys.Stdio.write_out("Part 2  ${target.x},${target.y}\n")?
 
+    let both = (expected.x, expected.y, target.x, target.y)
+    report_both(input, both, "both (original)", reference)?
+    report_both(input, both, "both (optimized)", solve_both)?
+
     let config = std.perf.BenchConfig { samples: 31 }
     let parsing = std.perf.Bencher.with_config("parse", config)
     while parsing.step() { assert parse(input)?.len().black_box() == rules.len() }
@@ -55,4 +59,17 @@ pub fn compare_input(input: str)
         NoCertificate {} => std.sys.Stdio.write_out("BFS could not certify this input\n")?
         _ => ?
     }
+}
+
+priv fn report_both(input: str, expected: (i64, i64, i64, i64), name: str,
+    run: str -> (i64, i64, i64, i64) fails E)
+    needs { std.sys.Stdio } fails { std.sys.IoError, E }
+{
+    let timer = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    while timer.step() {
+        let (a, b, x, y) = run(input)?
+        assert a.black_box() == expected.0 && b.black_box() == expected.1
+        assert x.black_box() == expected.2 && y.black_box() == expected.3
+    }
+    report(name, timer.finish().stats)?
 }
