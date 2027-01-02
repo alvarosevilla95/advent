@@ -24,7 +24,10 @@ priv fn label(mut v: ui.View<Msg>, text: str, x: f32, y: f32, w: f32, size: f32,
 
 priv fn key_button(mut v: ui.View<Msg>, id: str, text: str, msg: Msg, w: f32, h: f32,
     bg: u32, fg: u32, size: f32 = 14.0) {
+    // The default padding clips the second digit on narrow atlas keys.
+    let inset = (h - 1.4 * size) * 0.5
     let style = v.style(ui.Style {
+        pad: ui.Insets { left: 2.0, right: 2.0, top: inset, bottom: inset }
         radius: if size < 13.0 { 5.0 } else { 9.0 }
         font: ui.Font.aligned(size, ui.FACE_SEMIBOLD, .Center)
         color: .Some(rgb(fg))
@@ -64,7 +67,7 @@ priv fn oven(s: State, mut v: ui.View<Msg>, w: f32) {
                     for c in 0..2u64 {
                         let i = row * 2 + c
                         let ink = if s.last == .Some(i) { 0xffad6fu32 } else { CREAM }
-                        key_button(mut v, "key$i", keycap(i), .Press(i), (keys - 8.0) / 2.0, 43.0, ink, NIGHT, 17.0)
+                        key_button(mut v, "key$i", keycap(s, i), .Press(i), (keys - 8.0) / 2.0, 43.0, ink, NIGHT, 17.0)
                     }
                 }
             }
@@ -84,13 +87,16 @@ priv fn recipe(s: State, mut v: ui.View<Msg>, w: f32) {
                 let note = if s.target == 0 { "The empty program starts here." } else { "No program reaches this display." }
                 label(mut v, note, 0.0, 55.0, inside, 15.0, LILAC)
             }
+            // Use two rows with an even number of columns to keep pairs together.
+            let columns = std.num.max(8u64, (s.path.len() + 3) / 4 * 2)
             for i in 0..s.path.len() {
-                let x = (i % 8).to_f32() * inside / 8.0
-                let y = 36.0 + (i / 8).to_f32() * 35.0
-                let width = inside / 8.0 - 4.0
+                let x = (i % columns).to_f32() * inside / columns.to_f32()
+                let y = 36.0 + (i / columns).to_f32() * 35.0
+                let gap = if proof_target(s) && i % 2 == 0 { 1.0f32 } else { 4.0f32 }
+                let width = inside / columns.to_f32() - gap
                 let done = i < s.position
                 box(mut v, x, y, width, 30.0, 5.0, if done { MINT } else { PLUM })
-                label(mut v, keycap(s.path[i]), x, y + 5.0, width, 14.0, if done { NIGHT } else { CREAM }, .Center)
+                label(mut v, keycap(s, s.path[i]), x, y + 5.0, width, 14.0, if done { NIGHT } else { CREAM }, .Center)
             }
         }
         v.row("transport", ui.Box { h: .Fixed(43.0), gap: 8.0 }) { mut v =>
@@ -169,7 +175,11 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
         v.col("header", ui.Box { w: .Fixed(w), h: .Fixed(68.0) }) { mut v =>
             label(mut v, "R H Y T H M I C    F A C T O R Y    /    0 5", 0.0, 0.0, w, 11.0, PEACH)
             label(mut v, "Midnight Diner", 0.0, 16.0, 342.0, 34.0, CREAM)
-            label(mut v, "Pick a target in the atlas or try the keys yourself.", 340.0, 31.0, w - 340.0, 15.0, LILAC, .Right)
+            label(mut v, hint(s), 260.0, 31.0, w - 406.0, 14.0, LILAC, .Right)
+            v.row("keyset", ui.Box { h: .Fixed(68.0), align: .Center }) { mut v =>
+                v.space()
+                key_button(mut v, "switch", switch_label(s), .Switch, 128.0, 40.0, PLUM, PEACH)
+            }
         }
         v.row("worktop", ui.Box { w: .Fixed(w), h: .Fixed(515.0), gap: 20.0 }) { mut v =>
             v.col("left", ui.Box { w: .Fixed(left), gap: 19.0 }) { mut v =>

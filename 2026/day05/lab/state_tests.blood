@@ -46,3 +46,29 @@ test "back restores the prefix before lossy division and cancels the scheduled t
     let _ = update(mut s, .Step)
     assert s.value == 40
 }
+
+test "every proof recipe reaches its target via smaller displays and later pages use BFS" {
+    let s = initial()
+    let .Some(old) = update(mut s, .Play) else { assert false; return }
+    let _ = update(mut s, .Switch)
+    assert s.proof && s.target == 1999 && s.path.len() == 22
+    assert update(mut s, .Tick(old)) is .None && s.value == 0 && !s.playing
+    for target in 0..=1999u64 {
+        let _ = update(mut s, .Target(target))
+        assert s.atlas.contains(target) && s.path.len() % 2 == 0
+        for _ in 0..(s.path.len() / 2) {
+            let before = s.value
+            let _ = update(mut s, .Step)
+            let intermediate = s.value
+            let _ = update(mut s, .Step)
+            assert intermediate == s.value * 5 && before < s.value
+        }
+        assert s.value == target
+    }
+    let _ = update(mut s, .Target(2007))
+    assert !s.path.is_empty() && s.path == s.atlas.route(2007)
+    let _ = update(mut s, .Target(2008))
+    assert !s.atlas.contains(2008) && s.path.is_empty()
+    let _ = update(mut s, .Switch)
+    assert !s.proof && s.target == 2026 && s.atlas.count() == 8040
+}

@@ -35,3 +35,22 @@ test "native keys, atlas and route playback work through the headless scene" {
     let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
     assert sh.core.gpu.error is .None
 }
+
+test "switching keypads at minimum size renders the long proof and restores the original" {
+    let s = initial()
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(256, 828.0, 679.0)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let key = ui.key("diner").child("header").child("keyset").child("switch")
+    let .Some(button) = scene.rect_of(key) else { assert false; return }
+    let x = button.x + button.w * 0.5
+    let y = button.y + button.h * 0.5
+    scene.input_with(mut s, .Down { x, y }, draw, simulate)
+    scene.input_with(mut s, .Up { x, y }, draw, simulate)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert s.proof && s.path.len() == 22 && sh.core.gpu.error is .None
+    for _ in 0..22u64 { scene.input_with(mut s, .Key { key: .Right }, draw, simulate) }
+    assert s.value == 1999
+    scene.input_with(mut s, .Activate { id: key }, draw, simulate)
+    assert !s.proof && s.target == 2026 && s.value == 0
+}

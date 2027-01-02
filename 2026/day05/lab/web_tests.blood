@@ -25,3 +25,17 @@ test "the web Back control becomes available after the first step" {
     let html = markup(s)
     assert html.contains("class=\"back\"") && !html.contains("class=\"back\" disabled")
 }
+
+test "web proof recipes explain the final pair and distinguish a shortest route" {
+    let s = initial()
+    assert markup(s).contains("Try ÷5 proof")
+    let _ = update(mut s, .Switch)
+    let html = markup(s)
+    assert html.contains("Original keys") && html.contains("0→9")
+    assert html.contains("class=\"pair\"")
+    assert html.contains("Proof from zero") && html.contains("9995")
+    let _ = update(mut s, .Target(1998))
+    assert markup(s).contains("9990")
+    let _ = update(mut s, .Target(2007))
+    assert markup(s).contains("Shortest from zero")
+}

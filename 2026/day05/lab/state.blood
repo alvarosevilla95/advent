@@ -4,7 +4,7 @@ priv const PERIOD_MS: u32 = 640
 
 @derive(Copy, Eq)
 priv enum Msg {
-    Press(u64), Target(u64), Page(u64), Reset, Play, Back, Step, Tick(u32), Surprise, Quit
+    Press(u64), Target(u64), Page(u64), Reset, Play, Back, Step, Tick(u32), Surprise, Switch, Quit
 }
 
 priv struct State {
@@ -16,6 +16,7 @@ priv struct State {
     last: Option<u64> = .None
     previous: u64 = 0
     manual: bool = false
+    proof: bool = false
     playing: bool = false
     generation: u32 = 1
 }
@@ -26,12 +27,12 @@ priv fn initial() -> State {
     State { atlas: move atlas, target: 2026, path: move path }
 }
 
-priv fn keycap(i: u64) -> str {
+priv fn keycap(s: State, i: u64) -> str {
     match i {
-        0 => "9"
-        1 => "×9"
-        2 => "÷2"
-        3 => "1→9"
+        0 => if s.proof { "0" } else { "9" }
+        1 => if s.proof { "5" } else { "×9" }
+        2 => if s.proof { "÷5" } else { "÷2" }
+        3 => if s.proof { "0→9" } else { "1→9" }
         4 => "OCT"
         _ => "DEL"
     }
@@ -41,20 +42,52 @@ priv fn digits(n: u64) -> str {
     if n < 10 { "000$n" } else if n < 100 { "00$n" } else if n < 1000 { "0$n" } else { "$n" }
 }
 
+priv const LIMIT: u64 = 9999 / 5
+
+priv fn proof_target(s: State) -> bool { s.proof && s.target <= LIMIT }
+
+priv fn switch_label(s: State) -> str {
+    if s.proof { "Original keys" } else { "Try ÷5 proof" }
+}
+
+priv fn hint(s: State) -> str {
+    if !s.proof { return "Pick a target in the atlas or try the keys yourself." }
+    if s.target == 0 { return "Zero is the starting display. No presses needed." }
+    if s.target > LIMIT { return "Beyond 1999, the atlas shows shortest routes again." }
+    let n = s.target
+    let digit = if n % 2 == 0 { "0" } else { "5" }
+    "Final pair   ${n / 2}  [$digit]  →  ${5 * n}  [÷5]  →  $n"
+}
+
+// Build the proof backwards. Each pair doubles the smaller value and
+// adds either zero or one. The intermediate display is exactly 5 * target.
+priv fn proof_route(target: u64) -> Vec<u64> {
+    let path: Vec<u64> = []
+    let n = target
+    while n > 0 {
+        path.push(2)
+        path.push(n % 2)
+        n /= 2
+    }
+    path.reverse()
+    path
+}
+
 priv fn status(s: State) -> str {
     if !s.atlas.contains(s.target) { return "Unreachable from zero" }
     if s.target == 0 { return "Shortest from zero · 0 presses" }
     let n = s.path.len()
     let unit = if n == 1 { "press" } else { "presses" }
-    if s.manual { return "Shortest from zero · $n $unit" }
+    let kind = if proof_target(s) { "Proof" } else { "Shortest" }
+    if s.manual { return "$kind from zero · $n $unit" }
     let i = s.position
     if i == n { return "Target reached · $n $unit" }
-    "Shortest from zero · $i / $n"
+    "$kind from zero · $i / $n"
 }
 
 priv fn readout(s: State) -> str {
     let .Some(i) = s.last else { return "Press a key or play a route" }
-    let key = keycap(i)
+    let key = keycap(s, i)
     let old = s.previous
     let now = s.value
     if old == now { "$old  [$key]  ·  unchanged" } else { "$old  [$key]  →  $now" }
@@ -71,7 +104,7 @@ priv fn rewind(mut s: State) {
 priv fn select_target(mut s: State, target: u64) {
     rewind(mut s)
     s.target = target
-    s.path = s.atlas.route(target)
+    s.path = if proof_target(s) { proof_route(target) } else { s.atlas.route(target) }
 }
 
 priv fn push_key(mut s: State, i: u64) {
@@ -99,6 +132,12 @@ priv fn update(mut s: State, msg: Msg) -> Option<u32> {
             s.manual = true
             s.position = 0
             push_key(mut s, i)
+        }
+        .Switch => {
+            s.proof = !s.proof
+            s.atlas = if s.proof { advent.day05.proof_atlas() } else { advent.day05.example_atlas() }
+            let target = if s.proof { LIMIT } else { 2026u64 }
+            select_target(mut s, target)
         }
         .Target(n) => select_target(mut s, n)
         .Page(delta) => {

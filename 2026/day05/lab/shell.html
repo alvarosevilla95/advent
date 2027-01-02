@@ -10,7 +10,9 @@ body{margin:0;color:var(--cream);font:16px/1.4 system-ui,sans-serif;background:
  radial-gradient(ellipse at 20% 0%,#48315966,transparent 50%),radial-gradient(#ffffff12 1px,transparent 1px) 0 0/17px 17px,var(--night)}
 .wrap{max-width:1110px;margin:auto;padding:clamp(16px,4vw,56px) 24px 24px}
 header,.line,.legend,footer,.pages,.transport{display:flex;align-items:center;justify-content:space-between;gap:10px}
-header{margin-bottom:26px}
+header{margin-bottom:14px}
+.keyset{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px;font:14px/1.5 var(--mono);color:var(--muted)}
+.switch{flex:none;color:var(--peach)}
 .brand{font:bold 12px var(--mono);color:var(--peach);letter-spacing:.15em}
 h1{font:bold italic clamp(34px,5vw,60px)/1.1 Georgia,serif;letter-spacing:-.05em;margin:6px 0}
 h2{font-size:19px;margin:0;letter-spacing:-.03em}
@@ -40,6 +42,9 @@ button:disabled{cursor:default;opacity:.5}
 .line span,.pages span{font:13px var(--mono);color:var(--mint)}
 .tape{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-height:46px;margin:14px 0 18px;font:13px var(--mono);color:var(--muted)}
 .step{font:bold 14px var(--mono);background:#383250;color:#e9dfef;padding:10px 9px;border-radius:6px;box-shadow:0 3px #17152a;min-width:36px;text-align:center}
+.pair{display:inline-flex;gap:2px}
+.pair .step:first-child{border-radius:6px 2px 2px 6px}
+.pair .step:last-child{border-radius:2px 6px 6px 2px}
 .done{background:var(--mint);color:var(--ink);box-shadow:0 3px #539d96}
 .transport button{flex:1;min-height:43px}
 .play{background:var(--mint);color:#142e32}
@@ -58,12 +63,12 @@ button:disabled{cursor:default;opacity:.5}
 .legend span:nth-child(3):before{background:var(--peach)}
 footer{margin-top:25px;padding:14px 0;border-top:1px solid #3a3450;font:12px var(--mono);color:var(--muted);flex-wrap:wrap}
 @media(max-width:880px){.wrap{max-width:640px}.worktop{grid-template-columns:1fr}.grid button{font-size:15px}}
-@media(max-width:520px){.wrap{padding:20px 12px}.sign{display:none}.case{padding:14px;gap:15px 11px;grid-template-columns:1.6fr 1fr;border-radius:19px}.controls{gap:8px 5px}.pad,.reset{padding:8px 3px;font-size:14px}.glass{border-width:5px}.readout{font-size:11px}.atlas,.route{padding:13px}.grid{gap:3px}.grid button,.pages button,.legend{font-size:11px}.pages button{padding:10px 5px}.transport{gap:6px}.transport button{font-size:12px;padding:6px 3px}}
+@media(max-width:520px){.wrap{padding:20px 12px}.sign{display:none}.keyset{font-size:12px;flex-wrap:wrap}.case{padding:14px;gap:15px 11px;grid-template-columns:1.6fr 1fr;border-radius:19px}.controls{gap:8px 5px}.pad,.reset{padding:8px 3px;font-size:14px}.glass{border-width:5px}.readout{font-size:11px}.atlas,.route{padding:13px}.grid{gap:3px}.grid button,.pages button,.legend{font-size:11px}.pages button{padding:10px 5px}.transport{gap:6px}.transport button{font-size:12px;padding:6px 3px}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 </style>
 <div class="wrap">
   <header><div><div class="brand">RHYTHMIC FACTORY &nbsp; / &nbsp; 05</div>
-  <h1>Midnight Diner</h1><p>Pick a display in the atlas. Find its shortest recipe or try the keys yourself.</p></div>
+  <h1>Midnight Diner</h1></div>
   <div class="sign">OPEN</div></header>
   <main></main>
   <footer><span>Six keys · Four digits · Values above 9999 stay put</span><span>Blood / WebAssembly</span></footer>

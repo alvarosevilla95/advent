@@ -633,15 +633,37 @@ accepted replies. To rerun with fresh native execution, use
 
 ```sh
 blood run advent.day05.main --release
+blood run advent.day05.compare.main --release
 blood test day05 --release --skip-tag vm
 blood test day05 --tag vm --seeds 1000
 ```
 
 The CLI reads `inputs/day5.txt` when present. The example gives `4268` and
 `35332647`. The [first search](day05/solver.blood) uses insertion order
-to visit three layers. The [second](day05/part_two.blood) explores the
-four-digit display until the queue is empty. The [reverse graph](day05/reverse.blood)
+to visit three layers. The [reference BFS](day05/part_two.blood) explores
+the four-digit display until the queue is empty. The [reverse graph](day05/reverse.blood)
 answers which starting values could reach a particular display.
+
+### When can we skip the queue?
+
+The [optimized CLI](day05/closure.blood) keeps Part 1 unchanged. For
+Part 2 it tries to prove a whole initial range reachable from zero.
+With a division button `/d`, each target `q` needs a smaller reachable
+value that can produce a display between `d*q` and `d*q + d - 1`.
+Multiplication and append produce arithmetic progressions, so the same
+residues repeat. Check the early cases, one common period and the final
+block, which may be cut short by the display limit.
+
+After a successful proof, mark every valid product and append result.
+Group displays by their first two digits. Apply independent substitutions
+inside each group, then propagate to later groups by substitution and
+octal conversion. If any assumption fails, use the reference BFS.
+
+The [comparison runner](day05/compare.blood) requires the local input.
+It checks all 10,000 membership bits against BFS when the proof applies,
+then times each complete solve over 31 samples with parsing and both
+answers checked. See the [chapter notes](SECOND_ADVENT.md#day-5--rhythmic-factory)
+for the timings and a counterexample to circular reasoning.
 
 ### Testing a microwave
 
@@ -667,11 +689,19 @@ limit in Blood 0.0.25.
 
 ### Midnight Diner
 
-Both apps use the public example. Select the last two digits of a target in
+Both apps start with the public example. Select the last two digits of a target in
 the atlas and change hundreds or thousands with the page controls. Try
 **2026** for a seven-press route and **2091** for an unreachable display.
 Play starts from zero or resumes a paused route. Manual entry interrupts
 playback. Back replays a shorter prefix of the selected route.
+
+Select **Try ÷5 proof** to switch to an original keypad. For targets
+through 1999, each pair of presses appends 0 or 5 and divides by 5.
+This doubles the previous display or doubles it and adds one. Try **1999**
+and step back from the end to see the intermediate value 9995. These
+recipes illustrate the proof and may take extra presses. Above 1999 the
+atlas gives shortest routes again. Try **2007** and **2008** to find the
+first gap. **Original keys** returns to the public example.
 
 From `2026/` in the Nix environment, launch the native app with
 

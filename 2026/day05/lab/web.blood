@@ -40,11 +40,18 @@ priv fn machine(s: State, mut v: web.View<Msg>) {
             }
             for i in 0..6u64 {
                 let style = if s.last == .Some(i) { "pad lit" } else { "pad" }
-                action(mut v, keycap(i), style, .Press(i))
+                action(mut v, keycap(s, i), style, .Press(i))
             }
             action(mut v, "Reset", "reset", .Reset)
         }
         v.div { v => v.class("readout"); v.text(readout(s)) }
+    }
+}
+
+priv fn route_step(s: State, mut v: web.View<Msg>, i: u64) {
+    v.span { v =>
+        v.class(if i < s.position { "step done" } else { "step" })
+        v.text(keycap(s, s.path[i]))
     }
 }
 
@@ -61,11 +68,16 @@ priv fn program(s: State, mut v: web.View<Msg>) {
             if s.path.is_empty() {
                 v.text(if s.target == 0 { "The empty program starts here." } else { "No program reaches this display." })
             }
-            for i in 0..s.path.len() {
-                v.span { v =>
-                    v.class(if i < s.position { "step done" } else { "step" })
-                    v.text(keycap(s.path[i]))
+            if proof_target(s) {
+                for pair in 0..(s.path.len() / 2) {
+                    v.span { v =>
+                        v.class("pair")
+                        route_step(s, mut v, pair * 2)
+                        route_step(s, mut v, pair * 2 + 1)
+                    }
                 }
+            } else {
+                for i in 0..s.path.len() { route_step(s, mut v, i) }
             }
         }
         v.div { v =>
@@ -121,6 +133,11 @@ priv fn atlas(s: State, mut v: web.View<Msg>) {
 }
 
 priv fn web_draw(s: State, mut v: web.View<Msg>) {
+    v.div { v =>
+        v.class("keyset")
+        v.span { v => v.text(hint(s)) }
+        action(mut v, switch_label(s), "switch", .Switch)
+    }
     v.div { v =>
         v.class("worktop")
         v.div { v =>

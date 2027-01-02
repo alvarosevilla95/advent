@@ -8,8 +8,15 @@ pub struct Atlas {
     priv seen: std.BitSet
 }
 
-pub fn example_atlas() -> Atlas {
-    let buttons = parse_buttons(example()) ?? []
+// An original keypad for demonstrating induction without using puzzle input.
+priv const PROOF_KEYS: str = "[0] [5] [/5] [0->9] [oct] [bksp]"
+
+pub fn example_atlas() -> Atlas { build_atlas(example()) }
+
+pub fn proof_atlas() -> Atlas { build_atlas(PROOF_KEYS) }
+
+priv fn build_atlas(input: str) -> Atlas {
+    let buttons = parse_buttons(input) ?? []
     let parents = Vec.filled<u16>(DISPLAY_COUNT, 0)
     let via = Vec.filled<u8>(DISPLAY_COUNT, 0)
     let seen = search(buttons, { from, to, index =>

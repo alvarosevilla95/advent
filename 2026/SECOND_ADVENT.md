@@ -111,7 +111,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–4 complete · Day 5 next.** The ideas below are candidates. Day 12 is the
+**Days 1–5 complete · Day 6 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -120,7 +120,7 @@ flagship. The rest can earn their place during the walkthrough.
 | [2 · Fulminating Farmland](README.md#day-2--fulminating-farmland) | Refined types, compile-time tables and SIMD | Scrub the two robots' journeys |
 | [3 · Foggy Forest](README.md#day-3--foggy-forest) | Bitsets, scoped concurrency and deterministic schedules | Edit a grove and inspect three rays |
 | [4 · Perilous Pier](README.md#day-4--perilous-pier) | SIMD, services and typed HTTP | Discover conflicting periods at the repair desk |
-| [5 · Rhythmic Factory](README.md#day-5--rhythmic-factory) | Model checking and Wasm | Reuse Midnight Diner |
+| [5 · Rhythmic Factory](README.md#day-5--rhythmic-factory) | Model checking, induction and Wasm | Play a proof at Midnight Diner |
 | [6 · Obscured Airfield](README.md#day-6--obscured-airfield) | Layout, niches and generated code | A public cut of the Bloodshot film |
 | [7 · Lava Flows](README.md#day-7--lava-flows) | Static service wiring and specialization | Explore a proof in Caldera |
 | [8 · Word Pass](README.md#day-8--word-pass) | Views, integer arithmetic and mutation testing | Trace a letter backwards |
@@ -326,3 +326,48 @@ server, then explain why the browser still needs its own contract test.
 The web route solves one barcode with the general solver. For the site,
 keep the public samples and keyboard controls, offer text alongside colour
 and evaluate a Wasm repair function when we tackle hosting.
+
+### Day 5 · Rhythmic Factory
+
+**Puzzle.** Start a microwave at zero and sum the distinct displays
+reachable in at most three presses. Part 2 allows unlimited presses on
+a four-digit display. A button that would exceed 9999 leaves it unchanged.
+On our input, 87 values appear in Part 1 and 8,793 in Part 2.
+
+**What paid off?** The original two breadth-first searches took 464.21 µs.
+Keeping Part 1 and [proving reachability](day05/closure.blood) for Part 2
+took 10.33 µs, saving 453.88 µs (44.9×). Heap allocation fell from 136,576
+to 17,984 bytes. One M5 Max thread, Blood 0.0.25, median of six 31-sample
+release medians per version, alternating order. Both parsed the real input
+and checked both answers. File I/O was excluded.
+
+**How do you reach seven?** Append 3 to 2 and divide 23 by 3. All we
+needed was a smaller display and one value in the range 21–23. Strong
+induction proves the whole range 0–3333 on our keypad. At the top, only
+9999 works. Producing 10000 would leave the display unchanged.
+
+**What remains?** Division and backspace land inside that range. Every
+source of a product or append that fits is already reachable. The remaining
+buttons can only leave a display alone or increase it. Split 3742 into
+row 37 and suffix 42. Apply the substitutions that keep the row first.
+They commute because no rule creates another rule's source. Then send
+the results to later rows. Four-digit inputs from 1000 through 4095
+also have a valid octal conversion into a later row. Keep BFS whenever
+the proof fails and for finding shortest paths in the diner.
+
+**The test that mattered.** Allowing a witness equal to the target failed
+on seed 345. The [property](day05/closure_tests.blood) shrank to multiplying
+one by three and halving it. Ending at one tells us nothing about how to
+reach one from zero. The corrected code passed the replay. The [comparison
+runner](day05/compare.blood) also checked the entire reachable set against
+BFS on the real input. Distinct sets can have the same sum.
+
+**Essay and showcase.** Keep [Midnight Diner](README.md#midnight-diner)
+as an offline interactive chapter with its original palette. The public
+example exercises the fallback. The new ÷5 keypad plays a constructive
+proof for 0–1999. Each pair reads one binary digit of the target. Compare
+a proof recipe with a shortest path and follow a stale timer through the
+shared [Blood update function](day05/lab/state.blood). Credit
+[blood-web](https://github.com/anomalyco/blood-web/tree/3f1b2592314d5529a44578bd515bc5dcc8f164f1)
+and retain its MIT notice. Load the standalone 342 KiB page on demand.
+Keep the manual Step control and offer a text recipe if Wasm is unavailable.
