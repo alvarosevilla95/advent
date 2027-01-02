@@ -153,3 +153,24 @@ test "joining two nontrivial paths leaves their far ends paired" {
     assert splice(mut mate, 3, 4, 2)
     assert mate[0] == 4 && mate[4] == 0
 }
+
+test "contradictory edges after the last path fall back to the original error" {
+    let board = ".7.....\n.......\n....J.."
+    let expected: Option<(u64, u64)> = try {
+        let _ = reference(board)?
+        .None
+    } catch {
+        InvalidBoard { x, y } => .Some((x, y))
+        _ => ?
+    }
+    assert expected is .Some(_)
+    assert packed_scores(board) is .None
+    let actual: Option<(u64, u64)> = try {
+        let _ = solve_both(board)?
+        .None
+    } catch {
+        InvalidBoard { x, y } => .Some((x, y))
+        _ => ?
+    }
+    assert actual == expected
+}

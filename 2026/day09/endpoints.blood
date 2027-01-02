@@ -80,7 +80,9 @@ priv fn join_paths(mut cells: [u8], stride: u64, mut gaps: Vec<u32>, mut mate: [
             score += COST[(tile & ALL).to_u64()] * (i / stride + 1000 * (i % stride - 1))
             for (k, dir) in [(i - stride, NORTH), (i + 1, EAST), (i + stride, SOUTH), (i - 1, WEST)] {
                 if (tile & dir) == 0 || cells[k] != 0 { continue }
-                if !splice(mut mate, i, k, paths) { return .None }
+                // A pending gap can receive a third edge before its turn.
+                // Once the circuit closes, no further join is legal.
+                if paths == 0 || !splice(mut mate, i, k, paths) { return .None }
                 paths -= 1
             }
         }

@@ -645,6 +645,21 @@ The first reduced replay ran out of tape after the fix because the
 correct solver reached more random draws. Drawing all seven choices
 before the first assertion made that witness replayable.
 
+**What if the input contradicts itself?** An independent review found
+this board by fuzzing a C model. We reproduced the trap in release Blood.
+
+```text
+.7.....
+.......
+....J..
+```
+
+A gap can collect a third edge before we visit it again. The path count
+reached zero while another join was pending. Subtracting one trapped
+before the tile check could report the contradiction. The [guard](day09/endpoints.blood)
+now returns control to Union-Find before that join. The [regression](day09/packed_tests.blood)
+checks that the original and optimized solvers report the same bad tile.
+
 **Could a solver that did nothing pass?** Every recovered tile would be
 correct, and both scan orders would agree. Our [generator for damaged
 rings](day09/solver_tests.blood) always erases a corner we know must be
