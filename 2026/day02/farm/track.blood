@@ -4,6 +4,14 @@ priv const INK: u32 = 0x173733
 priv const PALETTE: [u32; 6] = [0xff6252, 0xff9a42, 0xffdc55, 0x73df8c, 0x62b7ff, 0xbd94ff]
 priv const LETTERS: [str; 6] = ["r", "o", "y", "g", "b", "v"]
 
+// The underlined instruction keeps its full cost while the robot moves.
+priv fn move_label(stops: [u64], t: f32, compact: bool) -> str {
+    let i = t.to_u64()
+    if i + 1 >= stops.len() { return "" }
+    let cost = stops[i + 1] - stops[i]
+    if compact { "${LETTERS[stops[i + 1] % 6]}  +$cost" } else { "+$cost" }
+}
+
 // Show a sliding window of commands, and underline the robot's current move.
 priv fn commands(mut v: ui.View<Msg>, stops: [u64], t: f32, w: f32) {
     let count = stops.len() - 1
@@ -67,7 +75,12 @@ priv fn track(mut v: ui.View<Msg>, name: str, stops: [u64], t: f32, w: f32, h: f
         label(mut v, name, 16.0, 7.0, 135.0, 16.0, accent, .Left)
         let steps = std.f32.round(d).to_u64()
         label(mut v, "$steps steps", w - 145.0, 7.0, 129.0, 16.0, 0xfff6dc, .Right)
-        if w >= 490.0 { commands(mut v, stops, t, w) }
+        if w >= 490.0 {
+            commands(mut v, stops, t, w)
+            label(mut v, move_label(stops, t, false), 115.0, 7.0, 32.0, 14.0, 0xfff4d4, .Center)
+        } else {
+            label(mut v, move_label(stops, t, true), (w - 84.0) * 0.5, 7.0, 84.0, 16.0, 0xfff4d4, .Center)
+        }
 
         box(mut v, 0.0, 43.0, w, h - 43.0, 0.0, 0x6f9c4d)
         box(mut v, 0.0, y - 39.0, w, 59.0, 0.0, 0x946540)

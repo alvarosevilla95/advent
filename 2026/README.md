@@ -198,17 +198,34 @@ costs a full lap. The `Steps` type constrains a move to 1–6 steps. The
 [tests](day02/solver_tests.blood) walk the cycle to check the direction and
 distance of all 36 transitions. Run `blood test day02/solver_tests.blood`.
 
+### Both answers in one pass
+
+The [CLI solver](day02/simd.blood) numbers `rvbgyo` from 0 to 5. Read two
+blocks one byte apart and compare corresponding penalties. Count one for
+each `current >= previous`, including the first move from red. Part 1 is
+six times that count minus the last penalty. Part 2 is six times the
+program length minus the maximum penalty. See the [worked example and
+real timings](SECOND_ADVENT.md#day-2--fulminating-farmland).
+
+The original two passes handle invalid programs and lengths above 4,081.
+Compare both implementations on the same synthetic 932 instructions.
+
+```sh
+blood bench --json -k bench_both --samples 31 --warmup-ms 100 day02/bench.blood
+```
+
 ### Reading the optimized loop
 
 From this directory, ask Blood for assembly interleaved with source lines.
 
 ```sh
-blood profile advent.day02.main --release --fn advent.day02.solve --asm
+blood profile advent.day02.main --release --fn advent.day02.solve_both --asm
 ```
 
-Search for `COLOR_BY_BYTE` and `target.index()`. Blood 0.0.25 inlined
-`distance` into `solve` on Apple Silicon, so filtering for `distance` alone
-found no function. The compiler evaluates `build_color_table()` in the
+Search for `cmhs.16b` to find the unsigned comparison, then `umax.16b`
+for the maximum. In the fallback, look for `COLOR_BY_BYTE` and
+`target.index()`. Blood 0.0.25 inlined `distance` into `solve_both` on Apple
+Silicon, so filtering for `distance` alone found no function. The compiler evaluates `build_color_table()` in the
 `const` initializer. The loop loads a single byte from the table and checks
 for `.None` before calculating the distance.
 
@@ -240,12 +257,12 @@ violet on the way from red to blue changes two losses of one to a single
 loss of two. Either way, the losses add up to the largest position present.
 
 The [SIMD solvers](day02/simd.blood) share a loop that finds the maximum
-16 bytes at a time. The CLI uses `part_two_swizzle`. Compare `bench_two_simd`
+16 bytes at a time. The baseline uses `part_two_swizzle`. Compare `bench_two_simd`
 (six comparisons), `bench_two_swizzle` (two register lookups) and
 `bench_two_gather` (16 indexed byte loads from a 256-byte table) on the
 same 932 instructions. The `_long` variants use 32,768 instructions.
 
-In the ARM64 assembly above, look for two `tbl.16b` instructions. One
+In the ARM64 assembly above, look for two `tbl.16b` instructions per block. One
 retrieves the expected character and one retrieves its penalty. The
 `cmeq.16b` comparison rejects lookalikes such as `c` in the slot for `b`.
 Then `umax.16b` keeps 16 running maxima and `umaxv.16b` collapses them to
@@ -253,8 +270,8 @@ one byte. The [tests](day02/part_two_tests.blood) check all 256 byte
 values before reduction and compare all five solvers with a robot that
 checks every possible step on every move.
 
-To inspect the software gather on Apple Silicon, change `part_two_swizzle`
-to `part_two_gather` in a scratch copy of [main.blood](day02/main.blood)
+To inspect the software gather on Apple Silicon, change the call in
+`reference` from `part_two_swizzle` to `part_two_gather` in a scratch copy of [simd.blood](day02/simd.blood)
 and rerun the assembly command. NEON has no general memory gather
 instruction. Look for `umov.b` extracting the indices and `ld1.b` loading
 individual lanes. Use `--hw` on the benchmark for a separate counter run.
@@ -276,7 +293,9 @@ lockfile.
 Press **Play** or **Space**. Both robots take one instruction per beat.
 On move three, the original program `rybryb` reaches step 10 while the
 rearranged program `rrbbyy` reaches step 16. They finish at 16 and 32.
-The underlined letter is the next destination.
+The underlined letter is the next destination. The number with a plus sign
+shows the full cost of that move. Step once and compare yellow (+2) with red (+6).
+Narrow windows show just the destination letter and cost.
 
 - Drag the timeline, use **←** and **→** to step, or **Home** and **End** to
   jump to either end. Seeking pauses playback. **↺** returns to the start.

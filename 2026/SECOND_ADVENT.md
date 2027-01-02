@@ -57,9 +57,13 @@ already in memory. All 23 answers were checked after each pass.
 
 ## Checklist for each day
 
-Keep the walkthrough short. Cover the main trick, its trade-off, one
-revealing test and a recommendation for the site. Use the checklist
-below as prompts when useful. Save deeper experiments for later unless
+Start each walkthrough with a brief puzzle recap and a sentence for
+each part. Show the original and new runtimes side by side, the speedup
+and the time saved on the same real input. Time the whole solve with
+parsing included and I/O excluded. Label synthetic measurements separately.
+For fused solvers report the combined time. Keep the rest short. Cover
+the main trick, its trade-off, one revealing test and a site recommendation.
+Use the checklist below as prompts when useful. Save deeper experiments for later unless
 they could change a correctness or integration decision.
 
 ### Engineering
@@ -107,7 +111,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Day 1 complete · Day 2 next.** The ideas below are candidates. Day 12 is the
+**Days 1–2 complete · Day 3 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -126,6 +130,11 @@ flagship. The rest can earn their place during the walkthrough.
 | [12 · Unfathomable Workshop](README.md#day-12--unfathomable-workshop) | Audio threads, FFI and rendering | Explore The Long Way In with sound |
 
 ### Day 1 · Dusty Shed
+
+**Puzzle.** Count the IDs in a shipment. Part 1 multiplies the three
+most frequent IDs. Part 2 multiplies the three least frequent IDs that
+appear. First appearance breaks ties in both rankings. On the real input
+we went from 14.65 µs to 3.03 µs for both parts, saving 11.62 µs (4.8×).
 
 **Opening question.** The [original solver](day01/solver.blood) already
 counts once for both parts. What work remains in each row? On our input
@@ -183,3 +192,46 @@ for the surrounding page. A browser rewrite adds little here. Before
 publication, check playback of ANSI repeat characters, provide a still
 and a text explanation, and offer user-controlled playback. Save sparse
 sets and component storage for the future game.
+
+### Day 2 · Fulminating Farmland
+
+**Puzzle.** A robot starts on red and follows a repeating `roygbv` track.
+Part 1 visits the next occurrence of each requested color in order. Part 2
+always chooses the farthest next stop among the remaining instructions.
+Both ask how many steps the robot takes. Repeating red costs six steps.
+
+**What paid off?** Both parts on the same 932 real instructions took
+**596 ns → 73 ns** (8.2×, saving 523 ns). The [original CLI](day02/simd.blood)
+already used SIMD for Part 2. The new loop brings Part 1 into that sweep.
+Neither allocated on the heap. Blood 0.0.25 on the M5 Max, median of six
+31-sample release medians per version, alternating order. Each run included
+decoding and validation, excluded file I/O and checked both answers.
+The [tracked benchmarks](day02/bench.blood) use a synthetic mix of the same size.
+
+**Where did the middle go?** Give `rvbgyo` penalties 0 through 5. Each
+move contributes `prev - curr`, plus six whenever `curr >= prev`. On
+`obbvb` the penalties including the start are `0 5 2 2 1 2`. The middle
+terms cancel. Three additions of six leave `18 - 2 = 16`. The greedy
+order `vbbbo` earns all five additions, leaving `30 - 5 = 25`.
+
+**Decision.** Keep the [walking model](day02/solver_tests.blood), the
+original two-pass solver and the decoder experiments. Use overlapping
+loads one byte apart to compare 16 pairs at once while keeping the maximum.
+Fall back above 4,081 instructions to keep each byte counter within
+255 increments. Invalid bytes also take the original path for
+diagnostics. The [farm](day02/farm) still needs every stop for seeking.
+
+**The test that mattered.** Change the vector comparison to `>`. Seed 0
+failed and shrank to 17 reds, the smallest program with a complete block.
+The mutant gives 6 steps instead of 102. The repaired loop passed the
+replay. Walk one waypoint at a time for Part 1 and try all six destinations
+on each move for Part 2. Require an actual SIMD result before comparing.
+
+**Essay and showcase.** Let readers scrub the two lanes on `rybryb`.
+Pause after the first red. Why is the next red worth more than yellow?
+Keep the farmland palette, letter labels and explicit step costs. Reuse
+the route data and easing in a small keyboard and touch replay with
+a static table for readers who prefer text. Use only the public example.
+Show how Blood's [standard library](https://github.com/anomalyco/blood/tree/v0.0.25)
+turns a vector comparison into ARM64 `cmhs.16b`. Follow the cubic easing
+curve into Day 7's shaders and Day 12's camera.

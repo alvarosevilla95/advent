@@ -15,6 +15,16 @@ test "two robots reach different waypoints on the same clock" {
     assert position(routes.rearranged, 6.0) == 32.0
 }
 
+test "the next instruction shows its full cost through a scrub, including repeated colors" {
+    let s = example_replay()?
+    let routes = s.programs[0]
+    assert move_label(routes.original, 1.0, false) == "+2"
+    assert move_label(routes.rearranged, 1.0, false) == "+6"
+    assert move_label(routes.rearranged, 1.5, true) == "r  +6"
+    assert move_label(routes.rearranged, 2.0, true) == "b  +4"
+    assert move_label(routes.rearranged, 6.0, true) == ""
+}
+
 test "pause, seek and resume preserve one outstanding wakeup" {
     let s = example_replay()?
     let cmds = ui.Cmds.new<Msg>()
