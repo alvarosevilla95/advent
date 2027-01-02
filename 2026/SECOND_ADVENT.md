@@ -113,6 +113,26 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 [bgpu](https://github.com/Joseluk/bgpu) and the
 [mutation testing tools](day08/MUTATIONS.md) where we used them.
 
+### Three homepage studies
+
+Run `node site/studies/build.mjs` from `2026/` and open
+`.blood/site/studies/index.html` directly. Switch covers along the top.
+The [studies](site/studies/) use the same twelve chapter excerpts and
+the splits from [one complete pass](#the-whole-advent).
+
+- **Woodcut** opens on the clock tower and red moon from the Day 12
+  shader. Follow the time claim to the recorded run.
+- **Postmarks** treats each chapter as a stamp you can pick up and read.
+- **Chronograph** stretches the run by a factor of 10,000. Day 10 takes
+  more than five seconds on the dial.
+
+Build the [real workshop](README.md#open-the-browser-edition) first to
+include it as a separate local page linked from Day 12. Only that build
+includes the real puzzle input. The studies also work without it. This
+directory is for local comparison, with no deployment configured.
+The two Latin Fraunces faces come from Fontsource under the
+[SIL Open Font License](site/studies/fonts/OFL.txt).
+
 ## Chapter notebook
 
 **All twelve days complete.** The combined runner and tests are in place.
