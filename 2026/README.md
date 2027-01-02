@@ -32,8 +32,14 @@ The two generated files stay local. **`workshop.html` contains the real
 puzzle input in recoverable form.** It loads only when you enter the
 workshop from Day 12. The homepage uses local fonts and needs no server.
 
-For the cover, twelve postcards and timing replay alone, no puzzle inputs
-or Blood installation are needed. This build omits the workshop link.
+Open stamp 12 or append `#day-12` to the page URL to read
+[the first essay](site/day12/essay.html). Its diagrams use the public
+example. Follow the light from step 6 to 7, then compare the two turns
+from the west door. The real workshop opens in a separate tab.
+
+The standalone build includes the essay, both diagrams, the other
+eleven postcards and the timing replay. It needs neither puzzle inputs
+nor a Blood installation and omits the workshop link.
 
 ```sh
 node site/build.mjs --standalone

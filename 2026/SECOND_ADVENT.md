@@ -117,9 +117,19 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 We chose **Woodcut** for the cover, **Postmarks** for the twelve
 chapter links and **Chronograph** for the performance story. Each stamp
-opens a short postcard with its own URL, a link to the relevant Blood code
+opens a chapter with its own URL, a link to the relevant Blood code
 and a time from the same measured pass. The cover ends with a letter to
-Blood. The first full essay still to write is Day 12.
+Blood. [Day 12](site/day12/essay.html) is the first full essay. The other eleven
+chapters are short postcards.
+
+The Day 12 essay asks where to draw a light at step 500 trillion. It
+starts with the seam between steps 6 and 7 of a 40-step walk. Readers
+can step through the seven visits, inspect the six door pairs for T and
+compare the solver’s tile counts with the player’s ordered visits.
+The [figures](site/day12/plate.mjs) use the public example, and the
+[excerpts](site/day12/chapter.mjs) come from the actual Blood player.
+The chapter ends with the real workshop and its music box. The standalone
+edition links to the Wasm bridge instead.
 
 [Build and check the site](README.md#advent-of-blood-site) from this
 repository. The [static page](site/index.html) includes the postcards and
@@ -152,7 +162,7 @@ The two Latin Fraunces faces come from Fontsource under the
 
 **All twelve days complete.** The combined runner and tests are in place.
 Both histories are on `master`. Day 12 now has a working browser edition.
-The combined homepage is ready locally. Next, expand the Day 12 postcard into the first interactive chapter.
+The combined homepage and the Day 12 essay are ready locally.
 
 | Day | Blood feature to explore | Possible experience |
 | --- | --- | --- |

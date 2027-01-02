@@ -11,5 +11,5 @@ export const chapters = [
   ['endpoints.blood', 'Draw a wire from A to B and another from C to D. Join B to C. Now A and D are a pair, and connecting them would shut the loop. Two writes record that fact for the next repair.'],
   ['anchors.blood', 'I spent a long time deciding how much work to do before the search. Checking every pair of robots saved guesses. Checking only pairs involving the two longest routes gave a cheaper hint, and the same shortest broadcast.'],
   ['rank.blood', 'Suppose an instruction adds three only to values below seven. Both five and eight can end up at eight. Counting the distinct outputs loses one of those inputs. Counting on either side of the cut keeps both.'],
-  ['journey.blood', 'Try jumping to the middle, then follow the light down to the floor. Each room remembers where its visits end. A binary search picks the next room, and subtracting the previous end gives the step inside it.']
+  ['journey.blood']
 ];

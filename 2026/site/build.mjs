@@ -2,6 +2,7 @@ import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { days, total, time, pad, stamp, tilt, dial } from './shared/edition.mjs';
 import { pack } from './shared/pack.mjs';
+import { essay } from './day12/chapter.mjs';
 import { chapters } from './chapters.mjs';
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
@@ -17,7 +18,8 @@ function postcard([name, ns, story], i) {
   const day = pad(i + 1);
   const next = i === days.length-1 ? '<a href="#run">The run →</a>' :
     `<a href="#${id(i+1)}">Day ${pad(i+2)} →</a>`;
-  const play = i === 11 && !standalone ? '<a class="action" href="workshop.html">Enter the workshop <b>→</b></a>' : '';
+  const body = i === 11 ? essay(source, standalone) : `<p>${story}</p>
+    <p>${detail}</p>`;
   return `<article class="page postcard" tabindex="-1" id="${id(i)}" aria-labelledby="title-${day}">
     <div class="letterhead">
       <div class="eyebrow">Day ${day} &nbsp; / &nbsp; December 2026</div>
@@ -35,9 +37,7 @@ function postcard([name, ns, story], i) {
         </svg>
       </div>
     </div>
-    <p>${story}</p>
-    <p>${detail}</p>
-    ${play}
+    ${body}
     <div class="links">
       <a href="${source}/day${day}/${file}">Blood source ↗</a>
       <a href="#run">${time(ns)} <span class="unit">µs</span> in the run</a>
@@ -61,7 +61,8 @@ const page = read('index.html')
   .replace('<!-- postcards -->', () => days.map(postcard).join('\n'))
   .replace('<!-- dial -->', () => dial())
   .replace('<!-- times -->', () => times);
-const html = pack(page, read('site.css'), read('player.js'));
+const html = pack(page, read('site.css') + '\n' + read('day12/essay.css'),
+  read('player.js') + '\n' + read('day12/walk.js'));
 
 mkdirSync(output, {recursive:true});
 if (!standalone) {

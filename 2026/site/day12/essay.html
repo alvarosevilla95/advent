@@ -1,0 +1,90 @@
+<div class="essay">
+  <p class="lead">I’d just finished Advent of Code. I knew the length of the shortest walk across the workshop. I wanted to watch a light trace it, so I drew a maze and put a slider underneath.</p>
+  <p>Suppose you drag it to step 500 trillion. Where should I draw the light?</p>
+  <p>My solver could tell me how far to walk. To make it fast, I’d thrown away the directions.</p>
+  <!-- invitation -->
+
+  <h2>One step through the door</h2>
+  <p>On the last day, I had to get from the west door of a room called T to its east door. I could take one step at a time, up, down, left or right. The catch was what the map meant.</p>
+  <p>On my input, T was a square of 19 × 19 symbols. Each symbol stood for a room with its own 19 × 19 map. The puzzle asked me to replace every symbol with its map, eight times, then replace the remaining symbols with actual tiled floors.</p>
+  <p>One starting map, eight expansions and one layer of floors. That made the workshop <strong>19¹⁰ tiles wide</strong>. A little over six trillion.</p>
+  <p>Here’s a smaller one I could draw in full. It’s the public example with just the first round. Each dashed square holds a five-by-five floor. Follow the red path from the left. The first two floors are identical copies of T.</p>
+  <p><strong>What changes between steps 6 and 7?</strong> I’ve paused the example on the last tile of the first room. Take one step to the right.</p>
+
+  <!-- plate -->
+
+  <p>At step 7 the light has moved one tile. The room is still called T. But the counter <i>inside</i> that room has gone back to zero. This is a different visit to the same floor.</p>
+  <p>Keep that little reset in mind. I’ll need it when I get back to the slider.</p>
+
+  <h2>What the next room needs to know</h2>
+  <p>Imagine you’re standing outside that first T. I can tell you it takes six steps to cross from west to east. Do you care that the path dips south to get around a wall?</p>
+  <p>For the bigger map, all I need is the cost of getting to each exit. There’s one door in the middle of each wall. That gives me six distinct pairs. Walking a path backwards costs the same, so that’s the whole price list. If two doors don’t connect, I mark that pair unreachable.</p>
+  <p>A breadth-first search spreads out one step at a time. The first time it reaches a door, I know the shortest distance to it. Try west to north, then west to south. Why does one cost twice as much?</p>
+
+  <!-- doors -->
+
+  <p>The doors look equally far away. To reach the north door from the west, you have to take a step south before you can head north. That detour is still there, tucked inside the number eight.</p>
+  <p>I made a price list for each of my 36 floor designs. Now I could replace a whole floor with four dots and a handful of weighted edges. I joined facing doors in neighbouring rooms with an edge costing <em>one step</em>. That’s the step from 6 to 7.</p>
+  <p>The edges now had different costs. Dijkstra’s algorithm let me explore the cheapest way to the next door first. Out came six prices for the room containing all those floors. A bigger room, but exactly the same six questions.</p>
+
+  <details>
+    <summary>Can I really throw away all the other doors?</summary>
+    <p>I nearly got this wrong. A big room has openings all along the edge where its children meet the outside world. I needed to check that no off-centre opening could lead to another opening on the boundary.</p>
+    <p>I changed the top-left room in the example. Two side doors now connected to each other, cut off from the four central doors. The west-to-east answer was still 40. Even a correct answer let my assumption slip through.</p>
+    <p>I borrowed the union-find structure from <a href="#day-09">Day 9</a> to group connected doors. If an off-centre opening shares a group with any other exterior opening, the <a href="@src/graph.blood">reference solver</a> rejects that layout.</p>
+  </details>
+
+  <h2>The extra tile</h2>
+  <p>Look back at the seven visits. Three take six steps apiece. The other four take four each. That adds up to 34. There are six seams between the rooms, so we get 40.</p>
+  <p>Then I noticed what happened if I counted the tile I was standing on.</p>
+  <figure class="sum">
+    <div aria-label="Seven plus seven plus five plus five plus five plus five plus seven equals forty-one tiles">
+      <span>7</span> + <span>7</span> + 5 + 5 + 5 + 5 + <span>7</span> = <b>41</b>
+    </div>
+    <figcaption>41 tiles visited &nbsp;·&nbsp; 40 steps taken</figcaption>
+  </figure>
+  <p>The last tile of one room and the first tile of the next are neighbours. They’re already in the sum. I could add up tile counts all the way to the top. A single subtraction at the end gives me steps.</p>
+  <p>On my input, the same door pairs stayed connected from one level to the next. I also checked that each crossing had only one possible sequence of rooms. That second check matters. Give me a loop and one way round might get cheaper as the rooms grow.</p>
+  <p>I could now count how often each smaller crossing appeared. In the example above, that’s three west-to-east crossings of T and four turns. Each list of counts became one row of a matrix. Multiply the counts by the tile costs for the current level, add them up, and you’ve priced a crossing one level up.</p>
+  <p>Of the 216 possible door pairs across my 36 designs, only 72 were connected. Nine rounds of sums on those 72 numbers took me all the way to the top.</p>
+  <p>That got me the last puzzle answer. Part two was the star ceremony. I could have gone to bed.</p>
+
+  <details>
+    <summary>The second pass &nbsp;·&nbsp; How do 81 junctions fit in 64 bits?</summary>
+    <p>When I came back to squeeze all twelve days into a millisecond, I looked at the floors again. On my 19 × 19 plans, every other tile along each axis could be a junction. That left a 9 × 9 grid of them.</p>
+    <p>Colour the grid like a chessboard. From a black junction, one corridor always takes you to white. All four doors touch black. So a wave of the search needs room for at most 41 black junctions or 40 white ones. Each colour fits in a single Blood <code>u64</code>.</p>
+    <p>The <a href="@src/lattice.blood">faster solver</a> checks the geometry first. It also checks the routes before reusing them. If the shortcut fails, the general solver takes over. That’s what happens on the little example above.</p>
+    <figure class="race-times">
+      <div>Original sparse solver <b>148.34 µs</b></div>
+      <div>Lattice solver <b>42.82 µs</b></div>
+      <figcaption>3.46× faster on one M5 Max thread. Blood 0.0.25, release, parsing included, file I/O excluded. Median of six alternating 31-sample medians per version.</figcaption>
+    </figure>
+    <p>The <a href="#run">twelve-day replay</a> shows 63.291 µs for this chapter. That’s the split from one recorded run. The comparison above timed Day 12 on its own.</p>
+  </details>
+
+  <h2>Go straight to step 500 trillion</h2>
+  <p>Here’s what I’d thrown away. Those three copies of T in the sum could change places with any of the turns and the arithmetic would still work. Try drawing the resulting walk.</p>
+  <p>For the workshop I kept a second version of the route. Every time the light enters a room, I need to know which copy it’s in, which crossing to follow, which way round to walk it and where this visit ends.</p>
+  <!-- visit -->
+  <p>In Blood, <code>@derive(Copy)</code> lets me copy this little record by value. The <code>route</code> field is an index into a shared table, so copying a visit costs the same whether the walk inside it takes six steps or six trillion. All three west-to-east visits to T can point to the same little walk. I can even reuse it from east to west by reading it backwards.</p>
+  <p>The field I like best is <code>end</code>. For the seven visits above I store <strong>7, 14, 19, 24, 29, 34, 41</strong>. Each number is the first step <i>outside</i> that visit. To find step 7 I want the first number strictly greater than 7. That’s 14, so I’m in the second T. Subtract the previous end and I’m at local step zero.</p>
+  <p>That’s the whole trick behind the slider. A binary search finds the visit. Subtract its start, reverse the offset if needed, and ask the same question inside that room. Nine descents later I’m looking at a tile on a floor small enough to hold in my hand.</p>
+  <p>Those same 72 crossings at ten levels gave me <strong>720 shared routes</strong>. I never had to walk the first 499,999,999,999,999 steps.</p>
+
+  <details>
+    <summary>What happens if I drop the equals sign?</summary>
+    <p>Here’s the decision in the middle of the binary search.</p>
+    <!-- comparison -->
+    <p>Change <code>&lt;=</code> to <code>&lt;</code>. At step 7 the search now picks the first T and asks for tile 7 in a seven-tile walk. The last valid index is 6.</p>
+    <p>The <a href="@src/journey_tests.blood">boundary test</a> asks for every end and the step immediately before it. On small maps I also expand the whole floor and check each move. The destination must be open, and the light must move exactly one tile.</p>
+    <p>I also tried making horizontal door crossings free in the distance solver. Walking the expanded floor tile by tile caught that mistake on seed 2. That’s why I kept the <a href="@src/solver_tests.blood">tile search</a> around.</p>
+  </details>
+
+  <h2>What does a room sound like?</h2>
+  <p>By then I had a light I could follow all the way down. I also had three numbers changing under my fingers. A room, a depth and a position from left to right inside that room. They looked suspiciously like the controls on an instrument.</p>
+  <p>The room picks one of four patterns of notes. As you descend, I mix more of the third harmonic into each new note, so the little metal tines sound brighter. The light’s position steers the sound between your ears. A moment later the echo comes back on the opposite side.</p>
+  <p>The music keeps its own time. At 80 beats a minute, an eighth note lasts exactly 18,000 frames of 48 kHz audio. The picture can stutter. The music box still knows when to pluck the next note.</p>
+  <p>That’s my favourite bit of Blood in this whole project. The <a href="@src/workshop/score.blood.in">same synthesizer</a> runs on a thread in the desktop app and inside a Web Audio worklet in the browser. I wrote it once.</p>
+  <!-- workshop -->
+  <p class="coda">I started December wondering what I could throw away after parsing a file. On the last day I put a little of it back, just so I could hear where I was.</p>
+</div>
