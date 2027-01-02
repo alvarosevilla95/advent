@@ -119,3 +119,19 @@ priv fn move_camera(mut c: Camera, j: Journey, step: u64, dt: f64, fraction: f64
     }
     constrain(mut c, j, span)
 }
+
+// One pinch can translate and scale simultaneously. Keep the world point
+// under the old midpoint beneath the new one, even at a fractional depth.
+priv fn pinch(mut c: Camera, j: Journey, scale: f64,
+    from_x: f64, from_y: f64, to_x: f64, to_y: f64) {
+    let before = visible_width(j, c.zoom)
+    let delta = std.f64.ln(scale) / std.f64.ln(j.width.to_f64())
+    c.zoom = std.num.clamp(c.zoom + delta, 0.0, 9.0)
+    c.goal = c.zoom
+    c.transition = .None
+    c.following = false
+    let after = visible_width(j, c.zoom)
+    c.x += from_x*before - to_x*after
+    c.y += from_y*before - to_y*after
+    constrain(mut c, j, after)
+}

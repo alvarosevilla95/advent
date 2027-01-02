@@ -14,7 +14,7 @@ article { width:min(100vw, 1600px, calc((100svh - 62px) * 1.6)) }
 canvas { display:block; width:100%; height:auto; touch-action:none; user-select:none; -webkit-user-select:none }
 button, input { cursor:pointer; font:inherit; color:inherit; accent-color:var(--red) }
 button { background:none; border:none; font-size:12px; letter-spacing:.07em; text-transform:uppercase; min-height:40px; padding:0 8px }
-button:hover {color:var(--red)}
+@media (hover:hover) { button:hover {color:var(--red)} }
 :focus-visible { outline:2px solid var(--red); outline-offset:3px }
 canvas:focus-visible { outline-offset:-3px }
 nav { margin:0 3.6%; border-top:1px solid #393735; display:flex; align-items:center; gap:12px; height:56px }
@@ -26,7 +26,15 @@ button span { font-weight:400; color:#aaa7a4 }
 #status:empty { display:none }
 dialog { width:min(92vw, 490px); background:#131212; border:1px solid var(--rule); color:inherit; padding:24px; max-height:90svh }
 dialog::backdrop { background:#000b }
-dialog button { float:right; border:1px solid var(--rule) }
+dialog button { min-height:44px; border:1px solid var(--rule) }
+dialog form button { float:right }
+#restart { display:block; margin:12px 0 16px }
+#viewport { touch-action:none; -webkit-touch-callout:none }
+@media (max-width:410px) {
+  dialog { padding:16px; font-size:13px }
+  dialog dl { grid-template-columns:1fr; gap:4px }
+  dd + dt { margin-top:8px }
+}
 h2 { margin:6px 0 24px; color:var(--red); font-size:17px; text-transform:uppercase }
 p { line-height:1.6 }
 dl { display:grid; grid-template-columns:auto 1fr; gap:9px 18px; padding:18px 0; border-block:1px solid var(--rule) }
@@ -58,21 +66,25 @@ header, #press, #readout, .zoom { display:none }
   #viewport { overflow:hidden; position:relative; aspect-ratio:1; margin:12px 0 4px }
   canvas { position:absolute; width:200%; left:-5.9375%; top:-10.9375% }
   #readout { display:flex; justify-content:space-between; font-size:12px; color:#ccc6c1 }
-  #controls { display:grid; grid-template-columns:repeat(6,1fr); gap:7px }
-  #controls button { grid-column:span 2; min-height:44px; border:1px solid var(--rule); padding:0; background:#171616 }
+  #controls { display:grid; grid-template-columns:44px repeat(4,minmax(0,1fr)) 44px; gap:7px }
+  #controls button { touch-action:manipulation; grid-column:span 2; min-height:44px; border:1px solid var(--rule); padding:0; background:#171616 }
   #controls #play, #controls #sound { grid-column:span 3 }
-  #controls #sound[aria-pressed="true"] { color:var(--red) }
+  #controls :is(#sound,#follow)[aria-pressed="true"] { color:var(--red); border-color:var(--red) }
   #controls #play { color:var(--ink); font-weight:bold; background:var(--red); border-color:var(--red) }
   #seek { grid-column:2/6; grid-row:1; width:100%; margin:0; height:44px }
   #controls .zoom { display:block; grid-column:1; grid-row:1; font-size:22px; background:none; border:none }
   #controls .zoom:last-child { grid-column:6 }
   nav { margin:14px 0 0; gap:2px }
-  nav button { padding:0 4px; font-size:11px }
+  nav button { padding:0 4px; font-size:12px; min-height:44px }
   #expand { display:none }
+  #controls .zoom { width:44px }
+  #readout { margin-bottom:4px }
+  #seek { touch-action:pan-y pinch-zoom }
+  #seek:focus-visible { outline-offset:0 }
 }
 @media (max-height:740px) and (max-width:760px), (max-height:740px) and (hover:none) {
   #press { display:none }
-  article { width:min(100vw, max(320px, 100svh - 248px)) }
+  article { width:min(100vw, max(300px, 100svh - 248px)) }
   nav { height:44px; margin-top:6px }
 }
 @media (max-height:530px) and (min-width:550px), (hover:none) and (min-width:761px) and (orientation:landscape) {
@@ -89,6 +101,9 @@ header, #press, #readout, .zoom { display:none }
   nav { height:44px; margin:0 }
   #status { grid-column:1/-1 }
 }
+@media (orientation:landscape) and (max-width:630px) {
+  #tour span { display:none }
+}
 </style>
 <main>
 <article>
@@ -96,7 +111,7 @@ header, #press, #readout, .zoom { display:none }
 <img id="press" alt="" src="data:image/jpeg;base64,__PRESS__">
 <div id="stage">
   <div id="viewport">
-    <canvas width="1280" height="800" tabindex="0" aria-label="The Long Way In. A light crossing nine levels of nested workshops. Arrow keys step and zoom."></canvas>
+    <canvas width="1280" height="800" tabindex="0" aria-label="The Long Way In. A light crossing nine levels of nested workshops. Pinch to zoom, drag to pan, or tap to dive. Arrow keys step and zoom."></canvas>
   </div>
   <div id="readout"><span id="position"></span><span id="depth"></span></div>
   <div id="controls">
@@ -123,14 +138,16 @@ header, #press, #readout, .zoom { display:none }
   <form method="dialog"><button>Close</button></form>
   <h2 id="notes">12 / Field notes</h2>
   <p>Each room contains <span id="cells"></span> smaller rooms. Follow the light along the shortest crossing, <span id="length"></span> steps from the west door to the east. Take the tour or press Floor to descend all nine levels.</p>
-  <p>Press Play and use M to toggle sound. The room chooses the notes, depth changes their brightness, and the light moves the music from ear to ear.</p>
+  <p>Pinch to zoom around the point between your fingers. Lift one finger to keep panning. Follow returns to the light.</p>
+  <p>Press Play and use the sound button or M to toggle sound. The room chooses the notes, depth changes their brightness, and the light moves the music from ear to ear.</p>
   <dl>
     <dt>Space · M</dt><dd>Play or pause · Sound</dd>
     <dt>← → · ↑ ↓</dt><dd>Step · Zoom</dd>
     <dt>T · C · F</dt><dd>Ceiling · Follow · Floor</dd>
-    <dt>Tap · Drag</dt><dd>Zoom in · Pan the map</dd>
+    <dt>Tap · Drag</dt><dd>Dive one level · Pan the map</dd>
     <dt>R</dt><dd>Return to the west door</dd>
   </dl>
+  <button id="restart" data-key="82">Return to the west door</button>
   <small>Advent of Blood · Day 12 · __EDITION__<br>Made with Blood, bgpu and WebAssembly. <span id="backend"></span></small>
 </dialog>
 <script id="vertex" type="text/plain">__VERTEX__</script>

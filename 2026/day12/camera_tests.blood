@@ -109,3 +109,32 @@ test "scrolling past a zoom limit leaves follow engaged" {
     zoom_at(mut c, 0.2, 0.1, 0.2)
     assert c.following && c.goal == 9.0
 }
+
+test "a moving pinch doubles magnification and keeps the tile beneath the fingers" {
+    let j = journey(parse(example())?, 8)?
+    let c = overview(j)
+    cinematic_zoom(mut c, 9.0)
+    move_camera(mut c, j, 0, 5.0)
+    let before = visible_width(j, c.zoom)
+    let x = c.x + 0.25*before
+    let y = c.y - 0.125*before
+    pinch(mut c, j, 2.0, 0.25, -0.125, 0.125, 0.125)
+    move_camera(mut c, j, 0, 1.0)
+    let after = visible_width(j, c.zoom)
+    assert std.f64.abs(after*2.0 - before) < 0.00001
+    assert std.f64.abs(c.x + 0.125*after - x) < 0.00001
+    assert std.f64.abs(c.y + 0.125*after - y) < 0.00001
+    assert !c.following && c.transition is .None && c.goal == c.zoom
+}
+
+test "pinch limits use the visible span for translation and clamp both edges" {
+    let j = journey(parse(example())?, 8)?
+    let c = overview(j)
+    pinch(mut c,j,1e10,0.0,0.0,0.0,0.0)
+    assert c.zoom == 9.0
+    let x = c.x
+    pinch(mut c,j,2.0,0.0,0.0,0.25,0.0)
+    assert c.x == x-1.25
+    pinch(mut c,j,1e-12,0.0,0.0,0.25,-0.25)
+    assert c.zoom == 0.0 && c.x == j.side.to_f64()*0.5 && c.x == c.y
+}

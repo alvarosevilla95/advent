@@ -100,3 +100,12 @@ pub fn web_frame(id: u64, dt: f32, mut route: [u64], mut out: [f32]) -> u32 {
     let _ = std.hot.try_box_put<Workshop>(id, move w)
     size.to_u32()
 }
+
+@export("workshop_pinch")
+pub fn web_pinch(id: u64, scale: f64, x: f64, y: f64, next_x: f64, next_y: f64) {
+    let .Some(w) = std.hot.try_box_take<Workshop>(id) else { return }
+    w.p.tour = false
+    pinch(mut w.p.camera, w.j, scale, (x-358.0)/620.0, (y-390.0)/620.0,
+        (next_x-358.0)/620.0, (next_y-390.0)/620.0)
+    let _ = std.hot.try_box_put<Workshop>(id, move w)
+}

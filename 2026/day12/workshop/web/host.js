@@ -92,7 +92,11 @@ async function openWorkshop() {
     }
     if (seek.value !== String(step)) seek.value = String(step);
     text("position", step.toLocaleString("en-US"));
-    seek.title = step.toLocaleString("en-US") + " / " + element("length").textContent;
+    const progress = step.toLocaleString("en-US") + " / " + element("length").textContent;
+    if (seek.title !== progress) {
+      seek.title = progress;
+      seek.setAttribute("aria-valuetext", progress);
+    }
     text("depth", "Depth " + zoom.toFixed(2));
     text("play", playing ? "Pause" : "Play");
     if (!element("sound").disabled) text("sound", muted ? "Muted" : "Sound on");
@@ -128,7 +132,10 @@ async function openWorkshop() {
     if (!e.repeat || e.key.startsWith("Arrow")) key(code);
   });
   document.querySelectorAll("[data-key]").forEach(button => {
-    button.onclick = () => key(+button.dataset.key);
+    button.onclick = () => {
+      key(+button.dataset.key);
+      if (button.id === "restart") notes.close();
+    };
   });
   element("seek").oninput = e => {
     wasm.workshop_seek(id, BigInt(e.target.value));
@@ -147,62 +154,108 @@ async function openWorkshop() {
     canvas.focus({preventScroll: true});
   };
 
-  let pointer = null, tap = null;
-  // Keep a tap at its original position until the finger deliberately moves.
-  function drag(e) {
-    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8) return;
-    tap = null;
-    move(e);
-  }
-  function move(e) {
+  // A single pointer still drives the native buttons, timeline and map.
+  // On a second map contact, cancel the pending click before taking over.
+  let pointer = null, tap = null, pinch = null;
+  const fingers = new Map();
+  function point(e) {
     const r = canvas.getBoundingClientRect();
-    const x = (e.clientX - r.left) * 1280 / r.width;
-    const y = (e.clientY - r.top) * 800 / r.height;
+    return {x:(e.clientX-r.left)*1280/r.width, y:(e.clientY-r.top)*800/r.height};
+  }
+  const onMap = ({x,y}) => x >= 48 && x <= 668 && y >= 80 && y <= 700;
+  function move(p) {
+    const {x,y} = p;
     send(0, x, y);
-    const map = x >= 48 && x < 668 && y >= 80 && y < 700;
-    canvas.style.cursor = map ? (pointer === null ? "grab" : "grabbing")
+    canvas.style.cursor = onMap(p) ? (pointer === null ? "grab" : "grabbing")
       : y >= 714 && y <= 772 ? "ew-resize"
       : x >= 720 && x <= 1230 && y >= 562 && y <= 676 ? "pointer" : "default";
-    return map;
+  }
+  function measure() {
+    const [a,b=a] = fingers.values();
+    return {x:(a.x+b.x)/2, y:(a.y+b.y)/2, distance:Math.max(8, Math.hypot(a.x-b.x, a.y-b.y))};
+  }
+  // Coalesce both fingers' moves before clamping the camera at map edges.
+  function applyPinch() {
+    if (!pinch) return;
+    const next = measure();
+    if (next.x === pinch.x && next.y === pinch.y && next.distance === pinch.distance) return;
+    wasm.workshop_pinch(id, next.distance/pinch.distance, pinch.x, pinch.y, next.x, next.y);
+    pinch = next;
   }
   viewport.onpointerdown = e => {
-    if (pointer !== null || e.button !== 0 || e.ctrlKey) return;
+    if (e.button !== 0 || e.ctrlKey) return;
+    const p = point(e);
+    const finger = e.pointerType === "touch" && onMap(p);
+    if (pointer !== null || pinch) {
+      if (!finger || fingers.size !== 1) return;
+      applyPinch();
+      viewport.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, p);
+      pointer = tap = null;
+      send(6);
+      pinch = measure();
+      return;
+    }
     pointer = e.pointerId;
     viewport.setPointerCapture(pointer);
-    canvas.focus({preventScroll: true});
-    const map = move(e);
-    tap = map && e.pointerType === "touch" ? {x:e.clientX, y:e.clientY} : null;
+    canvas.focus({preventScroll:true});
+    if (finger) {
+      fingers.set(pointer, p);
+      tap = {x:e.clientX, y:e.clientY};
+    }
+    move(p);
     send(1, 1);
   };
-  viewport.onpointermove = e => {
-    if (pointer === null) move(e);
-    else if (pointer === e.pointerId) {
-      if (e.pointerType === "mouse" && !e.buttons) cancel();
-      else drag(e);
+  function drag(e) {
+    const p = point(e);
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, p);
+    if (pinch) return;
+    if (pointer === null) {
+      if (e.pointerType !== "touch") move(p);
+      return;
     }
-  };
-  viewport.onpointerup = e => {
-    if (e.pointerId !== pointer) return;
-    pointer = null;
-    drag(e);
+    if (pointer !== e.pointerId) return;
+    if (tap && Math.hypot(e.clientX-tap.x, e.clientY-tap.y) < 8) return;
     tap = null;
-    send(1, 0);
+    move(p);
+  }
+  viewport.onpointermove = e => {
+    if (e.pointerId === pointer && e.pointerType === "mouse" && !e.buttons) cancel();
+    else drag(e);
   };
+  function finish(e, cancelled) {
+    if (pinch && fingers.has(e.pointerId)) {
+      if (!cancelled) drag(e);
+      applyPinch();
+      fingers.delete(e.pointerId);
+      // The remaining finger pans at constant scale. It cannot become a tap.
+      pinch = fingers.size ? measure() : null;
+    } else if (pointer === e.pointerId) {
+      if (cancelled) return cancel();
+      drag(e);
+      fingers.clear();
+      pointer = tap = null;
+      send(1, 0);
+    }
+  }
   function cancel() {
-    pointer = null;
-    tap = null;
+    fingers.clear();
+    pinch = pointer = tap = null;
     send(6);
     send(0, -1, -1);
   }
-  viewport.onpointercancel = e => { if (e.pointerId === pointer) cancel(); };
-  viewport.onlostpointercapture = e => { if (e.pointerId === pointer) cancel(); };
-  viewport.onpointerleave = () => { if (pointer === null) send(0, -1, -1); };
+  viewport.onpointerup = e => finish(e, false);
+  viewport.onpointercancel = viewport.onlostpointercapture = e => finish(e, true);
+  viewport.onpointerleave = () => { if (pointer === null && !pinch) send(0, -1, -1); };
   window.addEventListener("blur", cancel);
+  window.addEventListener("resize", () => { if (pointer !== null || pinch) cancel(); });
   viewport.addEventListener("wheel", e => {
-    if (!move(e)) return;
+    const p = point(e);
+    if (pinch || !onMap(p)) return;
+    move(p);
     e.preventDefault();
     send(2, -e.deltaY / (e.deltaMode === 1 ? 1 : e.deltaMode === 2 ? 0.1 : 18));
-  }, {passive: false});
+  }, {passive:false});
 
   let previous, raf, seconds = 0;
   function tick(now) {
@@ -210,6 +263,7 @@ async function openWorkshop() {
     seconds += dt;
     previous = now;
     try {
+      applyPinch();
       frame(dt, seconds);
       raf = requestAnimationFrame(tick);
     } catch (error) {
