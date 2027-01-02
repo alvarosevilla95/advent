@@ -108,12 +108,15 @@ async function workshop(page, frame, day) {
   await press(frame.locator('h1'));
   if (day==='04') {
     assert.equal(await frame.locator('#printed').textContent(),'rrbrrrb');
+    assert.equal(await frame.locator('#cargo rect').count(),4);
+    assert.equal(await frame.locator('.vista').evaluate(el=>el.classList.contains('paused')),touch);
     if (touch) await press(frame.locator('#plus'));
     else await page.keyboard.press('ArrowRight');
     assert.equal(await frame.locator('#period').inputValue(),'3');
     await press(frame.locator('#best'));
     assert.equal(await frame.locator('#period').inputValue(),'4');
     await frame.locator('#scan').fill('r?');
+    assert.equal(await frame.locator('#cargo rect').count(),1);
     await page.keyboard.press('ArrowLeft');
     assert.equal(await frame.locator('#scan').evaluate(el=>el.selectionStart),1);
   }
@@ -142,6 +145,26 @@ async function workshop(page, frame, day) {
     await press(frame.locator('#wire'));
     assert.equal(await frame.locator('#wire').getAttribute('aria-pressed'),'true');
   }
+  if (day==='08') {
+    await press(frame.locator('#letters button').nth(1));
+    assert.match(await frame.locator('#summary').textContent(),/Letter 2/);
+    await press(frame.locator('nav button').last());
+    assert(await frame.locator('#levels .active').count() > 1);
+  }
+  if (day==='09') {
+    const first = frame.locator('#board button').first();
+    await press(first);
+    assert.equal(await frame.locator('#turns').textContent(),'1');
+    await press(frame.locator('#reset'));
+    assert.equal(await frame.locator('#turns').textContent(),'0');
+    assert(await frame.locator('#board .lit').count() > 0);
+  }
+  if (day==='11') {
+    assert.equal(await frame.locator('#rank').textContent(),'2');
+    await press(frame.locator('#start'));
+    assert.equal(await frame.locator('#cut').inputValue(),'13');
+    assert.equal(await frame.locator('#lines [aria-pressed=true]').textContent(),'06');
+  }
 }
 
 async function applications(page) {
@@ -150,10 +173,7 @@ async function applications(page) {
     const section=page.locator('#day-'+day+' .showcase');
     await section.locator('button').click();
     const frame=page.frameLocator('iframe');
-    if (['04','05','07'].includes(day)) await workshop(page, frame, day);
-    if(day==='08') await frame.locator('#letters button').nth(1).click();
-    if(day==='09') await frame.locator('#board button').first().click();
-    if(day==='11') await frame.locator('#start').click();
+    await workshop(page, frame, day);
     // Changing the route may add several rows. Wait for the child's
     // ResizeObserver message to reach the parent before checking overflow.
     const child = await page.locator('iframe').elementHandle().then(el=>el.contentFrame());

@@ -11,15 +11,15 @@ const tracks = {
 function panel(masks, name) {
   const tiles = masks.map((mask, i) => `
     <g transform="translate(${60*(i%5)} ${60*Math.floor(i/5)})">
-      <rect x="1" y="1" width="58" height="58" rx="6" fill="#173534" stroke="#668c7d"/>
-      <circle cx="30" cy="30" r="24" fill="#0d2726" stroke="#668c7d" stroke-dasharray="2 4"/>
+      <rect x="1" y="1" width="58" height="58" rx="6" fill="#171616" stroke="#494746"/>
+      <circle cx="30" cy="30" r="24" fill="#090909" stroke="#494746" stroke-dasharray="2 4"/>
       <path d="${tracks[mask]}" fill="none" stroke="currentColor" stroke-width="7"/>
     </g>`).join('');
   return `<div><b>${name}</b>
     <svg viewBox="-24 -3 348 186" aria-hidden="true">
       ${tiles}
       <path d="M0 30h-16M300 150h16" stroke="currentColor" stroke-width="7"/>
-      <g fill="#112320" stroke="currentColor" stroke-width="4">
+      <g fill="#090909" stroke="currentColor" stroke-width="4">
         <circle cx="-16" cy="30" r="6"/><circle cx="316" cy="150" r="6"/>
       </g>
     </svg></div>`;

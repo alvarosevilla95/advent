@@ -4,8 +4,8 @@
   grid-template-columns:repeat(3,1fr);
   gap:1em .4em;
   text-align:center;
-  background:#211e39;
-  color:#fff2d5;
+  background:#090909;
+  color:#eeeae4;
   padding:1.3em .5em .8em;
 }
 #day-05 .recipe div {
@@ -18,14 +18,13 @@
   min-width:48px;
   width:2.3em;
   min-height:44px;
-  border-radius:.36em;
+  border:1px solid #494746;
   font-size:1.5em;
-  color:#211e39;
-  background:#fff2d5;
-  box-shadow:inset 0 -4px #ce977b,0 3px #100e1f;
+  color:#090909;
+  background:#eeeae4;
 }
-#day-05 .recipe button[aria-pressed=true] { background:#ffad78 }
-#day-05 .recipe button:focus-visible { outline-color:#8fe9c9 }
-#day-05 .recipe button:hover { background:#8fe9c9 }
-#day-05 .recipe b { color:#8fe9c9 }
-#day-05 .recipe figcaption { grid-column:1/-1; padding-top:.8em; border-top:1px dashed #b2abc9 }
+#day-05 .recipe button[aria-pressed=true] { background:#ff4258 }
+#day-05 .recipe button:focus-visible { outline-color:#ff6374 }
+#day-05 .recipe button:hover { background:#ff6374 }
+#day-05 .recipe b { color:#ff6374 }
+#day-05 .recipe figcaption { grid-column:1/-1; padding-top:.8em; border-top:1px dashed #494746 }

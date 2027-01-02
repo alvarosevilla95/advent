@@ -748,7 +748,7 @@ storage by 75%, but the byte version won all eight paired timings.
 **How do we watch a shortest path?** The [replay](day10/replay.blood)
 records the parent and command whenever A* improves a path. It walks
 back from the goal, reverses the commands and plays them on the original
-grid. A robot turning green can still leave its shelter. Try stepping
+grid. A robot turning white can still leave its shelter. Try stepping
 backwards from the finish to see which wall lets a teammate wait.
 
 **Where did the triangles come from?** [Polar Relay](day10/relay/scene.blood.in)

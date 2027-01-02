@@ -1,58 +1,75 @@
 #day-03 .grove {
-  --mint:#67ebc3; --trace:var(--mint);
-  display:grid; grid-template-columns:1.1fr 1fr; align-items:center;
-  background:#0c1d26; color:#eff5ea;
+  --trace:#ff4258;
+  display:grid; grid-template-columns:1.1fr 1fr; align-items:center; border-block:1px solid #494746;
+  background:#090909; color:#eeeae4;
   font:600 clamp(12px,1.42cqw,16px)/1.45 var(--mono);
 }
 #day-03 .skyline { width:100%; display:block }
 #day-03 .wood { align-self:start }
 #day-03 .plots {
   position:relative; display:grid; grid-template-columns:repeat(9,1fr);
-  width:89%; margin:5% 3% 6% 8%; aspect-ratio:1;
-  background:radial-gradient(ellipse at center, #23424a, #122932);
+  width:89%; margin:7% 3% 6% 8%; aspect-ratio:1;
+  background:linear-gradient(#49474688 1px,transparent 1px) 0 0 / 100% calc(100% / 9),
+    linear-gradient(90deg,#49474688 1px,transparent 1px) 0 0 / calc(100% / 9) 100%;
+  outline:1px solid #494746;
   touch-action:none; user-select:none; -webkit-user-select:none;
 }
-#day-03 .plots span { position:absolute; transform:translate(-50%,-50%); color:#a1c2bd }
+#day-03 .plots span { position:absolute; transform:translate(-50%,-50%); color:#aaa7a4 }
 #day-03 .outlines { position:absolute; inset:0; width:100%; height:100%; color:var(--trace); pointer-events:none }
 #day-03 .plots button { display:grid; position:relative; place-items:center; min-width:0; min-height:0; cursor:crosshair; opacity:1 }
 #day-03 .plots button[aria-pressed=false]:after {
-  content:''; width:9%; aspect-ratio:1; background:#87acac; border-radius:50%;
+  content:''; width:9%; aspect-ratio:1; background:#aaa7a4; border-radius:50%;
 }
-#day-03 .plots button svg { width:91%; position:absolute; inset:4.5%; pointer-events:none }
+#day-03 .plots button svg { width:85%; position:absolute; inset:7.5%; pointer-events:none }
 #day-03 .plots button[aria-pressed=false] svg { display:none }
 #day-03 .inspector { padding:1.4em 1.1em; min-width:0 }
 #day-03 .inspector :is(.presets,.filters,.select-square) { display:flex; gap:.35em; flex-wrap:wrap }
 #day-03 .inspector button {
-  flex:1; color:#f6f4db; background:#213f48; padding:0 .48em; min-height:42px;
+  flex:1; color:#eeeae4; border:1px solid #494746; text-transform:uppercase; padding:0 .48em; min-height:44px;
 }
-#day-03 .inspector button[aria-pressed=true] { background:var(--mint); color:#0c1d26 }
+#day-03 .inspector button[aria-pressed=true] { background:var(--trace); border-color:var(--trace); color:#090909 }
 #day-03 .inspector button:disabled { opacity:.45; cursor:default }
-#day-03 .grove :focus-visible { outline:2px solid #ffe3a6; outline-offset:1px; z-index:1 }
+#day-03 .grove :focus-visible { outline:2px solid #eeeae4; outline-offset:1px; z-index:1 }
 #day-03 .grove .plots button:focus-visible { outline-offset:-2px }
-#day-03 .tally { margin:1.15em 0; color:#eff5ea; text-align:center }
+#day-03 .tally { margin:1.15em 0; color:#aaa7a4; text-transform:uppercase; text-align:center }
 #day-03 .select-square { margin-top:1.2em; align-items:center }
-#day-03 .select-square input { height:42px; flex:1; min-width:0; accent-color:var(--trace); cursor:pointer }
-#day-03 .select-square button { flex:0 0 42px; font-size:1.2em }
-#day-03 .description, #day-03 .matches { color:var(--trace); white-space:pre-line; margin-top:1.1em; line-height:1.75; text-align:center; text-wrap:balance }
-#day-03 .masks { width:100%; border-collapse:collapse; text-align:center; margin-top:1em }
+#day-03 .select-square input { height:44px; flex:1; min-width:0; accent-color:var(--trace); cursor:pointer }
+#day-03 .select-square button { flex:0 0 44px; font-size:1.2em }
+#day-03 .description, #day-03 .matches { color:#eeeae4; white-space:pre-line; margin-top:1.1em; line-height:1.75; text-align:center; text-wrap:balance }
+#day-03 .masks { color:#eeeae4; font:inherit; width:100%; border-collapse:collapse; text-align:center; margin-top:1em }
 #day-03 .masks :is(th,td) { height:2.1em; width:9%; padding:0 }
 #day-03 .masks th:first-child { text-align:left; width:28% }
-#day-03 .masks tbody tr:nth-child(1) { color:#8ed7ff }
-#day-03 .masks tbody tr:nth-child(2) { color:#cdb1ff }
-#day-03 .masks tbody tr:nth-child(3) { color:#ffac92 }
-#day-03 .masks tbody tr:last-child { color:var(--trace); border-top:1px solid #496871 }
-#day-03 .masks .selected { background:#31515a }
+#day-03 .masks tbody tr:last-child { color:var(--trace); border-top:1px solid #494746 }
+#day-03 .masks .selected { background:#494746 }
+#day-03 .masks td[aria-label=no] { color:#aaa7a4 }
+#day-03 .masks tbody tr:last-child .selected { color:#090909; background:var(--trace) }
+#day-03 .masks tbody th::after { display:inline-block; width:14px; margin-left:.4em; vertical-align:middle }
+#day-03 .masks tbody tr:first-child th::after { content:""; border-top:2px dashed }
+#day-03 .masks tbody tr:nth-child(2) th::after { content:""; border-top:2px dotted }
+#day-03 .masks tbody tr:nth-child(3) th::after { content:""; height:2px; background:linear-gradient(90deg,currentColor 54%,transparent 54% 80%,currentColor 80%) }
 #day-03 .grove figcaption {
   grid-column:1/-1; padding:1.3em 2em; text-wrap:balance; text-align:center;
-  border-top:1px dashed #3f6364; color:#b8d1cc;
+  border-top:1px solid #494746; color:#aaa7a4;
 }
 @media (hover:hover) {
-  #day-03 .plots button:enabled:hover { background:#fff2d42b }
-  #day-03 .inspector button:enabled:hover { background:#ffe3a6; color:#0c1d26 }
+  #day-03 .plots button:enabled:hover { background:#eeeae42b }
+  #day-03 .inspector button:enabled:hover { background:#eeeae4; color:#090909 }
 }
 @container (max-width:760px) {
   #day-03 .grove { grid-template-columns:1fr; font-size:clamp(12px,2.9cqw,16px) }
   #day-03 .wood { width:min(100%,455px); margin:auto }
   #day-03 .inspector { padding:.25em .8em 1.3em }
   #day-03 .grove figcaption { padding:1em }
+}
+#day-03 .plots::before, #day-03 .plots::after {
+  content:""; position:absolute; width:11px; height:11px;
+  background:linear-gradient(#aaa7a4,#aaa7a4) center/1px 100% no-repeat,
+    linear-gradient(#aaa7a4,#aaa7a4) center/100% 1px no-repeat;
+}
+#day-03 .plots::before { top:-6px; left:-6px }
+#day-03 .plots::after { bottom:-5px; right:-5px }
+@container (max-width:430px) {
+  #day-03 .inspector .presets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  #day-03 .presets .undo { grid-column:span 2 }
+  #day-03 .description { font-size:clamp(11px,3.12cqw,13px) }
 }

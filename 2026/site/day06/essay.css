@@ -4,7 +4,7 @@
   gap:1.3em 4cqw;
   align-items:center;
   padding:3cqw 5cqw;
-  background:radial-gradient(ellipse at 28% 50%,#1e3847,#0c1928 72%);
+  background:#090909;
   color:var(--cream);
   font:600 clamp(13px,1.8cqw,20px)/1.3 var(--mono);
 }
@@ -18,8 +18,8 @@
   justify-content:space-between;
 }
 #day-06 .arrivals { border-bottom:1px solid #fff2d452; padding:.55em 0 }
-#day-06 .arrivals:first-child { color:#73e7ff }
-#day-06 .arrivals + .arrivals { color:#ffa74f; margin-bottom:1em }
+#day-06 .arrivals:first-child { color:#eeeae4 }
+#day-06 .arrivals + .arrivals { color:#ff4258; margin-bottom:1em }
 #day-06 .arrivals b { font-size:1.75em }
 #day-06 .field input { accent-color:var(--cream); min-width:0; width:65%; height:44px; cursor:pointer }
 #day-06 input:focus-visible { outline:2px solid currentColor; outline-offset:3px }
@@ -38,7 +38,7 @@
 }
 #day-06 .stride :is(span,b,i) {
   grid-column:span 4;
-  background:#294e59;
+  background:#312f2e;
   color:var(--cream);
   font:600 clamp(12px,2cqw,20px)/2.4 var(--mono);
   margin-inline:1px;

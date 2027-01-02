@@ -13,14 +13,14 @@ pub fn load_recording(old: u64, json: [u8]) -> u64 {
 @export("caldera_frame")
 pub fn render_frame(handle: u64, phase: u32, step: u32,
     w: f32, h: f32, zoom: f32, dx: f32, dy: f32, ratio: f32,
-    mesh: u32, canvas: u32, capacity: u32, mut out: [u8]) -> u32 {
+    mesh: u32, canvas: u32, capacity: u32, mut out: [u8], workshop: u32) -> u32 {
     let pages = [Phase.Prune, .Weigh, .Cancel, .Cycles]
     if phase >= 4 { return 0u32 }
     let .Some(s) = std.hot.try_box_take<Player>(handle) else { return 0u32 }
     s.phase = pages[phase.to_u64()]
     s.step = std.num.min(step.to_u64(),end(s))
     let c = Camera { w, h, zoom, dx, dy }
-    let data = instances(s,c)
+    let data = instances(s,c,workshop != 0)
     let _ = std.hot.try_box_put<Player>(handle, move s)
     let count = data.len().to_u32()/STRIDE
     let payload = if canvas != 0 { move data } else { commands(data.view_of(),c,ratio,mesh != 0,capacity) }

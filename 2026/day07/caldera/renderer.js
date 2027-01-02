@@ -28,7 +28,7 @@ function loadScene(recording){
 }
 function paint(){
     if(!W||!H)return;
-    const draw=()=>wasm.caldera_frame(handle,phase,step,W,H,zoom,panX,panY,ratio,Number(wire),ctx?1:0,capacity,buffer,size);
+    const draw=()=>wasm.caldera_frame(handle,phase,step,W,H,zoom,panX,panY,ratio,Number(wire),ctx?1:0,capacity,buffer,size,Number(workshop));
     let n=draw();
     if(n>size){reserve(n);n=draw()}
     if(n<4||n>size)throw Error('Invalid Caldera frame size');

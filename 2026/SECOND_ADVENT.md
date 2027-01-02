@@ -58,9 +58,27 @@ already in memory. All 23 answers were checked after each pass.
    Public release remains a separate decision. The [compiler project](LEARNING.md#after-advent--a-compiler-in-blood),
    [upstream investigations](COMPILER.md), game and synthesizer can wait.
 
+## One workshop across twelve days
+
+Day 12 gave the projects their night sky, red moon, five-by-seven
+lettering, registration marks and the red light that shows what's live.
+The first redesign shared a frame across three projects. The cream
+ticket, purple oven and multicoloured graph still looked like separate
+apps inside it. The second pass changed the drawings, moving parts and
+data displays, including the two films. To check the result, cover up
+the title and see if the scene still belongs to the workshop.
+
+Keep the essay pages on cream paper. Inside the projects use the
+[workshop inks](day12/workshop/type.blood.in). Colour still carries
+information on the farm and at the pier. Keep letters there as well.
+Use the [shared frame](site/shared/workshop/index.mjs) for the six
+standalone site pages and [winter scenery](site/day01/winter.mjs) for
+the train, farm, forest and rover diagrams. The Playroom links straight
+to the projects so each needs to work outside its essay.
+
 ## Next site pass · Mobile first
 
-After the first three workshop redesigns, start with Day 12. Its
+Start with Day 12. Its
 [browser host](day12/workshop/web/host.js) tracks a single pointer.
 Add two-finger zoom around the midpoint, test transitions between pan
 and pinch, and handle a lifted or cancelled finger without a jump or
@@ -185,7 +203,7 @@ links directly to the twelve experiences.
 
 - Days 1–3 use recordings of the Blood terminal, a browser recreation
   of the two-robot replay and an editable SVG grove with the native presets.
-- Day 4 uses the original harbour and sound with a local JavaScript repair
+- Day 4 uses a redrawn harbour, the original sound and a local JavaScript repair
   function. The Blood HTTP service remains a separate runnable project.
 - Days 5, 7, 8, 9 and 11 use the existing Blood-generated pages. Open
   them inline or in another tab. The reading edition includes the smaller
@@ -311,7 +329,7 @@ on each move for Part 2. Require an actual SIMD result before comparing.
 
 **Essay and showcase.** Let readers scrub the two lanes on `rybryb`.
 Pause after the first red. Why is the next red worth more than yellow?
-Keep the farmland palette, letter labels and explicit step costs. Reuse
+Keep the six stop colours, letter labels and explicit step costs. Reuse
 the route data and easing in a small keyboard and touch replay with
 a static table for readers who prefer text. Use only the public example.
 Show how Blood's [standard library](https://github.com/anomalyco/blood/tree/v0.0.25)
@@ -445,13 +463,13 @@ runner](day05/compare.blood) also checked the entire reachable set against
 BFS on the real input. Distinct sets can have the same sum.
 
 **Essay and showcase.** Keep [Midnight Diner](README.md#midnight-diner)
-as an offline interactive chapter with its original palette. The public
+as an offline interactive chapter with the same six keys and pixel art. The public
 example exercises the fallback. The new ÷5 keypad plays a constructive
 proof for 0–1999. Each pair reads one binary digit of the target. Compare
 a proof recipe with a shortest path and follow a stale timer through the
 shared [Blood update function](day05/lab/state.blood). Credit
 [blood-web](https://github.com/anomalyco/blood-web/tree/3f1b2592314d5529a44578bd515bc5dcc8f164f1)
-and retain its MIT notice. Load the standalone 342 KiB page on demand.
+and retain its MIT notice. Load the standalone page on demand.
 Keep the manual Step control and offer a text recipe if Wasm is unavailable.
 
 ### Day 6 · Obscured Airfield
@@ -490,10 +508,10 @@ so the compact solver checks more than the corner count.
 
 **Essay and showcase.** Start with the four waves meeting at the centre.
 Pause at the two-colour sweep and ask readers which search they can now
-remove. Keep the midnight palette, tower and synthesized score. The
+remove. Keep the illustrated control tower and original synthesized score. The
 [public cut](README.md#obscured-airfield--a-bloodshot-film) uses a generated
 41×41 grid with a Christmas Eve landing and light 25 at the centre. Its
-22 seconds of 1080p60 H.264 and stereo AAC are about 30 MiB. Use a poster
+22 seconds of 1080p60 H.264 and stereo AAC fit in about 11 MiB on the site. Use a poster
 and user-initiated playback. Give readers a text account of the waves,
 rotation and final coordinates. Credit [Bloodshot](https://github.com/anomalyco/bloodshot/tree/96c4383426c12df3f2dc7ea21c915391206dfa78)
 and Copper Relay. Keep the [engine investigations](LEARNING.md#return-to-day-6--bloodshot)
@@ -541,7 +559,7 @@ interactive. Start with the eight-row example and invite the reader to
 change one location without changing `X`. Then try the 96-loop graph.
 The public graph has 430 tree edges, one root and 96 pruned rows. It
 recreates the number of free directions with entirely synthetic data.
-Keep the lava and teal palette. Load the standalone page on demand,
+The site edition draws the selected loop in red. Load the standalone page on demand,
 retain keyboard stepping, the text explanation and the Canvas fallback.
 Credit [blood-web](https://github.com/anomalyco/blood-web/tree/3f1b2592314d5529a44578bd515bc5dcc8f164f1)
 for the WebGL host and preserve the bundled MIT notice.
@@ -623,8 +641,8 @@ tests would have passed before revealing the result.
 playable puzzle. Let readers discover that keeping the shape while
 rotating a tile gives them an extra clue. The browser uses the native
 Blood game rules compiled to Wasm. All 15 contact masks fit in one
-integer. Preserve the teal circuit board, copper turns and mint power.
-The self-contained page is about 23 KiB, including generated levels,
+integer. The site edition draws powered tracks in red.
+The self-contained page includes generated levels,
 keyboard and touch controls, labelled tiles and reduced motion. Keep
 an illustrated solution in the essay for readers without Wasm.
 Credit [bgpu](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd)
@@ -668,8 +686,8 @@ the anchor cutoff.
 request with a static poster. Freeze at move 12 and ask whether Rover 2
 can stay home. It leaves on 16. All three arrive together on 21. The
 captioned demo uses only the example, 15 seconds of silent H.264 at
-1536 × 960 and 30 fps, about 8 MiB. Keep a text account beside it.
-Preserve the native orbit camera, aurora and mint docking colours.
+1536 × 960 and 30 fps. Keep a text account beside it.
+The orbit camera and aurora stay. Docked rovers turn white and gain a red tick.
 Credit [bgpu](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd)
 and FFmpeg. Decide on an interactive 3D port after Day 12's browser work.
 

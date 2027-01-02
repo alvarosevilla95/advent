@@ -57,3 +57,32 @@ test "an unvisited component is never the row removed at step zero" {
     }
     assert highlights == 0
 }
+
+// Each mark contains four coordinates followed by three little-endian
+// colour components. Inspect the actual bytes supplied to both backends.
+priv fn has_ink(data: [u8], rgb: u32) -> bool {
+    for i in 0..data.len/36 {
+        let same = true
+        for j in 0..3u64 {
+            let channel = (rgb >> ((2-j)*8).to_u32()) & 255
+            let bits = std.f32.to_bits(channel.to_f32()/255.0)
+            for k in 0..4u64 {
+                if data[i*36+16+j*4+k] != ((bits >> (8*k).to_u32()) & 255).to_u8() { same = false }
+            }
+        }
+        if same { return true }
+    }
+    false
+}
+
+test "the workshop marks selected loops red and leaves the original demo in gold" {
+    let s = initial(advent.day07.trace(demo())?)
+    let c = Camera { w: 800.0, h: 600.0 }
+    let original = instances(s,c)
+    let workshop = instances(s,c,true)
+    assert has_ink(original.view_of(), GOLD)
+    assert !has_ink(original.view_of(), 0xff4258)
+    assert has_ink(workshop.view_of(), 0xff4258)
+    assert has_ink(workshop.view_of(), 0xeeeae4)
+    assert !has_ink(workshop.view_of(), GOLD)
+}

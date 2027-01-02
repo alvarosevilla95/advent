@@ -4,6 +4,7 @@ for (const reel of document.querySelectorAll('#day-01 .express')) {
   const slider = reel.querySelector('input');
   const play = reel.querySelector('.play');
   const initial = slider.valueAsNumber;
+  const spokes = reel.querySelectorAll('.spokes');
   const end = frames.length - 1;
   let timer;
   let index;
@@ -14,7 +15,10 @@ for (const reel of document.querySelectorAll('#day-01 .express')) {
     slider.value = i;
     reel.querySelector('.manifest span').textContent = i+'/'+end+' scanned';
     reel.querySelector('.rail').setAttribute('stroke-dasharray',i+' '+end);
-    reel.querySelector('.engine').setAttribute('transform','translate('+10*column+',0)');
+    const distance = 8 * column;
+    reel.querySelector('.engine').setAttribute('transform','translate('+distance+',0)');
+    const rotation = distance / 11 * 180 / Math.PI;
+    for (const axle of spokes) axle.setAttribute('transform','rotate('+rotation+')');
     reel.querySelectorAll('.ranking').forEach((panel,k) => {
       panel.querySelectorAll('.entry').forEach((entry,j) => {
         const [id,count] = boards[k].rows[j] || ['···',0];

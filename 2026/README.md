@@ -43,7 +43,8 @@ open .blood/site/standalone/index.html
 Use the Blood environment below on macOS with FFmpeg, Python 3, Git,
 Node.js 22+ and the real `inputs/day12.txt`. The first
 [preparation](site/prepare.sh) can take a while. It builds the offline
-projects and renders any missing public films. For article-only edits
+projects and renders public films if they are missing or older than their
+scene sources. For article-only edits
 repeat just the Node commands.
 
 ```sh
@@ -60,12 +61,14 @@ exception. Days 1–11 use examples, generated fixtures and recordings.
 All generated site files stay out of Git. The directory name `public`
 is a build convention. Deployment is a separate step from the hosting directory.
 
-- The site editions of Perilous Pier, Midnight Diner and Caldera share a
+- All six embedded apps share a
   [workshop frame](site/shared/workshop/index.mjs). The build reads Day 12’s
   [bitmap letters and colours](day12/workshop/type.blood.in) and embeds the
   common controls alongside each project’s `site/dayNN/app.css`. Use the Node
-  commands above to preview changes to the frame. The original day launchers
-  keep their own designs.
+  commands above to preview changes to the frame. Re-export Caldera after
+  updating its renderer. Its site palette is part of the Wasm instance
+  data shared by WebGL and Canvas. The separate puzzle apps keep their
+  own designs. Both films use the new artwork in their original renderers.
 - To update a movie, rerun `day06/film/run.sh --public` or
   `day10/relay/run.sh --public`, then `site/films.sh` and rebuild the site.
   The web copies preserve the frame rates and the airfield soundtrack.
@@ -1675,9 +1678,9 @@ are home on command 21. The other capture mode can contain personal data.
 | Drag / scroll | Orbit / zoom |
 | Esc | Close the window |
 
-The orange arrow marks the command being applied. The counter shows completed
+The red square marks the command being applied. The counter shows completed
 commands. Directions stay relative to the grid as you orbit the camera.
-A rover turns mint when it reaches a shelter. It can still leave on the
+A rover turns white and gets a red tick on its roof when it reaches a shelter. It can still leave on the
 next broadcast. Try stepping through the last few commands in overview.
 
 1. [Replay](day10/replay.blood) records a parent and direction on every

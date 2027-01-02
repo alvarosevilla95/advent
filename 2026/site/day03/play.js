@@ -69,7 +69,6 @@
     }
     const {a,dx,dy,rest} = sq;
     const vertices = [a,...rest];
-    grove.style.setProperty('--trace',dy?'#ffcc71':'#67ebc3');
     get('polygon').setAttribute('points',vertices.map(svg).join(' '));
     get('.first-edge').setAttribute('d','M'+svg(a)+'L'+svg(rest[0]));
     get('.anchor').setAttribute('cx',svg(a)[0]);

@@ -18,33 +18,51 @@ priv fn web_scale(g: advent.day07.FlowTrace, c: Camera) -> (f32, f32) {
     (unit, std.num.min(8.0f32, 2.15*unit))
 }
 
-priv fn instances(s: Player, c: Camera) -> Vec<u8> {
+// Resolve semantic marks before packing so Canvas and WebGL agree. The
+// workshop reserves the brightest ink for the selected path.
+priv fn press_ink(ink: u32) -> u32 {
+    if ink == GOLD { return 0xff4258 }
+    if ink == HOT { return 0xeeeae4 }
+    if ink == SEA { return 0x928e8a }
+    if ink == CREAM { return 0xeeeae4 }
+    if ink == VIOLET { return 0xff4258 }
+    if ink == MUTED { return 0x615d5a }
+    if ink == DIM { return 0x393735 }
+    0x090909
+}
+
+priv fn instances(s: Player, c: Camera, workshop: bool = false) -> Vec<u8> {
     let g = s.graph
     let bytes = std.bytes.Bytes.with_capacity((g.nodes.len()+g.edges.len())*3*STRIDE.to_u64())
     let (unit, r) = web_scale(g,c)
     scene(s, c, r) { mark =>
         match mark {
             .Wire(_, a, b, style) => {
-                let ink = wire_color(style)
+                let ink = if workshop { press_ink(wire_color(style)) } else { wire_color(style) }
                 let active = style == .Selected
                 let w = std.num.max(0.64f32,0.86*unit) * (if active { 2.4f32 } else { 1.0f32 })
-                if active || style == .Hot { capsule(mut bytes, a,b,w*4.0,ink,if active { 0.17f32 } else { 0.09f32 }) }
+                if workshop && active { capsule(mut bytes,a,b,w*7.0,ink,0.09) }
+                if active || (style == .Hot && !workshop) { capsule(mut bytes, a,b,w*4.0,ink,if active { 0.17f32 } else { 0.09f32 }) }
                 capsule(mut bytes, a,b,w,ink,if active { 1.0f32 } else { 0.87f32 })
             }
-            .Node(p, ink) => {
-                if s.phase == .Weigh && ink != MUTED { capsule(mut bytes, p,p,r*3.2,ink,0.15) }
-                if ink != VIOLET { capsule(mut bytes, p,p,r*1.5,BG,1.0) }
+            .Node(p, original) => {
+                let ink = if workshop { press_ink(original) } else { original }
+                if s.phase == .Weigh && original != MUTED { capsule(mut bytes, p,p,r*3.2,ink,0.15) }
+                if original != VIOLET { capsule(mut bytes, p,p,r*1.5,if workshop { 0x090909u32 } else { BG },1.0) }
                 capsule(mut bytes, p,p,r,ink,1.0)
             }
             .Focus(p) => {
-                capsule(mut bytes, p,p,r*5.0,GOLD,0.13)
-                capsule(mut bytes, p,p,r*2.0,GOLD,1.0)
-                capsule(mut bytes, p,p,r,0x2a1b17,1.0)
+                let focus = if workshop { press_ink(GOLD) } else { GOLD }
+                if workshop { capsule(mut bytes,p,p,r*8.0,focus,0.10) }
+                capsule(mut bytes, p,p,r*5.0,focus,if workshop { 0.23f32 } else { 0.13f32 })
+                capsule(mut bytes, p,p,r*2.0,focus,1.0)
+                capsule(mut bytes, p,p,r,if workshop { 0xeeeae4u32 } else { 0x2a1b17u32 },1.0)
             }
             .Root(p) => {
-                capsule(mut bytes, p,p,r*3.5,HOT,0.28)
-                capsule(mut bytes, p,p,r*2.4,HOT,1.0)
-                capsule(mut bytes, p,p,r*1.3,CREAM,1.0)
+                let root = if workshop { 0xeeeae4u32 } else { HOT }
+                capsule(mut bytes, p,p,r*3.5,root,0.28)
+                capsule(mut bytes, p,p,r*2.4,root,1.0)
+                capsule(mut bytes, p,p,r*1.3,if workshop { 0x090909u32 } else { CREAM },1.0)
             }
         }
     }

@@ -14,23 +14,23 @@
     <svg viewBox="-21 -21 294 294" aria-hidden="true">
       <defs>
         <pattern id="d06-wire" width="42" height="42" patternUnits="userSpaceOnUse">
-          <path d="M42 0H0V42" stroke="#7299ad" stroke-width="1.7" fill="none"/>
+          <path d="M42 0H0V42" stroke="#494746" stroke-width="1.7" fill="none"/>
         </pattern>
         <pattern id="d06-lamps" x="-21" y="-21" width="42" height="42" patternUnits="userSpaceOnUse">
-          <circle cx="21" cy="21" r="4" fill="#ffeecc"/>
+          <circle cx="21" cy="21" r="4" fill="#eeeae4"/>
         </pattern>
       </defs>
-      <rect width="252" height="252" fill="url(#d06-wire)" stroke="#7299ad"/>
+      <rect width="252" height="252" fill="url(#d06-wire)" stroke="#494746"/>
       <g fill="none" stroke-width="4">
-        <path id="d06-left" d="M0 0V42H126" stroke="#73e7ff"/>
-        <path id="d06-right" d="M252 0V42H126" stroke="#ffa74f"/>
+        <path id="d06-left" d="M0 0V42H126" stroke="#eeeae4"/>
+        <path id="d06-right" d="M252 0V42H126" stroke="#ff4258"/>
       </g>
       <rect x="-21" y="-21" width="294" height="294" fill="url(#d06-lamps)"/>
-      <circle r="8" fill="#73e7ff"/>
-      <circle cx="252" r="8" fill="#ffa74f"/>
-      <g id="d06-spot" transform="translate(126 42)" stroke="#fff4dd" fill="#152738">
+      <circle r="8" fill="#eeeae4"/>
+      <circle cx="252" r="8" fill="#ff4258"/>
+      <g id="d06-spot" transform="translate(126 42)" stroke="#eeeae4" fill="#090909">
         <circle r="13"/>
-        <path d="M0 -9L2 -2L9 0L2 2L0 9L-2 2L-9 0L-2 -2Z" fill="#fff4dd"/>
+        <path d="M0 -9L2 -2L9 0L2 2L0 9L-2 2L-9 0L-2 -2Z" fill="#eeeae4"/>
       </g>
     </svg>
     <div>
@@ -92,7 +92,7 @@
   </details>
 
   <h2>Christmas Eve, cleared to land</h2>
-  <p>I made a <a href="@src/demo.blood">fresh airfield</a> for this cut. Watch the four waves meet at light 25. When the two colours sweep in, look for light 2026 at (5, 25). Rotate it clockwise a quarter turn to (−25, 5) and slide the field 49 across and 7 down. The pilot gets (24, 12).</p>
+  <p>I made a <a href="@src/demo.blood">fresh airfield</a> for this cut. Watch the four waves meet at light 25. When the white and red waves sweep in, look for light 2026 at (5, 25). Rotate it clockwise a quarter turn to (−25, 5) and slide the field 49 across and 7 down. The pilot gets (24, 12).</p>
   <!-- experience -->
   <p>I borrowed the film setup from <a href="https://github.com/anomalyco/bloodshot/blob/96c4383426c12df3f2dc7ea21c915391206dfa78/src/examples/flagship/copper_relay.blood">Copper Relay</a> in <a href="https://github.com/anomalyco/bloodshot/tree/96c4383426c12df3f2dc7ea21c915391206dfa78">Bloodshot</a>. The little control tower and the <a href="@src/film/sound.blood.in">synthesizer</a> share a 22-second clock. The solver knows where the lamps belong before the first frame. A system of <a href="@src/film/springs.blood.in">springs</a> pulls them there.</p>
   <p>I saved the first six and a half seconds of spring positions at 120 samples a second. Then I asked Bloodshot for three frames in reverse order. All three pictures came back byte for byte identical to the originals.</p>

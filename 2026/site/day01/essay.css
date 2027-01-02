@@ -1,36 +1,40 @@
 #day-01 .express {
-  background:#101317; color:#e1e4e9; padding:3cqw;
+  background:#090909; color:#eeeae4; padding:3cqw;
   font:500 clamp(12px,1.8cqw,20px)/1.4 var(--mono);
-  --mint:#76debe; --gold:#ffbe76;
+  --scan:#ff4258; text-transform:uppercase; border-block:1px solid #494746;
 }
 #day-01 .manifest, #day-01 .ranking > div:last-child, #day-01 .transport {
   display:flex; justify-content:space-between; align-items:center; gap:1em;
 }
-#day-01 .manifest b, #day-01 .ranking > b { color:var(--signal,var(--mint)); text-transform:uppercase }
-#day-01 .express svg { display:block; width:100%; margin:1.2em 0 }
-#day-01 .boards { display:grid; grid-template-columns:1fr 1fr; gap:2cqw }
-#day-01 .ranking { padding:1em; --signal:var(--mint); border:1px solid var(--signal); border-radius:6px }
-#day-01 .ranking + .ranking { --signal:var(--gold) }
-#day-01 .ranking > b { display:block; letter-spacing:.07em; margin-bottom:.7em }
-#day-01 .entry { display:grid; grid-template-columns:5ch 1fr 2ch; align-items:center; gap:.45em; padding-block:.13em }
+#day-01 .manifest b { color:#090909; background:#ff4258; padding:.23em .52em }
+#day-01 .manifest span { color:#eeeae4; text-align:right }
+#day-01 .express svg { display:block; width:100%; margin:.4em 0 .9em }
+#day-01 .boards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2cqw }
+#day-01 .ranking { padding:1em; --signal:var(--scan); border:1px solid #494746; position:relative }
+#day-01 .ranking + .ranking { --signal:#eeeae4 }
+#day-01 .ranking > b { color:var(--signal); display:block; letter-spacing:.07em; margin-bottom:.7em }
+#day-01 .entry { display:grid; grid-template-columns:5ch 1fr 2ch; align-items:center; gap:.45em; padding-block:.3em }
 #day-01 .entry :last-child { text-align:right }
-#day-01 .entry i { background:var(--signal); height:1em }
+#day-01 .entry i { background:var(--signal); height:.75em }
+#day-01 .latest :first-child { text-decoration:underline; text-underline-offset:.15em }
+#day-01 .ranking + .ranking i { background:repeating-linear-gradient(-45deg,#eeeae4 0 2px,#494746 2px 4px) }
 #day-01 .latest :first-child, #day-01 .ranking div b { color:var(--signal) }
-#day-01 .ranking > div:last-child { margin-top:1em; padding-top:.7em; border-top:1px solid #465163 }
-#day-01 .transport { margin-top:1.6em; font-size:clamp(12px,1.6cqw,17px) }
-#day-01 .transport button { border:1px solid var(--mint); min-height:44px; padding:.5em .8em; font-weight:bold }
-#day-01 .transport .play { background:var(--mint); color:#101317 }
-#day-01 .transport button:hover { background:var(--gold); color:#101317; border-color:var(--gold) }
-#day-01 .transport input { flex:1; height:38px; min-width:0; accent-color:var(--mint); cursor:pointer }
-#day-01 .transport :focus-visible { outline:2px solid var(--gold); outline-offset:3px }
-#day-01 .express figcaption { margin-top:1em; color:#bfc6d0; text-align:center }
+#day-01 .ranking > div:last-child { margin-top:1em; padding-top:.7em; border-top:1px solid #494746 }
+#day-01 .ranking > div:last-child b { font-size:1.08em }
+#day-01 .transport { margin-top:1em; font-size:clamp(12px,1.6cqw,17px) }
+#day-01 .transport button { border:1px solid var(--scan); min-height:44px; padding:.5em .8em; font-weight:bold }
+#day-01 .transport .play { background:var(--scan); color:#090909 }
+#day-01 .transport button:hover { background:#eeeae4; color:#090909; border-color:#eeeae4 }
+#day-01 .transport input { flex:1; height:44px; min-width:0; accent-color:var(--scan); cursor:pointer }
+#day-01 .transport :focus-visible { outline:2px solid #eeeae4; outline-offset:3px }
+#day-01 .express figcaption { margin-top:1em; color:#aaa7a4; text-align:center; text-wrap:balance; text-transform:none }
 #day-01 .slip { border-block:1px solid var(--hair); padding:1em 0; display:grid; gap:.7em; font:600 clamp(12px,1.8cqw,19px)/1.4 var(--mono) }
 #day-01 .slip div { display:grid; grid-template-columns:10em repeat(4,1fr); align-items:center; gap:.4em }
 #day-01 .slip b { border:1px solid var(--hair); padding:.6em 0; text-align:center }
 #day-01 .slip b:last-child { border-style:dashed; color:var(--accent); text-decoration:line-through }
 #day-01 .slip figcaption { text-align:center; font-weight:400 }
 @container (max-width:540px) {
-  #day-01 .express { padding:4cqw; font-size:clamp(11px,3.25cqw,16px) }
+  #day-01 .express { padding:4cqw; font-size:clamp(11px,3.42cqw,16px) }
   #day-01 .ranking { padding:.65em }
   #day-01 .entry { grid-template-columns:4ch 1fr 1ch }
   #day-01 .ranking > div:last-child { flex-wrap:wrap; gap:0 .6em }
@@ -47,3 +51,10 @@
 #day-01 .freight-times i:last-child { background:var(--accent) }
 #day-01 .freight-times figcaption { grid-column:1/-1; font-weight:400 }
 @container (max-width:500px) { #day-01 .freight-times { grid-template-columns:1fr } }
+#day-01 .ranking::before, #day-01 .ranking::after {
+  content:""; position:absolute; width:9px; height:9px;
+  background:linear-gradient(#aaa7a4,#aaa7a4) center/1px 100% no-repeat,
+    linear-gradient(#aaa7a4,#aaa7a4) center/100% 1px no-repeat;
+}
+#day-01 .ranking::before { top:-5px; left:-5px }
+#day-01 .ranking::after { bottom:-5px; right:-5px }

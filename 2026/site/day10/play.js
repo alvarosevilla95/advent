@@ -9,11 +9,16 @@ function draw() {
     const cells = field.dataset.cells;
     let tile = 0;
     let blocked = false;
+    let trail = 'M25 25';
     for (const key of commands) {
       const next = tile + (key === 'R' ? 1 : 4);
       blocked = (key === 'R' && tile % 4 === 3) || next >= cells.length || cells[next] === '#';
-      if (!blocked) tile = next;
+      if (!blocked) {
+        tile = next;
+        trail += 'L' + (25 + tile % 4 * 50) + ' ' + (25 + Math.floor(tile / 4) * 50);
+      }
     }
+    field.querySelector('.tracks').setAttribute('d',trail);
     const rover = field.querySelector('.vehicle');
     rover.setAttribute('x', (tile % 4) * 50);
     rover.setAttribute('y', Math.floor(tile / 4) * 50);
@@ -29,7 +34,7 @@ function draw() {
     : reports.join(' · ');
   status.textContent = commands
     ? commands.split('').join(' ') + ' · ' + result
-    : 'Send four commands. Light blue blocks are walls. Mint marks home.';
+    : 'Send four commands. Striped tiles are walls. The white cabin marks home.';
   for (const button of keys.children) {
     const move = button.dataset.key.length === 1;
     button.setAttribute('aria-disabled', move ? commands.length === 4 : !commands);

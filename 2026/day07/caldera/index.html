@@ -106,7 +106,8 @@ header select,header button{padding:6px 8px;font-size:11px}footer{font-size:10px
 "use strict";
 const recordings=__TRACES__;
 const $=id=>document.getElementById(id);
-const ink={ice:'#64ddce',hot:'#ff9052',yellow:'#ffdc71',pearl:'#fff1d9',muted:'#657590',dim:'#3d495e',ash:'#bf8aff'};
+const workshop = document.documentElement.hasAttribute('data-workshop');
+const ink=workshop ? {ice:'#928e8a',hot:'#eeeae4',yellow:'#ff4258',pearl:'#eeeae4',muted:'#615d5a',dim:'#393735',ash:'#ff4258'} : {ice:'#64ddce',hot:'#ff9052',yellow:'#ffdc71',pearl:'#fff1d9',muted:'#657590',dim:'#3d495e',ash:'#bf8aff'};
 const TAU=Math.PI*2;
 __RENDERER__
 let g,phase=3,step=0,playing=false,last=0,balance=0,panX=0,panY=0,zoom=1,visits,limits,frame;

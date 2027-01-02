@@ -1,45 +1,45 @@
 #day-02 .farm {
-  color:#fff5d8; background:#173733; overflow:hidden;
+  color:#eeeae4; background:#090909; overflow:hidden; border-block:1px solid #494746; padding-top:.6em;
   font:600 clamp(12px,1.8cqw,19px)/1.35 var(--mono);
 }
 #day-02 .sky { display:block; width:100% }
-#day-02 .lane { --position:18.75%; color:#ffdc55 }
-#day-02 .lane + .lane { color:#62b7ff }
+#day-02 .lane { --position:18.75%; color:#ff4258; text-transform:uppercase }
+#day-02 .lane + .lane { color:#eeeae4 }
 #day-02 .readout {
-  display:flex; align-items:center; gap:2cqw; padding:.76em 3%;
+  display:flex; align-items:center; gap:2cqw; padding:1.2em 5% .76em;
 }
-#day-02 .readout b { font-weight:700; min-width:8ch }
+#day-02 .readout b { font-weight:700; min-width:8ch; letter-spacing:.04em }
 #day-02 .letters { display:flex; gap:.35em; margin:auto }
 #day-02 :is(.letters,.change) span {
-  background:var(--colour); color:#173733; display:block; border-radius:18%;
+  color:var(--ink); display:block; border-top:3px solid var(--colour);
   text-align:center; width:1.68em; line-height:1.68;
 }
-#day-02 .letters span.upcoming { color:var(--colour); background:#2a504b }
-#day-02 .letters span.due { border-bottom:0; box-shadow:0 .2em #173733,0 .33em #fff5d8 }
-#day-02 .letters span.done, #day-02 .letters span.due { color:#173733; background:var(--colour); outline:none }
-#day-02 .cost { width:4.3ch; color:#fff5d8 }
-#day-02 .steps { text-align:right; min-width:8ch; color:#fff5d8 }
+#day-02 .letters span.upcoming { color:#aaa7a4 }
+#day-02 .letters span.done { text-decoration:line-through; color:#aaa7a4 }
+#day-02 .letters span.due { color:#eeeae4; box-shadow:0 .18em #eeeae4; background:#494746 }
+#day-02 .cost { width:4.3ch; color:#eeeae4 }
+#day-02 .steps { text-align:right; min-width:8ch; color:#eeeae4 }
 #day-02 .road {
-  padding:clamp(50px,8cqw,86px) 4% clamp(13px,2.5cqw,27px);
-  background:linear-gradient(#69944c 27%,#946540 27% 31%,#e3b56d 31% 50%,#f0cb8b 50% 54%,#e3b56d 54% 94%,#946540 94%);
+  padding:clamp(50px,8cqw,86px) 5% clamp(20px,3cqw,32px);
+  border-bottom:1px solid #494746;
 }
-#day-02 .rail { position:relative; border-top:2px dashed #a77443 }
-#day-02 .trail { position:absolute; top:-3px; height:4px; width:var(--position); background:#173733 }
+#day-02 .rail { position:relative; isolation:isolate; border-top:2px dashed #494746 }
+#day-02 .trail { position:absolute; top:-3px; height:3px; width:var(--position); background:currentColor }
 #day-02 .rail i {
   position:absolute; top:-1px; transform:translate(-50%,-50%);
-  width:2.5%; aspect-ratio:1; border-radius:50%; border:clamp(1px,.28cqw,3px) solid #173733;
+  width:min(2.45%,17px); aspect-ratio:1; border-radius:50%; border:clamp(1px,.22cqw,2px) solid #090909;
 }
 #day-02 .bot { position:absolute; width:clamp(32px,5.7cqw,58px); left:var(--position); bottom:clamp(6px,1.3cqw,13px); transform:translateX(-50%) }
-#day-02 .transport { display:flex; align-items:center; gap:1em; margin:1.1em 3% 0 }
-#day-02 .transport input { flex:1; min-width:0; height:44px; accent-color:#ffdc55; cursor:pointer }
-#day-02 .farm button { height:44px; min-width:44px; border:1px solid #fff5d887 }
-#day-02 .farm .play { width:7.5ch; background:#ffdc55; color:#173733; border:none }
-#day-02 .farm button:hover { background:#fff5d8; color:#173733 }
-#day-02 .farm :focus-visible { outline:2px solid #fff5d8; outline-offset:2px }
-#day-02 .farm figcaption { text-align:center; padding:1em }
-#day-02 .itinerary { width:100%; font:500 clamp(12px,1.8cqw,19px)/2 var(--mono); text-align:center; margin-bottom:1em }
+#day-02 .transport { display:flex; align-items:center; gap:1em; margin:1.1em 3% 0; text-transform:uppercase }
+#day-02 .transport input { flex:1; min-width:0; height:44px; accent-color:#ff4258; cursor:pointer }
+#day-02 .farm button { height:44px; min-width:44px; border:1px solid #494746 }
+#day-02 .farm .play { width:7.5ch; background:#ff4258; color:#090909; border:none }
+#day-02 .farm button:hover { background:#eeeae4; color:#090909 }
+#day-02 .farm :focus-visible { outline:2px solid #eeeae4; outline-offset:2px }
+#day-02 .farm figcaption { text-align:center; padding:1em; color:#aaa7a4; text-wrap:balance }
+#day-02 .itinerary { width:100%; color:inherit; font:500 clamp(12px,1.8cqw,19px)/2 var(--mono); text-align:center; margin-bottom:1em }
 #day-02 .itinerary td { border-top:1px solid var(--hair) }
-#day-02 .change, #day-02 .cancel-sum { text-align:center; font:700 clamp(16px,2.7cqw,26px)/1.6 var(--mono); color:#173733 }
+#day-02 .change, #day-02 .cancel-sum { text-align:center; font:700 clamp(16px,2.7cqw,26px)/1.6 var(--mono); color:var(--ink) }
 #day-02 .change div { display:inline-grid; margin:0 .3em }
 #day-02 :is(.change,.cancel-sum) figcaption { margin-top:.8em }
 @container (max-width:560px) {
@@ -47,5 +47,15 @@
   #day-02 .letters { order:4; justify-content:center; flex-basis:100%; gap:.7em }
   #day-02 .transport { gap:.5em }
   #day-02 .road { padding-inline:6% }
-  #day-02 .sky { width:130%; margin-left:-15% }
+}
+#day-02 .rail::before, #day-02 .rail::after { content:""; position:absolute; top:-11px; height:20px; z-index:-1; width:1px; background:#aaa7a4 }
+#day-02 .rail::after { right:0 }
+#day-02 .rail::before { left:0 }
+@container (max-width:460px) {
+  #day-02 .transport { display:grid; grid-template-columns:repeat(3,1fr) }
+  #day-02 .transport input { grid-row:1; grid-column:1/-1; width:100%; margin:0 }
+  #day-02 .farm .play { width:auto }
+  #day-02 .letters span { width:1.94em; line-height:1.94 }
+  #day-02 .rail i { width:2.9%; border-width:1px }
+  #day-02 .road { padding-inline:7% }
 }

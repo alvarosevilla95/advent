@@ -25,7 +25,7 @@ function shortest(barcode) {
 }
 
 export function app() {
-  // Keep the original controls, validation, inspector, synthesizer and art.
+  // Keep the original controls, validation, inspector and synthesizer.
   // Fail at build time if the request boundary moves.
   const script = read('desk.js')
   const start = script.indexOf("  try {\n    const response = await fetch('/api/repair'")
@@ -36,11 +36,12 @@ export function app() {
   showRepair(barcode)` + script.slice(end)
 
   const page = workshop('04', read('index.html'))
+    .replace('Point at a stripe to trace its column.', 'Tap a stripe to trace its column.')
     .replace(/<script defer src="\/assets\/(harbor|desk)\.js"><\/script>/g, '')
     .replace(/(id="scan"[^>]*value=")[^"]+/, '$1r?????b')
     .replace('id="reason"', 'id="reason" aria-live="polite"')
     .replace('</body>', () => `<script>
-${read('harbor.js')}
+${readFileSync(new URL("./harbour.js", import.meta.url), "utf8")}
 ${shortest}
 ${offline}
 choose(2)

@@ -1,5 +1,5 @@
 .essay .showcase, .essay .screening {
-  --tilt:-5deg;
+  --tilt:-5deg; --back:#090909; --light:#ff4258; --cream:#eeeae4;
   background:var(--back,#191918);
   color:var(--cream);
   scroll-margin-top:1em;
@@ -37,3 +37,7 @@
   font:12px var(--mono); text-transform:uppercase; letter-spacing:.06em;
 }
 .showcase:has(.bench-launch[aria-expanded=true]) button { background:none; color:#ff586c; padding:0 }
+
+.screening figcaption { font:12px/1.4 var(--mono); text-transform:uppercase; letter-spacing:.04em }
+.screening strong { font-size:14px }
+.screening a { min-height:44px; display:inline-flex; align-items:center }

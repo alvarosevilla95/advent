@@ -1,3 +1,4 @@
+import { winter, pines, grain, repeat } from '../day01/winter.mjs';
 const colors = { r:'#ff6252', o:'#ff9a42', y:'#ffdc55', g:'#73df8c', b:'#62b7ff', v:'#bd94ff' };
 const track = Object.keys(colors);
 const order = 'rvbgyo';
@@ -10,42 +11,54 @@ const stops = programs.map(route => {
     return step;
   })];
 });
-const repeat = (n, draw) => Array.from({length:n}, (_,i)=>draw(i)).join('');
-
-const landscape = `<svg class="sky" aria-hidden="true" viewBox="0 0 960 165">
+const landscape = `<svg class="sky" aria-hidden="true" viewBox="0 0 760 194">
+  ${winter('d02',206,89,67)}
   <defs>
-    <g id="d02-cloud" fill="#fff8df"><circle r="17"/><circle cx="20" cy="5" r="12"/><circle cx="-19" cy="5" r="11"/><rect x="-45" y="6" width="91" height="11" rx="6"/></g>
-    <g id="d02-tree"><path stroke="#714b35" stroke-width="5" d="M0 0v-45"/><rect x="-16" y="-67" width="32" height="55" rx="16" fill="#205647"/><rect x="-16" y="-67" width="21" height="44" rx="11" fill="#398157"/></g>
-    <g id="d02-wheel"><circle r="6.3" fill="#719187"/><circle r="2.3" cx="2.7" fill="#ffefc1"/></g>
+    <g id="d02-wheel">
+      <circle r="6.4" fill="#090909" stroke="#eeeae4" stroke-width="1.9"/>
+      <path stroke="#aaa7a4" stroke-width="2" d="M0-6V6M-6 0H6"/>
+      <circle r="2" cx="2.7" fill="#ff4258"/>
+    </g>
   </defs>
-  <path fill="#96d6db" d="M0 0h960v165H0z"/>
-  <circle fill="#ffdf91" cx="265" cy="82" r="65"/><circle fill="#fff1b5" cx="265" cy="82" r="57"/>
-  <use href="#d02-cloud" x="130" y="40"/><use href="#d02-cloud" transform="translate(374 37) scale(.7)"/><use href="#d02-cloud" x="665" y="30"/>
-  <path fill="#609c88" d="M0 93Q90 20 190 87Q276 32 384 100Q504 0 610 94Q710 55 820 110L960 74V165H0Z"/>
-  <path fill="#387c61" d="M0 68Q150 64 205 122Q344 55 493 115Q637 80 775 120Q844 52 960 63V165H0Z"/>
-  <path fill="#aec859" d="M0 129Q280 105 460 125T960 112V165H0Z"/>
-  <path fill="#f0c465" d="M0 136H960V165H0Z"/>
-  <path stroke="#c98c46" stroke-width="6" d="${repeat(26,i=>`M${i*39} 139l${(i-12)*9} 29`)}"/>
-  ${[64,103,437,469,878,911].map((x,i)=>`<use href="#d02-tree" transform="translate(${x} 136) scale(${i % 2 ? .72 : 1})"/>`).join('')}
-  <path fill="#565043" d="M610 136V58a17 17 0 0 1 34 0v78Z"/><path fill="#ffebbe" d="M610 60h34v76h-34z"/>
-  <path fill="#bb4936" d="M513 136V80l30-30h51l32 30v56z"/><path fill="#e56644" d="M513 136V80l30-30 30 30v56z"/>
-  <path fill="#173733" d="M573 81l-30-30h55l31 30z"/><path stroke="#173733" stroke-width="6" fill="none" d="M507 84l36-36 34 34"/>
-  <path fill="#844331" stroke="#ffefc8" stroke-width="4" d="M528 136V101h30v35m0-34-30 33m0-33 30 33"/><path fill="#ffce7d" d="M581 98h14v16h-14zM604 98h14v16h-14z"/>
-  <path fill="#fff3cf" d="M743 136l9-79h17l9 79z"/><path fill="#765441" d="M755 136v-18h11v18z"/>
-  <g transform="translate(760 58)"><g class="sails" transform="rotate(31)">${repeat(4,i=>`<g transform="rotate(${i*90})"><path stroke="#78492d" stroke-width="4" d="M0 0h54"/><path fill="#fff3cf" d="M18 0h36v10H18z"/></g>`)}<circle fill="#703d2a" r="7"/></g></g>
+  <path fill="#494746" d="M0 118Q122 83 240 122T490 106L760 78V156H0Z"/>
+  <path fill="url(#d02-cut)" d="M0 135L110 78L232 130L373 77L502 108L646 70L760 118V165H0Z"/>
+  ${pines('d02',0,146,24,34,.84)}
+  ${pines('d02',12,155,29,7,1.18,'#090909')}
+  ${pines('d02',645,155,28,5,1.02,'#090909')}
+  <path fill="#090909" d="M0 153Q130 127 277 139T580 139L760 138V194H0Z"/>
+  <path fill="#eeeae4" d="M472 145V61a19 19 0 0 1 38 0v84Z"/>
+  <path stroke="#090909" stroke-width="3" d="M474 63h36m-36 7h36m-36 42h36m-36 7h36"/>
+  <path fill="#494746" d="M495 43q15 3 15 20v82h-15Z"/>
+  <path fill="#ff4258" d="M302 144V89l44-44h85l46 44v55Z"/>
+  <path fill="#090909" d="M346 45h85l46 44h-86zm46 49h83v50h-83zM325 103h44v41h-44z"/>
+  <path fill="url(#d02-cut)" d="M346 45h85l46 44h-86z"/>
+  <path stroke="#eeeae4" stroke-width="6" d="M294 92l52-50h87l49 47m-136-47 47 47h89" fill="none"/>
+  <path stroke="#eeeae4" stroke-width="3.5" fill="none" d="M325 144V103h44v41m-44 0 44-41m-44 0 44 41M339 79h14v12h-14Z"/>
+  ${repeat(3,i=>`<path fill="#ff4258" d="M${402+24*i} 107h16v20h-16Z"/>`)}
+  <path fill="#aaa7a4" d="M560 144l15-84h25l14 84z"/>
+  <path fill="#090909" d="M587 60h13l14 84h-27zM573 144v-18h10v18z"/>
+  <g transform="translate(587 66)"><g class="sails" transform="rotate(31)">
+    ${repeat(4,i=>`<g transform="rotate(${i*90})">
+      <path stroke="#eeeae4" stroke-width="4" d="M0 0h60"/>
+      <path fill="#eeeae4" d="M19 0h41v13H19z"/>
+      <path stroke="#090909" stroke-width="2" d="M27 2v11m9-11v11m9-11v11m9-11v11"/>
+    </g>`)}
+    <circle fill="#ff4258" r="8" stroke="#090909" stroke-width="2"/>
+  </g></g>
+  <path stroke="#eeeae4" d="M0 155Q225 128 380 146T760 143" stroke-width="4" fill="none"/>
+  <path stroke="#aaa7a4" stroke-width="3" d="${repeat(44,i=>`M${i*18} 156l${(i-21)*8} 35`)}"/>
+  ${grain('d02',192)}
 </svg>`;
 const robot = `<svg class="bot" viewBox="-30 -72 60 72" aria-hidden="true">
-  <ellipse cy="-3" rx="29" ry="3" fill="#ac7742"/>
-  <g fill="#173733"><path stroke="#173733" stroke-width="4" d="M-9-60v12"/><circle cx="-9" cy="-61" r="6"/>
-    <circle cx="-9" cy="-61" r="3.5" fill="currentColor"/>
-    <rect x="-23" y="-53" width="46" height="42" rx="10"/>
-    <rect x="-20" y="-50" width="40" height="31" rx="8" fill="#fff5d8"/>
-    <rect x="-12" y="-45" width="29" height="18" rx="7"/>
-    <path stroke-linecap="round" stroke="#c6ffde" stroke-width="3.5" d="M0-39v6m10-6v6"/>
-    <rect x="-20" y="-24" width="40" height="7" rx="2" fill="currentColor"/>
-    <rect x="-24" y="-20" width="48" height="18" rx="9"/>
-    ${[-14,0,14].map(x=>`<g transform="translate(${x} -11)"><use href="#d02-wheel"/></g>`).join('')}
-  </g>
+  <path stroke="#eeeae4" stroke-width="4" d="M-10-61v12"/>
+  <circle cx="-10" cy="-63" r="5.5" fill="#ff4258"/>
+  <path fill="#eeeae4" d="M-23-18v-31l5-5h34l7 7v29Z"/>
+  <path fill="#090909" d="M-10-47h29v15h-29Z"/>
+  <path stroke="#ff4258" stroke-width="4" d="M0-44v8m11-8v8"/>
+  <path stroke="#494746" stroke-width="2" d="M-19-44h6m-6 4h6m-6 4h6"/>
+  <path fill="currentColor" d="M-23-28h46v7h-46Z"/>
+  <rect x="-26" y="-20" width="52" height="18" rx="8" stroke="#aaa7a4" stroke-width="2" fill="#090909"/>
+  ${[-16,0,16].map(x=>`<g transform="translate(${x} -11)"><use href="#d02-wheel"/></g>`).join('')}
 </svg>`;
 const tile = (c,state="") => `<span class="${state}" style="--colour:${colors[c]}">${c}</span>`;
 function lane(program, i) {
