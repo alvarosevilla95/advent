@@ -1,0 +1,92 @@
+namespace advent.day12
+
+priv struct Workshop { plan: Schematic, j: Journey, p: Player }
+
+@export("workshop_open")
+pub fn web_open() -> u64 {
+    let plan = try { parse(example())? } catch { _ => { return 0u64 } }
+    let j = try { journey(plan, 8)? } catch { _ => { return 0u64 } }
+    assert plan.width == 5 && j.routes[j.root].count == 19_472_201
+    let p = player(j)
+    p.muted = true
+    std.hot.box_new(Workshop { plan: move plan, j: move j, p: move p })
+}
+
+@export("workshop_close")
+pub fn web_close(id: u64) { let _ = std.hot.try_box_drop<Workshop>(id) }
+
+// Translate browser events into the same logical 1280 x 800 viewport as AppKit.
+@export("workshop_event")
+pub fn web_event(id: u64, code: u32, x: f32, y: f32) -> u32 {
+    let .Some(w) = std.hot.try_box_take<Workshop>(id) else { return 0 }
+    let muted = w.p.muted
+    let p = w.p
+    match code {
+        0 => handle(mut p,w.j,.MouseMoved { x, y },1280,800)
+        1 => handle(mut p,w.j,.MouseButton { button: .Left, pressed: x != 0.0 },1280,800)
+        2 => handle(mut p,w.j,.Scrolled(x),1280,800)
+        3 => {
+            let key: bgpu_window.Key = match x.to_u32() {
+                32 => .Space
+                37 => .Left
+                38 => .Up
+                39 => .Right
+                40 => .Down
+                _ => .Char(x.to_u8())
+            }
+            handle(mut p,w.j,.Key { key, pressed: y != 0.0 },1280,800)
+        }
+        4 => {
+            let tour = start_tour(w.j)
+            tour.muted = p.muted
+            tour.available = p.available
+            p = move tour
+        }
+        5 => { p.available = false; p.muted = true }
+        6 => {
+            p.pressed_button = .None
+            p.map_down = false
+            p.dragging = false
+            p.panning = false
+            p.space_down = false
+            p.music_down = false
+        }
+        // A phone range input can seek to an exact step above 2^24.
+        7 => {
+            p.tour = false
+            p.playing = false
+            p.camera.following = true
+            p.fraction = 0.0
+            p.step = std.num.min(w.j.routes[w.j.root].count-1,(x.to_u64() << 16) | y.to_u64())
+        }
+        _ => {}
+    }
+    let unmuted = muted && !p.muted
+    w.p = move p
+    let _ = std.hot.try_box_put<Workshop>(id, move w)
+    if unmuted { 1 } else { 0 }
+}
+
+// Eight floats of transport state precede the native 12-float quads.
+// A short buffer returns the required length. Retry with dt=0.
+@export("workshop_frame")
+pub fn web_frame(id: u64, dt: f32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<Workshop>(id) else { return 0 }
+    if dt > 0.0 { advance(mut w.p,w.j,std.num.min(dt,0.1)) }
+    let stats = Traversal {}
+    let panel = scene(w.plan,w.j,w.p,mut stats)
+    let size = 8 + panel.len()
+    if out.len() >= size {
+        out[0] = music_cue(w.plan,w.j,w.p).to_f32()
+        out[1] = if w.p.playing { 1.0 } else { 0.0 }
+        out[2] = if w.p.muted { 1.0 } else { 0.0 }
+        out[3] = w.p.camera.zoom.to_f32()
+        out[4] = (w.p.step >> 16).to_f32()
+        out[5] = (w.p.step & 65535).to_f32()
+        out[6] = if w.p.tour { 1.0 } else { 0.0 }
+        out[7] = if w.p.camera.following { 1.0 } else { 0.0 }
+        for i in 0..panel.len() { out[i+8] = panel[i] }
+    }
+    let _ = std.hot.try_box_put<Workshop>(id, move w)
+    size.to_u32()
+}

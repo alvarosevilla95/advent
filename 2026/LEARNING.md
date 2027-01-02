@@ -1003,6 +1003,33 @@ a faster decay and the note loses its brightness as it rings out.
 would we need to hear exactly the same echo after seeking as we would
 after playing from the beginning?
 
+#### After Advent · The workshop in the browser
+
+**Where does the native code stop?** We expected to share the route
+index and camera. It turned out we could also share the hit testing,
+animation, map traversal, lettering, entire scene and music box.
+The native scene already produces ordinary floats. Every twelve of
+them describe one quad, and both graphics APIs understand the same
+[WGSL](day12/workshop/chart.wgsl). The [browser host](day12/workshop/web/host.js)
+translates events, schedules frames and hands those floats to WebGPU.
+Calling WebGPU from JavaScript lets the page await device creation
+without requiring WebAssembly JavaScript Promise Integration (JSPI).
+
+Two details from earlier days came back. The public journey has
+19,472,200 steps, beyond the range where every integer fits in an
+`f32`. The [bridge](day12/workshop/web/bridge.blood.in) sends the step
+in two 16-bit pieces. And if a scene outgrows the output buffer, the
+host retries with zero elapsed time and makes a fresh view of Wasm
+memory. Advancing again would skip part of the journey.
+
+The [audio worklet](day12/workshop/web/worklet.js) instantiates the
+same compiled module a second time. The player and the music box have
+separate memories. A packed cue crosses between them. We replayed all
+720 tour frames and compared the stereo samples with the native WAV,
+including its final fade. Every difference was below two units of
+16-bit PCM. This checks the synthesizer and cues under a fixed schedule.
+Live browsers can deliver messages at different points in an audio block.
+
 #### After Advent · Sound synthesis
 
 Return to the music box for a dedicated audio project. Start with an

@@ -47,8 +47,9 @@ already in memory. All 23 answers were checked after each pass.
    `master` uses the integrated solvers. The [benchmark](benchmark.blood)
    checks their answers against the references. Both branches' commits
    remain in the history for anyone who wants to retrace the experiments.
-3. **Bring The Long Way In to the browser first.** Use Day 12 to establish
-   the visual language and find out what a polished port actually costs.
+3. **Bring The Long Way In to the browser first.** The [offline edition](README.md#open-the-browser-edition)
+   runs the native player, scene and synthesizer in Wasm. The first
+   chapter can embed it without a server or any personal data.
 4. **Write the chapters.** Turn the notes into essays, link related
    discoveries across days and give the performance challenge its own
    account. Let the site work even for someone who only reads one essay.
@@ -113,7 +114,8 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 ## Chapter notebook
 
 **All twelve days complete.** The combined runner and tests are in place.
-The merge decision and the browser port of The Long Way In are next.
+Both histories are on `master`. Day 12 now has a working browser edition.
+Next, design the site around the first interactive chapter.
 
 | Day | Blood feature to explore | Possible experience |
 | --- | --- | --- |
@@ -666,9 +668,9 @@ heap Dijkstra. The smaller public example takes the fallback.
 dives nine levels into the example near its midpoint, following a light
 on a 19,472,200-step route. One sample journey drives the map and the
 music box. The captioned 24-second H.264/AAC tour is about 12 MiB. Use
-the poster until the reader presses play. The interactive browser port
-is a separate project. Preserve the crimson ink, camera controls,
-keyboard stepping and optional synthesized sound. Credit
+the poster until the reader presses play. The [interactive edition](README.md#open-the-browser-edition)
+also fits in a single HTML file of about 200 KiB. It keeps the crimson
+ink, camera controls, keyboard stepping and optional synthesized sound. Credit
 [bgpu](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd),
 FFmpeg and [Blood](https://blood-lang.org/) for the visual inspiration.
 

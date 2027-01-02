@@ -1,0 +1,192 @@
+const element = id => document.getElementById(id);
+const status = element("status");
+
+async function openWorkshop() {
+  const {module, instance} = await WebAssembly.instantiate(bytes);
+  const wasm = instance.exports;
+  wasm.__wasm_call_ctors?.();
+  const id = wasm.workshop_open();
+  if (!id) throw new Error("Could not construct the public journey");
+
+  const viewport = element("viewport");
+  let canvas = viewport.querySelector("canvas");
+  let draw;
+  function fallback(reason) {
+    if (reason) console.warn("Using Canvas 2D", reason);
+    // A canvas cannot change its context type after WebGPU initialization.
+    const replacement = canvas.cloneNode();
+    canvas.replaceWith(replacement);
+    canvas = replacement;
+    draw = canvasRenderer(canvas);
+    element("backend").textContent = "Canvas 2D";
+  }
+  try {
+    draw = await gpuRenderer(canvas, fallback);
+  } catch (error) {
+    console.warn("WebGPU initialization failed", error);
+  }
+  if (draw) element("backend").textContent = "WebGPU";
+  else fallback();
+
+  const sound = createSound(module, error => {
+    console.warn(error);
+    send(5);
+    element("sound").disabled = true;
+    element("sound").textContent = "No audio";
+    status.textContent = "Sound unavailable in this browser. The map still works.";
+  });
+  function send(kind, x = 0, y = 0) {
+    if (wasm.workshop_event(id, kind, x, y)) sound.enable();
+  }
+  function key(code) {
+    send(3, code, 1);
+    send(3, code, 0);
+  }
+
+  // Two owners: Wasm owns the player, JS owns one resizable transfer buffer.
+  let capacity = 0, ptr = 0;
+  function reserve(count) {
+    if (ptr) wasm.blood_free(ptr, capacity * 4);
+    capacity = Math.max(count, 2 * capacity);
+    ptr = wasm.blood_alloc(capacity * 4, 16) >>> 0;
+    if (!ptr) throw new Error("Could not allocate the scene buffer");
+  }
+  reserve(32768);
+  function frame(dt, seconds) {
+    let size = wasm.workshop_frame(id, dt, ptr, capacity);
+    if (size > capacity) {
+      reserve(size);
+      size = wasm.workshop_frame(id, 0, ptr, capacity);
+    }
+    if (size < 8 || size > capacity || (size - 8) % 12) throw new Error("Invalid scene size");
+    // Wasm may grow memory during any call. No typed view lives past this frame.
+    const data = new Float32Array(wasm.memory.buffer, ptr, size);
+    const [cue, playing, muted, zoom, hi, lo, tour, following] = data;
+    sound.cue(cue);
+    draw(data.subarray(8), seconds);
+    const step = hi * 65536 + lo;
+    const seek = element("seek");
+    if (+seek.value !== step) seek.value = step;
+    text("position", step.toLocaleString("en-US") + " / 19,472,200");
+    text("depth", "Depth " + zoom.toFixed(2));
+    text("play", playing ? "Pause" : "Play");
+    if (!element("sound").disabled) text("sound", muted ? "Muted" : "Sound on");
+    element("sound").setAttribute("aria-pressed", String(!muted));
+    element("follow").setAttribute("aria-pressed", String(!!following));
+    text("tourLabel", tour ? "Restart tour" : "Take the tour");
+  }
+  function text(name, value) {
+    const node = element(name);
+    if (node.textContent !== value) node.textContent = value;
+  }
+  function resize() {
+    const scale = Math.min(devicePixelRatio, 2);
+    const width = Math.min(3200, 8 * Math.max(1, Math.round(canvas.clientWidth * scale / 8)));
+    if (canvas.width !== width) {
+      canvas.width = width;
+      canvas.height = width * 5 / 8;
+    }
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(viewport);
+  window.addEventListener("resize", resize);
+  resize();
+
+  const notes = document.querySelector("dialog");
+  const codes = {ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, " ": 32};
+  document.addEventListener("keydown", e => {
+    if (notes.open || e.altKey || e.ctrlKey || e.metaKey || e.target.matches("input")) return;
+    if (e.key === " " && e.target.matches("button") && e.target.matches(":focus-visible")) return;
+    const code = codes[e.key] || (/^[mctfr]$/i.test(e.key) && e.key.toUpperCase().charCodeAt(0));
+    if (!code) return;
+    e.preventDefault();
+    if (!e.repeat || e.key.startsWith("Arrow")) key(code);
+  });
+  document.querySelectorAll("[data-key]").forEach(button => {
+    button.onclick = () => key(+button.dataset.key);
+  });
+  element("seek").oninput = e => {
+    const step = Number(e.target.value);
+    send(7, step >>> 16, step & 65535);
+  };
+  element("tour").onclick = () => {
+    send(4);
+    canvas.focus({preventScroll: true});
+  };
+  element("help").onclick = () => notes.showModal();
+  const expand = element("expand");
+  expand.hidden = !document.fullscreenEnabled;
+  expand.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.querySelector("main").requestFullscreen();
+  document.onfullscreenchange = () => text("expand", document.fullscreenElement ? "Exit full screen" : "Full screen");
+
+  let pointer = null;
+  function move(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) * 1280 / r.width;
+    const y = (e.clientY - r.top) * 800 / r.height;
+    send(0, x, y);
+    const map = x >= 48 && x < 668 && y >= 80 && y < 700;
+    canvas.style.cursor = map ? (pointer === null ? "grab" : "grabbing")
+      : y >= 714 && y <= 772 ? "ew-resize"
+      : x >= 720 && x <= 1230 && y >= 562 && y <= 676 ? "pointer" : "default";
+    return map;
+  }
+  viewport.onpointerdown = e => {
+    if (pointer !== null || e.button !== 0) return;
+    pointer = e.pointerId;
+    viewport.setPointerCapture(pointer);
+    canvas.focus({preventScroll: true});
+    move(e);
+    send(1, 1);
+  };
+  viewport.onpointermove = e => { if (pointer === null || pointer === e.pointerId) move(e); };
+  viewport.onpointerup = e => {
+    if (e.pointerId !== pointer) return;
+    pointer = null;
+    move(e);
+    send(1, 0);
+  };
+  function cancel() {
+    pointer = null;
+    send(6);
+    send(0, -1, -1);
+  }
+  viewport.onlostpointercapture = e => { if (e.pointerId === pointer) cancel(); };
+  viewport.onpointerleave = () => { if (pointer === null) send(0, -1, -1); };
+  window.addEventListener("blur", cancel);
+  viewport.addEventListener("wheel", e => {
+    if (!move(e)) return;
+    e.preventDefault();
+    send(2, -e.deltaY / (e.deltaMode === 1 ? 1 : e.deltaMode === 2 ? 0.1 : 18));
+  }, {passive: false});
+
+  let previous, raf, seconds = 0;
+  function tick(now) {
+    const dt = previous === undefined ? 0 : Math.min((now - previous) / 1000, .1);
+    seconds += dt;
+    previous = now;
+    try {
+      frame(dt, seconds);
+      raf = requestAnimationFrame(tick);
+    } catch (error) {
+      sound.close();
+      status.textContent = "The workshop stopped. Reload to start again.";
+      console.error(error);
+    }
+  }
+  document.addEventListener("visibilitychange", () => { previous = undefined; });
+  window.addEventListener("pagehide", e => {
+    if (e.persisted) return;
+    cancelAnimationFrame(raf);
+    observer.disconnect();
+    sound.close();
+    wasm.blood_free(ptr, capacity * 4);
+    wasm.workshop_close(id);
+  });
+  status.textContent = "";
+  raf = requestAnimationFrame(tick);
+}
+openWorkshop().catch(error => {
+  status.textContent = "The workshop couldn't start. Please use a browser with WebAssembly.";
+  console.error(error);
+});

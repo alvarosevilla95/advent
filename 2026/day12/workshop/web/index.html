@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090909">
+<title>The Long Way In · Advent of Blood</title>
+<style>
+* { box-sizing: border-box }
+:root { color-scheme: dark; --ink:#090909; --paper:#eeeae4; --red:#ff4258; --rule:#494746 }
+body { margin:0; background:var(--ink); color:var(--paper); font:14px/1.45 ui-monospace,Menlo,Consolas,monospace }
+main { min-height:100svh; display:grid; place-content:center; background:var(--ink) }
+article { width:min(100vw, 1600px, calc((100svh - 62px) * 1.6)) }
+#stage { position:relative }
+canvas { display:block; width:100%; height:auto; touch-action:none; user-select:none; -webkit-user-select:none }
+button, input { cursor:pointer; font:inherit; color:inherit; accent-color:var(--red) }
+button { background:none; border:none; font-size:12px; letter-spacing:.07em; text-transform:uppercase; min-height:40px; padding:0 8px }
+button:hover {color:var(--red)}
+:focus-visible { outline:2px solid var(--red); outline-offset:3px }
+canvas:focus-visible { outline-offset:-3px }
+nav { margin:0 3.6%; border-top:1px solid #393735; display:flex; align-items:center; gap:12px; height:56px }
+nav button:first-child { margin-right:auto; padding-left:0; color:var(--red); font-weight:bold }
+nav button:first-child:hover { color:var(--paper) }
+nav button:last-child { padding-right:0 }
+button span { font-weight:400; color:#aaa7a4 }
+#status { text-align:center; color:var(--red); margin:0 auto; max-width:48ch }
+#status:empty { display:none }
+dialog { width:min(92vw, 490px); background:#131212; border:1px solid var(--rule); color:inherit; padding:24px; max-height:90svh }
+dialog::backdrop { background:#000b }
+dialog button { float:right; border:1px solid var(--rule) }
+h2 { margin:6px 0 24px; color:var(--red); font-size:17px; text-transform:uppercase }
+p { line-height:1.6 }
+dl { display:grid; grid-template-columns:auto 1fr; gap:9px 18px; padding:18px 0; border-block:1px solid var(--rule) }
+dt { color:var(--red) }
+dd { margin:0 }
+small { color:#bbb5af }
+header, #press, #readout { display:none }
+@media (min-width:761px) {
+  /* Keyboard and screen-reader equivalents for controls painted by Blood. */
+  #controls { position:absolute; inset:0; pointer-events:none }
+  #controls button, #controls input { position:absolute; opacity:0; margin:0 }
+  #controls :focus-visible { opacity:1; color:transparent; background:none; outline-color:white }
+  #controls button { top:70.25%; width:19.45%; height:6.25%; min-height:0 }
+  #play { left:56.25% } #sound { left:76.64% }
+  #controls button:nth-of-type(n+3) { top:78.25%; width:12.66% }
+  #top { left:56.25% } #follow { left:69.84% } #floor { left:83.44% }
+  #controls #seek:focus-visible { appearance:none; background:transparent }
+  #seek { top:91%; left:3.75%; width:92.5%; height:4% }
+}
+@media (max-width:760px) {
+  article { width:min(100vw, 570px); padding:14px 16px 0 }
+  header { display:flex; align-items:center; justify-content:space-between; font-size:11px; text-transform:uppercase; letter-spacing:.08em }
+  header b { background:var(--red); color:var(--ink); padding:4px 7px }
+  h1 { margin:0; font-size:clamp(15px,4.4vw,22px); letter-spacing:.03em }
+  #press { display:block; width:100%; margin-top:12px }
+  #viewport { overflow:hidden; position:relative; aspect-ratio:1; margin:12px 0 4px }
+  canvas { position:absolute; width:200%; left:-5.9375%; top:-10.9375% }
+  #readout { display:flex; justify-content:space-between; font-size:12px; color:#ccc6c1 }
+  #controls { display:grid; grid-template-columns:repeat(6,1fr); gap:7px }
+  #controls button { grid-column:span 2; min-height:44px; border:1px solid var(--rule); padding:0; background:#171616 }
+  #controls #play, #controls #sound { grid-column:span 3 }
+  #controls #sound[aria-pressed="true"] { color:var(--red) }
+  #controls #play { color:var(--ink); font-weight:bold; background:var(--red); border-color:var(--red) }
+  #seek { grid-column:1/-1; grid-row:1; width:100%; margin:0; height:36px }
+  nav { margin:14px 0 0; gap:2px }
+  nav button { padding:0 4px; font-size:11px }
+  #expand { display:none }
+}
+@media (max-height:740px) { #press { display:none } }
+@media (max-height:530px) and (min-width:761px) { article { width:min(100vw, 780px) } }
+</style>
+<main>
+<article>
+<header><b>Advent of Blood</b><h1>The Long Way In</h1></header>
+<img id="press" alt="" src="data:image/jpeg;base64,__PRESS__">
+<div id="stage">
+  <div id="viewport">
+    <canvas width="1280" height="800" tabindex="0" aria-label="The Long Way In. A light crossing nine levels of nested workshops. Arrow keys step and zoom."></canvas>
+  </div>
+  <div id="readout"><span id="position"></span><span id="depth"></span></div>
+  <div id="controls">
+    <button id="play" data-key="32">Play</button>
+    <button id="sound" aria-label="Sound" data-key="77">Muted</button>
+    <button id="top" data-key="84">Ceiling</button>
+    <button id="follow" data-key="67">Follow</button>
+    <button id="floor" data-key="70">Floor</button>
+    <input id="seek" aria-label="Step along the route" type="range" min="0" max="19472200" value="9736100">
+  </div>
+</div>
+<nav aria-label="Workshop">
+  <button id="tour">▶ <strong id="tourLabel">Take the tour</strong> <span> / 24 s</span></button>
+  <button id="help">Field notes</button>
+  <button id="expand">Full screen</button>
+</nav>
+<p role="status" id="status">Opening the workshop…</p>
+<noscript>This workshop needs JavaScript and WebAssembly.</noscript>
+</article>
+</main>
+<dialog aria-labelledby="notes">
+  <form method="dialog"><button>Close</button></form>
+  <h2 id="notes">12 / Field notes</h2>
+  <p>Each room contains 25 smaller rooms. Follow the light along the shortest crossing, 19,472,200 steps from the west door to the east. Take the tour or press Floor to descend all nine levels.</p>
+  <p>Turn sound on and press Play. The room chooses the notes, depth changes their brightness, and the light moves the music from ear to ear.</p>
+  <dl>
+    <dt>Space · M</dt><dd>Play or pause · Sound</dd>
+    <dt>← → · ↑ ↓</dt><dd>Step · Zoom</dd>
+    <dt>T · C · F</dt><dd>Ceiling · Follow · Floor</dd>
+    <dt>Tap · Drag</dt><dd>Zoom in · Pan the map</dd>
+    <dt>R</dt><dd>Return to the west door</dd>
+  </dl>
+  <small>Advent of Blood · Day 12 · Public example<br>Made with Blood, bgpu and WebAssembly. <span id="backend"></span></small>
+</dialog>
+<script id="shader" type="text/plain">__WGSL__</script>
+<script id="worklet" type="text/plain">__WORKLET__</script>
+<script type="module">
+const bytes = Uint8Array.from(atob("__WASM__"), c => c.charCodeAt(0));
+__SCRIPTS__
+</script>
+<!--
+__LICENSES__
+-->
+</html>

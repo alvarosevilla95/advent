@@ -1,0 +1,10 @@
+Package {
+    name: "advent"
+    src: "."
+    deps: [
+        Dep { name: "audio", source: .Blood, caps: [.Fs] }
+        Dep { name: "bgpu_window", allow_ffi: true, caps: [.Env] }
+    ]
+    caps: [.Fs, .Env]
+    ffi: Ffi { symbols: ["workshop_*"] }
+}

@@ -1,0 +1,16 @@
+namespace advent.day12
+
+// One MusicBox lives in the audio worklet's own Wasm instance. It receives
+// the same packed cue as the native audio thread and no pointers to the scene.
+@export("workshop_audio_open")
+pub fn web_audio_open() -> u64 {
+    std.hot.box_new(MusicBox {})
+}
+
+@export("workshop_audio_render")
+pub fn web_audio_render(handle: u64, cue: u32, mut samples: [f32]) -> u32 {
+    if samples.len() % 2 != 0 { return 0 }
+    let .Some(box) = std.hot.try_box_take<MusicBox>(handle) else { return 0 }
+    synth(mut box, cue.to_u64(), mut samples)
+    if std.hot.try_box_put<MusicBox>(handle, move box) is .None { 1 } else { 0 }
+}
