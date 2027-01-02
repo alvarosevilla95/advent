@@ -1,0 +1,187 @@
+namespace advent.day09
+
+// The low nibble holds required edges, the high one blocked edges.
+// Both are empty for a gap. A wall blocks all four directions.
+priv const BLOCKED: u8 = 0xf0
+priv const INVALID: u8 = 0xff
+
+priv fn packed(shape: u8) -> u8 {
+    shape | ((ALL ^ shape) << 4)
+}
+
+@derive(Copy)
+priv struct TileTables {
+    bytes: [u8; 16]
+    codes: [u8; 16]
+}
+
+priv const TILES: TileTables = tile_tables()
+
+// The low nibble of byte XOR (byte >> 2) distinguishes the eight symbols.
+// Compare the original byte too, since other characters can share a slot.
+priv fn tile_tables() -> TileTables {
+    let alphabet = "#.|-F7LJ"
+    let tiles = [
+        BLOCKED, 0, packed(NORTH | SOUTH), packed(EAST | WEST),
+        packed(SOUTH | EAST), packed(SOUTH | WEST), packed(NORTH | EAST), packed(NORTH | WEST),
+    ]
+    // Unused slots cannot match. '#' hashes to its own occupied slot.
+    let bytes: [u8; 16] = ['#'; 16]
+    let codes: [u8; 16] = [INVALID; 16]
+    for i in 0..alphabet.len() {
+        let byte = alphabet.byte(i)
+        let slot = ((byte ^ (byte >> 2)) & ALL).to_u64()
+        assert codes[slot] == INVALID
+        bytes[slot] = byte
+        codes[slot] = tiles[i]
+    }
+    TileTables { bytes, codes }
+}
+
+priv fn decode_row(row: [u8], mut cells: [u8], base: u64) -> bool {
+    let check = std.simd.u8x16.from_array(TILES.bytes)
+    let tile = std.simd.u8x16.from_array(TILES.codes)
+    let x = 0u64
+    while x + 16 <= row.len() {
+        let raw = std.simd.u8x16.load(row, x)
+        let index = (raw ^ (raw >> 2u8)) & 15u8
+        if !std.simd.boolx16.all(std.simd.u8x16.swizzle(check, index) == raw) { return false }
+        std.simd.u8x16.store(std.simd.u8x16.swizzle(tile, index), mut cells, base + x)
+        x += 16
+    }
+    while x < row.len() {
+        let byte = row[x]
+        let slot = ((byte ^ (byte >> 2)) & ALL).to_u64()
+        if TILES.bytes[slot] != byte { return false }
+        cells[base + x] = TILES.codes[slot]
+        x += 1
+    }
+    true
+}
+
+// Gather the bit facing us from each neighbour. Rotate each nibble by
+// two to read those bits in the receiving tile's coordinate system.
+@inline(always)
+priv fn observed(cells: [u8], i: u64, stride: u64) -> u8 {
+    (cells[i - stride] & 0x44) | (cells[i + 1] & 0x88) |
+        (cells[i + stride] & 0x11) | (cells[i - 1] & 0x22)
+}
+
+priv fn repair_table() -> [u8; 256] {
+    let table: [u8; 256] = [0; 256]
+    for i in 0..256u64 {
+        let bits = i.to_u8()
+        let clues = ((bits >> 2) & 0x33) | ((bits << 2) & 0xcc)
+        table[i] = match deduce(clues & ALL, clues >> 4) {
+            .Unknown => 0
+            .Contradiction => INVALID
+            .Forced(shape) => packed(shape)
+        }
+    }
+    table
+}
+
+priv const REPAIR: [u8; 256] = repair_table()
+
+// Either pair of required or pair of blocked edges can force a tile.
+// On consistent clues both answers agree. Validate conflicts after sweeping.
+priv fn nibble_table(shift: u64) -> [u8; 16] {
+    let table: [u8; 16] = [0; 16]
+    for i in 0..16u64 { table[i] = REPAIR[i << shift] }
+    table
+}
+
+priv const REQUIRED_TILES: [u8; 16] = nibble_table(0)
+priv const BLOCKED_TILES: [u8; 16] = nibble_table(4)
+
+@inline(always)
+priv fn observed_block(cells: [u8], i: u64, stride: u64) -> simd<u8, 16> {
+    (std.simd.u8x16.load(cells, i - stride) & 0x44u8) |
+        (std.simd.u8x16.load(cells, i + 1) & 0x88u8) |
+        (std.simd.u8x16.load(cells, i + stride) & 0x11u8) |
+        (std.simd.u8x16.load(cells, i - 1) & 0x22u8)
+}
+
+// Four alternating sweeps cover most local repairs. Remaining gaps go
+// to the worklist, so correctness does not depend on the sweep count.
+priv fn sweep_blocks(mut cells: [u8], stride: u64, blocks: u64) -> bool {
+    let required = std.simd.u8x16.from_array(REQUIRED_TILES)
+    let blocked = std.simd.u8x16.from_array(BLOCKED_TILES)
+    let zero = std.simd.u8x16.splat(0)
+    for pass in 0..4u64 {
+        for step in 0..blocks {
+            let j = if pass % 2 == 0 { step } else { blocks - 1 - step }
+            let i = stride + 16 * j
+            let old = std.simd.u8x16.load(cells, i)
+            let obs = observed_block(cells, i, stride)
+            let shapes = std.simd.u8x16.swizzle(required, obs & 15u8) |
+                std.simd.u8x16.swizzle(blocked, obs >> 4u8)
+            std.simd.u8x16.store(std.simd.u8x16.select(old == zero, shapes, old), mut cells, i)
+        }
+    }
+    // Check the input and all simultaneous deductions, including edges
+    // between lanes that were assigned in the same block.
+    for j in 0..blocks {
+        let i = stride + 16 * j
+        let obs = observed_block(cells, i, stride)
+        let old = std.simd.u8x16.load(cells, i)
+        let facing = ((old >> 2u8) & 0x33u8) | ((old << 2u8) & 0xccu8)
+        let valid = std.simd.u8x16.select(old == zero, std.simd.u8x16.splat(255), facing)
+        if !std.simd.boolx16.all((valid & obs) == obs) || !std.simd.boolx16.all(old != 255u8) {
+            return false
+        }
+    }
+    true
+}
+
+priv fn collect_gaps(cells: [u8], stride: u64, blocks: u64) -> Vec<u32> {
+    let gaps = Vec.with_capacity<u32>(cells.len())
+    let zero = std.simd.u8x16.splat(0)
+    for j in 0..blocks {
+        let i = stride + 16 * j
+        let mask = std.simd.boolx16.bitmask(std.simd.u8x16.load(cells, i) == zero).to_u64()
+        while mask != 0 {
+            gaps.push((i + mask.trailing_zeros()).to_u32())
+            mask &= mask - 1
+        }
+    }
+    gaps
+}
+
+priv fn repair_gaps(mut cells: [u8], stride: u64, mut gaps: Vec<u32>) -> bool {
+    let queue = Vec.with_capacity<u32>(gaps.len() * 2)
+    // In reverse order only east and south have already been visited.
+    for j in 0..gaps.len() {
+        let i = gaps[gaps.len() - 1 - j].to_u64()
+        let obs = observed(cells, i, stride)
+        let tile = REPAIR[obs.to_u64()]
+        if tile == INVALID { return false }
+        if tile == 0 { continue }
+        cells[i] = tile
+        if (obs & 0x11) == 0 { queue.push((i + stride).to_u32()) }
+        if (obs & 0x88) == 0 { queue.push((i + 1).to_u32()) }
+    }
+    let head = 0u64
+    while head < queue.len() {
+        let i = queue[head].to_u64()
+        head += 1
+        if cells[i] != 0 { continue }
+        let obs = observed(cells, i, stride)
+        let tile = REPAIR[obs.to_u64()]
+        if tile == INVALID { return false }
+        if tile == 0 { continue }
+        cells[i] = tile
+        if (obs & 0x22) == 0 { queue.push((i - 1).to_u32()) }
+        if (obs & 0x44) == 0 { queue.push((i - stride).to_u32()) }
+        if (obs & 0x11) == 0 { queue.push((i + stride).to_u32()) }
+        if (obs & 0x88) == 0 { queue.push((i + 1).to_u32()) }
+    }
+    let count = 0u64
+    for j in 0..gaps.len() {
+        let i = gaps[j]
+        gaps[count] = i
+        count += if cells[i.to_u64()] == 0 { 1 } else { 0 }
+    }
+    gaps.truncate(count)
+    true
+}

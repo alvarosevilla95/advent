@@ -17,10 +17,6 @@ pub fn main()
 {
     let path = "inputs/day9.txt"
     let input = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { example() }
-    let board = parse(input)?
-    repair(mut board)?
-    let one = print_time(board)?
-    finish_circuit(mut board)?
-    let two = print_time(board)?
+    let (one, two) = solve_both(input)?
     std.sys.Stdio.write_out("$one\n$two\n")?
 }

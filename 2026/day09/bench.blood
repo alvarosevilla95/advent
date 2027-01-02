@@ -72,13 +72,20 @@ pub fn compare_input(input: str)
     std.sys.Stdio.write_out("Part 2 $two, $visits gap visits, remaining gaps $trace\n")?
     measure("complete circuit", expected, complete, { mut board => finish_circuit(mut board)? })?
 
-    let both = std.perf.Bencher.with_config("both parts", .{ samples: 31 })
-    while both.step() {
-        let board = parse(input)?
-        repair(mut board)?
-        assert print_time(board)?.black_box() == one
-        finish_circuit(mut board)?
-        assert print_time(board)?.black_box() == two
+    let fast = packed_scores(input)
+    let label = if fast is .Some(_) { "packed + endpoints" } else { "fallback" }
+    report_both(input, (one, two), "stack + union-find", reference)?
+    report_both(input, (one, two), label, solve_both)?
+}
+
+priv fn report_both(input: str, expected: (u64, u64), name: str, run: str -> (u64, u64) fails E)
+    needs { std.sys.Stdio } fails { std.sys.IoError, E }
+{
+    let timer = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    while timer.step() {
+        let (one, two) = run(input)?
+        assert one.black_box() == expected.0
+        assert two.black_box() == expected.1
     }
-    report("parse + both parts and scores", both.finish().stats)?
+    report(name, timer.finish().stats)?
 }
