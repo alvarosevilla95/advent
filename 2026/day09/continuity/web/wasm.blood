@@ -1,0 +1,41 @@
+namespace advent.day09.continuity
+
+// A board fits in 60 bits. The browser holds the contacts, Blood owns the
+// rules and the renderer can animate turns without retaining a Wasm pointer.
+@export("continuity_level")
+pub fn web_level(number: u32) -> u64 {
+    let p = level(number.to_u64())
+    let board = 0u64
+    for i in 0..COUNT { board |= contacts(p.tiles[i]).to_u64() << (4*i) }
+    board
+}
+
+@export("continuity_par")
+pub fn web_par(number: u32) -> u32 {
+    par_for(number.to_u64()).to_u32()
+}
+
+priv fn switch_at(board: u64, i: u64) -> Switch {
+    from_contacts(((board >> (4*i)) & 15).to_u8())
+}
+
+@export("continuity_turn")
+pub fn web_turn(board: u64, index: u32, ccw: u32) -> u64 {
+    let i = index.to_u64()
+    if i >= COUNT { return board }
+    let tile = switch_at(board, i)
+    act(mut tile, if ccw == 0 { .Clockwise } else { .Counterclockwise }, TURN_NS)
+    (board & ~(15u64 << (4*i))) | (contacts(tile).to_u64() << (4*i))
+}
+
+@export("continuity_power")
+pub fn web_power(board: u64, moving: u32) -> u32 {
+    let p = Panel { solo: false }
+    for i in 0..COUNT {
+        let tile = switch_at(board, i)
+        if (moving & (1u32 << i.to_u32())) != 0 { tile.changed = TURN_NS }
+        p.tiles[i] = tile
+    }
+    let power = trace(p, TURN_NS)
+    power.lit | (if power.linked { 1u32 << 15u32 } else { 0u32 })
+}

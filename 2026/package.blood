@@ -1,7 +1,7 @@
 Package {
     name: "advent"
     entry: "advent.day00.main"
-    ffi: Ffi { symbols: ["bw_*", "caldera_load", "caldera_frame", "caldera_pick"] }
+    ffi: Ffi { symbols: ["bw_*", "caldera_load", "caldera_frame", "caldera_pick", "continuity_*"] }
     deps: [
         Dep { name: "web", caps: [], source: .Git {
             url: "https://github.com/anomalyco/blood-web.git"

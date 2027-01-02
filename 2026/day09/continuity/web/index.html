@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Continuity · Advent of Blood</title>
+<style>
+:root {
+  color-scheme:dark;
+  --mint:#65ffd5; --copper:#ffac57; --paper:#ebf6ed; --dim:#aac2bc; --line:#345250;
+  font:15px/1.5 ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+* { box-sizing:border-box }
+body { margin:0; color:var(--paper); background:radial-gradient(ellipse at top,#172c2a,transparent 70%),#071012 }
+main { width:min(96%,820px); margin:clamp(12px,4vw,36px) auto }
+header, .meters, .controls, .status, h1, .direction { display:flex; align-items:center }
+header,.meters,.controls { justify-content:space-between; gap:8px; flex-wrap:wrap }
+header { padding:0 0 14px }
+h1 { gap:.45em; letter-spacing:.07em; font-size:clamp(19px,4vw,32px); text-transform:uppercase; margin:0 }
+h1 svg { color:var(--copper); width:1.15em }
+.status { font-weight:bold; text-transform:uppercase; letter-spacing:.1em; gap:.65em; font-size:clamp(12px,2vw,15px) }
+.status::before { content:""; width:.65em; height:.65em; border-radius:50%; background:currentColor; box-shadow:0 0 11px currentColor }
+.status,.port { color:var(--copper) }
+.linked .status,.linked .port,.input { color:var(--mint) }
+p { margin:0 0 16px; color:var(--dim); font:15px/1.5 system-ui,sans-serif }
+strong { color:var(--mint) }
+.panel { border-radius:12px; border:1px solid var(--line); overflow:hidden; background:#0c1b1e; box-shadow:0 16px 38px #0005,inset 0 1px 0 #ffffff12 }
+.meters,.controls { padding:clamp(10px,2.4vw,20px) }
+.meters { text-transform:uppercase; font-size:clamp(10px,1.8vw,14px); color:var(--dim); letter-spacing:.08em }
+.meters b { font-size:1.15em; color:var(--paper) }
+#par { color:var(--copper) }
+.carrier {
+  position:relative; padding:2.8% 8.5%; border-block:1px solid var(--line);
+  background:radial-gradient(#284441 1px,transparent 1.3px) center/16px 16px,
+    radial-gradient(ellipse,#22463f,#0b2627 80%);
+}
+.lanes { position:absolute; inset:0; width:100%; height:100%; color:#29504a }
+.field { position:relative }
+.port { position:absolute; width:10%; top:16.6667%; left:-10%; transform:translateY(-50%); overflow:visible }
+.output { left:100%; top:83.3333% }
+.port::before { position:absolute; width:51%; content:""; height:3px; top:calc(50% - 1.5px); background:currentColor; right:0 }
+.output::before { left:0 }
+.port::after { display:block; margin:auto; width:42%; aspect-ratio:1; content:""; position:relative; border:2px solid; border-radius:50%; background:radial-gradient(currentColor 24%,#0b1c1d 29% 50%,currentColor 55% 60%,#0b1c1d 66%); box-shadow:0 0 16px color-mix(in srgb,currentColor 34%,transparent) }
+.port span { position:absolute; text-align:center; bottom:110%; width:100%; font-size:clamp(10px,1.8vw,14px); font-weight:bold }
+#board { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); box-shadow:0 0 0 2px #071516,0 6px 18px #0018 }
+button { font:inherit; color:inherit; cursor:pointer; appearance:none; touch-action:manipulation; user-select:none; -webkit-user-select:none }
+button:disabled { opacity:.5; cursor:default }
+button:focus-visible { outline:3px solid white; outline-offset:2px; z-index:1 }
+#board button { display:block; position:relative; padding:0; background:#071417; border:none; color:var(--copper); -webkit-touch-callout:none }
+#board svg { width:100%; display:block }
+#board .lit { color:var(--mint) }
+.face { fill:#172e30; stroke:#455f5c; stroke-width:1 }
+@media(hover:hover) {
+  #board button:hover .face { stroke:var(--paper); stroke-width:2 }
+  .controls button:hover { color:white; border-color:white }
+}
+.rim { stroke:#69847f }
+.lit .rim { stroke:currentColor }
+.rail { transform-origin:50% 50%; transition:transform 220ms cubic-bezier(.333,0,.667,1) }
+.glow { opacity:.13 }
+.lit .glow { opacity:.28 }
+.lit .pad { fill:#e1fff3 }
+.controls { gap:6px; font-size:clamp(12px,2vw,15px) }
+.controls button { min-height:44px; padding:0 clamp(8px,2vw,18px); border-radius:5px; background:#14282b; border:1px solid #46615e; box-shadow:0 2px 0 #030c0d }
+.controls button:active { transform:translateY(1px) }
+.controls .direction { margin-right:auto; gap:4px }
+.direction button { display:grid; place-items:center; width:clamp(44px,7vw,56px); padding:0 }
+.direction svg { width:23px }
+#ccw svg { transform:scaleX(-1) }
+.controls [aria-pressed=true] { color:var(--copper); background:#34291d; border-color:var(--copper) }
+.linked #next { color:#051d19; background:var(--mint); border-color:var(--mint) }
+.hint { margin:16px 0; font-size:14px }
+@media (prefers-reduced-motion:reduce) { .rail { transition:none } }
+</style>
+<main id="app">
+  <header>
+    <h1><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M27 8a13.6 13.6 0 1 0 0 16M16 16h16" stroke="currentColor" stroke-width="3" fill="none"/><circle cx="16" cy="16" r="4" fill="currentColor"/></svg>Continuity</h1>
+    <span id="status" class="status" role="status">Loading</span>
+  </header>
+  <p>Route power from <strong>IN</strong> to OUT through all 15 switches. Powered traces glow mint.</p>
+  <div class="panel">
+    <div class="meters">
+      <span>Board <b id="level">–</b></span>
+      <span>Turns <b id="turns">–</b></span>
+      <span>Par <b id="par">–</b></span>
+    </div>
+    <div class="carrier">
+      <svg class="lanes" aria-hidden="true" viewBox="0 0 800 440" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2">
+        <g id="bus">
+          <path d="M0 148h29l40 40M0 162h24l45 45M0 176h18l51 51M0 190h12l57 57M0 233h42l27 27M0 246h36l33 33M0 259h31l38 38M0 272h26l43 43M5 410h38l45-45"/>
+          <circle cx="32" cy="307" r="4"/><circle cx="32" cy="325" r="4"/><path d="M36 307h44M36 325h44"/>
+        </g>
+        <use href="#bus" transform="rotate(180 400 220)"/>
+      </svg>
+      <div class="field">
+        <div class="port input"><span>IN</span></div>
+        <div id="board" role="group" aria-label="Switches, three rows of five"></div>
+        <div class="port output"><span>OUT</span></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="direction" role="group" aria-label="Turn direction">
+        <button disabled id="cw" aria-label="Clockwise" title="Clockwise" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path id="arrow" d="M20 10a8.5 8.5 0 1 0-1 7M14 10h6V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button disabled id="ccw" aria-label="Counterclockwise" title="Counterclockwise" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#arrow"/></svg></button>
+      </div>
+      <button disabled id="reset">Reset</button>
+      <button disabled id="next">Next →</button>
+    </div>
+  </div>
+  <p id="help" class="hint">Tap a switch to rotate it. Choose the turn direction below the board, or use Tab to select a switch and ← / → to turn.</p>
+  <noscript>Continuity requires JavaScript and WebAssembly.</noscript>
+</main>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#33504e"/><stop offset=".52" stop-color="#203e40"/><stop offset="1" stop-color="#12282c"/>
+    </linearGradient>
+    <g id="screw"><circle r="3" fill="#617674" stroke="#091c1e"/><path d="M-1.5 1.5l3-3" stroke="#091c1e"/></g>
+    <g id="screws"><use href="#screw" x="9" y="9"/><use href="#screw" x="91" y="9"/><use href="#screw" x="9" y="91"/><use href="#screw" x="91" y="91"/></g>
+    <g id="turntable">
+      <circle cx="50" cy="50" r="44" fill="#081a1d"/>
+      <circle cx="50" cy="50" r="42" stroke="#526967" stroke-dasharray="1 3.12" stroke-width="2.5" fill="none"/>
+      <circle cx="50" cy="50" r="38" fill="url(#metal)"/>
+      <circle cx="50" cy="50" r="33" stroke="#73948b" stroke-width=".55" opacity=".6" fill="none"/>
+    </g>
+  </defs>
+</svg>
+<script>
+const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Draw a north-facing straight or a north-east elbow. The contact bits
+// from Blood fix its initial orientation. Accumulate turns across 360°.
+function face(mask) {
+  const straight = mask === 5 || mask === 10;
+  const path = straight ? 'M50 0V100' : 'M50 0V30a20 20 0 0 0 20 20H100';
+  const pads = (straight ? [[50,19],[50,81]] : [[50,19],[81,50]]).map(([x,y]) =>
+    `<circle cx="${x}" cy="${y}" r="6" fill="#0c2124" stroke="currentColor" stroke-width="2"/>
+     <circle class="pad" cx="${x}" cy="${y}" r="2" fill="currentColor"/>`).join('');
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <rect class="face" x="2" y="2" width="96" height="96" rx="8"/>
+    <use href="#screws"/><use href="#turntable"/>
+    <circle class="rim" cx="50" cy="50" r="38" stroke-width="1.2" fill="none"/>
+    <g class="rail" fill="none">
+      <path d="${path}" stroke="#031719" stroke-width="12"/>
+      <path class="glow" d="${path}" stroke="currentColor" stroke-width="20"/>
+      <path d="${path}" stroke="currentColor" stroke-width="8"/>
+      <path d="${path}" stroke="#fff6d4" stroke-width="2.4" opacity=".58"/>${pads}
+    </g></svg>`;
+}
+
+async function start() {
+  const {instance} = await WebAssembly.instantiate(Uint8Array.from(atob('__WASM__'), c => c.charCodeAt(0)), {});
+  const api = instance.exports;
+  let level = 0, turns = 0, moving = 0, counter = false, board;
+  const angles = [], timers = [];
+  const buttons = Array.from({length:15}, (_,i) => {
+    const button = document.createElement('button');
+    button.dataset.i = i;
+    button.onclick = e => turn(i, counter || e.shiftKey);
+    button.oncontextmenu = e => { e.preventDefault(); turn(i, true) };
+    button.onkeydown = e => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        turn(i, e.key === 'ArrowLeft');
+      }
+    };
+    $('board').append(button);
+    return button;
+  });
+  const contacts = i => Number((board >> BigInt(i*4)) & 15n);
+
+  function update() {
+    const power = api.continuity_power(board, moving);
+    const linked = !!(power & 0x8000);
+    $('app').classList.toggle('linked', linked);
+    const status = linked ? 'Linked' : 'Open';
+    if ($('status').textContent !== status) $('status').textContent = status;
+    $('turns').textContent = turns;
+    buttons.forEach((button,i) => {
+      const lit = !!(power & (1 << i));
+      button.classList.toggle('lit', lit);
+      const sides = ['north','east','south','west'].filter((_,j) => contacts(i) & (1 << j));
+      button.setAttribute('aria-label', `Row ${1+Math.floor(i/5)}, column ${i%5+1}, ${sides.join(' and ')}, ${lit ? 'powered' : 'unpowered'}`);
+    });
+  }
+  function turn(i, ccw) {
+    board = api.continuity_turn(board, i, Number(ccw));
+    turns++;
+    angles[i] += ccw ? -90 : 90;
+    buttons[i].querySelector('.rail').style.transform = `rotate(${angles[i]}deg)`;
+    clearTimeout(timers[i]);
+    if (reduced.matches) moving &= ~(1 << i);
+    else {
+      moving |= 1 << i;
+      timers[i] = setTimeout(() => { moving &= ~(1 << i); update() }, 220);
+    }
+    update();
+  }
+  function load() {
+    board = api.continuity_level(level);
+    turns = moving = 0;
+    $('level').textContent = level + 1;
+    $('par').textContent = api.continuity_par(level);
+    buttons.forEach((button,i) => {
+      clearTimeout(timers[i]);
+      const mask = contacts(i);
+      angles[i] = ({3:0,5:0,6:90,10:90,12:180,9:270})[mask];
+      button.innerHTML = face(mask);
+      button.querySelector('.rail').style.transform = `rotate(${angles[i]}deg)`;
+    });
+    update();
+  }
+  function direction(ccw) {
+    counter = ccw;
+    $('cw').setAttribute('aria-pressed', !ccw);
+    $('ccw').setAttribute('aria-pressed', ccw);
+  }
+  $('cw').onclick = () => direction(false);
+  $('ccw').onclick = () => direction(true);
+  $('reset').onclick = load;
+  $('next').onclick = () => { level++; load() };
+  load();
+  document.querySelectorAll('.controls button').forEach(button => button.disabled = false);
+  $('app').dataset.ready = 'true';
+}
+start().catch(error => {
+  $('status').textContent = 'Offline';
+  $('help').textContent = 'The circuit could not start. Open the exported game in a browser with WebAssembly enabled.';
+  console.error(error);
+});
+</script>
+</html>

@@ -151,13 +151,7 @@ priv fn level(number: u64) -> Panel {
         let entry = if k == 0 { 8u8 } else { direction(i, path.route[k - 1]) }
         let exit = if k + 1 == COUNT { 2u8 } else { direction(i, path.route[k + 1]) }
         let mask = entry | exit
-        let turns: i32 = match mask {
-            3 | 5 => 0
-            6 | 10 => 1
-            12 => 2
-            _ => { assert mask == 9; 3 }
-        }
-        p.tiles[i] = Switch { straight: mask == 5 || mask == 10, turns, from_turn: turns.to_f32() }
+        p.tiles[i] = from_contacts(mask)
     }
 
     // Every chosen position needs exactly one turn to undo. A separate

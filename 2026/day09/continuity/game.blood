@@ -30,6 +30,17 @@ priv fn contacts(g: Switch) -> u8 {
     masks[quarter]
 }
 
+// Choose one canonical orientation for each pair of contacts.
+priv fn from_contacts(mask: u8) -> Switch {
+    let turns: i32 = match mask {
+        3 | 5 => 0
+        6 | 10 => 1
+        12 => 2
+        _ => { assert mask == 9; 3 }
+    }
+    Switch { straight: mask == 5 || mask == 10, turns, from_turn: turns.to_f32() }
+}
+
 priv fn act(mut g: Switch, action: Action, now: u64) {
     g.from_turn = angle(g, now)
     g.turns += if action == .Clockwise { 1 } else { -1 }

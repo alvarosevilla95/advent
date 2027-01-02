@@ -622,6 +622,29 @@ deduction function. On the real board, [Part 2](day09/part_two.blood)
 filled all 1,989 gaps in ten passes without guessing. A board that stalls
 returns `Unresolved`.
 
+**Why revisit sweeps?** In the first pass we timed five release runs of
+31 samples each on the M5 Max, including a board reset per repair.
+Repeated scalar sweeps took 802.50 µs, the queue 211.11 µs and the
+growing stack 175.17 µs. Reserving the entire stack took 163.50 µs
+and 156,808 allocated bytes compared with 131,160 for the growing
+stack. In the second pass we could process 16 tiles at once with two
+swizzles. Four sweeps did most of the work before the worklist took over.
+
+**Second pass.** A general graph needs connectivity queries. Here each
+unfinished component has two loose ends. [Pair those ends](day09/endpoints.blood)
+and only the two surviving entries need updating after a join. The real
+board had 1,989 gaps, including 329 isolated tiles. Counting those twice
+gives 2,318 loose ends and 1,159 paths.
+
+**What the scores missed.** In a scratch copy we wrote `mate[b] = b`
+instead of `mate[b] = a`. All 1,000 reflected and shifted cases still
+passed on the packed path. On the real board the mutation triggered the
+slower fallback, which would also pass an answer check. Checking that
+both endpoints name each other after **every** join failed on seed 0.
+The first reduced replay ran out of tape after the fix because the
+correct solver reached more random draws. Drawing all seven choices
+before the first assertion made that witness replayable.
+
 **Could a solver that did nothing pass?** Every recovered tile would be
 correct, and both scan orders would agree. Our [generator for damaged
 rings](day09/solver_tests.blood) always erases a corner we know must be

@@ -1111,53 +1111,70 @@ deduction across the board, a rotation through the GPU and a proof that
 each generated puzzle has a unique solution.
 
 `blood run advent.day09.main --release` prints both scores, using
-the example until you download the input. The [solver](day09/solver.blood)
-pushes newly repaired tiles onto a stack. Each tile changes at most once
-and only its four neighbours need another look. A queue works too.
+the example until you download the input. Each circuit tile has exactly
+two contacts. Part 1 prices the traces forced by local clues. Part 2
+prices the finished circuit, which must form one loop through all
+non-obstruction tiles.
 
-[Part 2](day09/part_two.blood) visits each east and south edge once.
-Either endpoint can establish the connection. [Union-find](union_find.blood)
-tracks which tiles already share a path. An edge that would close a loop
-before it spans all traces becomes a blocked direction for Part 1's rule.
-Each pass keeps only the remaining gaps. If a pass makes no progress,
-the solver returns `Unresolved` with the gap count.
+The [packed solver](day09/packed.blood) stores required and blocked
+directions in the two halves of one byte. Two 16-entry tables derived
+from [the original rule](day09/trace.blood) let a pair of SIMD swizzles
+deduce 16 tiles at once. Four alternating sweeps left 3,435 of the
+13,255 original gaps. A worklist finishes local deductions, leaving
+1,989 gaps. Four is a tuning choice. The worklist runs to a fixed point.
 
-Run `blood test day09` for the examples and all 256 pairs of direction
-masks. Run `blood test day09 --tag vm --engine vm --seeds 1000` to compare
-repair orders on [damaged rings](day09/solver_tests.blood), check unions
-against a relabelling model and [reveal extra traces](day09/part_two_tests.blood)
-in the two example circuits.
+[Part 2](day09/endpoints.blood) pairs the open ends of each path and
+counts an isolated tile twice. Joining B to C in A…B and C…D means
+writing `mate[A] = D` and `mate[D] = A`. Only open ends need valid
+entries. When more than one path remains, an adjacent mate is a blocked
+direction. The first scoring pass builds the pairs. Later repairs add
+only the new tile costs.
 
-With the real input, `blood run advent.day09.compare.main --release`
-[compares the repaired boards](day09/bench.blood) and times each strategy.
-Each repair-only row includes resetting a preallocated board. These are
-medians of five release runs of 31 samples each on the M5 Max using
-Blood 0.0.25, excluding file I/O.
+The packed path accepts up to 60,000 input bytes, 990 columns and 200,000
+padded cells. Outside those limits, on a closed or stalled board, or if
+any check fails, the CLI reruns the [stack solver](day09/solver.blood)
+and [Union-Find](day09/part_two.blood). That preserves validation,
+error positions and `Unresolved` counts.
 
-| Work per iteration | Median | Heap allocations |
-| --- | ---: | ---: |
-| Part 1, repeated sweeps | 802.50 µs | 0 |
-| Part 1, queue (`VecDeque`) | 211.11 µs | 22 |
-| Part 1, stack (`Vec`) | 175.17 µs | 12 |
-| Part 1, stack reserved for all 19,600 tiles | 163.50 µs | 1 |
-| Parse, repair with growing stack and score | 256.10 µs | 14 |
-| Part 2, build union-find and finish the Part 1 board | 150.22 µs | 12 |
-| Parse, solve both parts and compute both scores | 530.07 µs | 26 |
+```sh
+blood test day09 --skip-tag vm --engine native --release
+blood test day09 --tag vm --engine vm --seeds 1000
+BLOOD_THREADS=1 blood run advent.day09.compare.main --release
+```
 
-Reserving one index per tile took 156,808 allocated bytes. Growing the
-stack on demand took 131,160 bytes across all allocations and remains
-the default, since many tiles never enter the stack.
+The [comparison](day09/bench.blood) requires the real input. It checks
+both scores and labels fallback runs. The figures below include parsing
+and exclude file I/O. We alternated six 31-sample release runs per version
+on one M5 Max thread with Blood 0.0.25 and took the median of each set
+of run medians.
 
-Part 2 made 4,067 gap visits across ten passes over a shrinking list of
-1,989 gaps. A merge can force a decision at the far ends of both paths.
-The [regression test](day09/part_two_tests.blood) shows how joining paths
-of 79 and 13 tiles forces a tile five steps away, even though its four
-neighbours are unchanged. The benchmark records pass counts separately
-from the timed runs.
+| Both parts | Median | Allocations | Heap bytes |
+| --- | ---: | ---: | ---: |
+| Stack and Union-Find | 637.09 µs | 26 | 509,892 |
+| SIMD sweeps and endpoint pairs | 101.57 µs | 5 | 214,624 |
+
+The benchmark also compares the original sweeps, queue, growing stack
+and preallocated stack on identical boards. The [distant endpoint test](day09/part_two_tests.blood)
+shows how a join forces a repair five steps away. [Packed tests](day09/packed_tests.blood)
+require actual packed results on shifted, reflected examples and check
+both directions of each new endpoint link.
 
 ### Continuity
 
-Run `./day09/continuity/run.sh` from the 2026 shell. The first run downloads
+**Browser.** Run `blood run advent.day09.continuity.web.main --release`
+and open `.blood/day09/continuity.html` directly. The [exporter](day09/continuity/web/main.blood)
+embeds the Wasm module in a standalone page. No server, puzzle input,
+external assets or GPU API required. Tap a tile to turn it, select either
+direction below the board, or use Tab and the left and right arrow keys.
+Reset restores the scramble. Next generates another puzzle.
+
+[Blood](day09/continuity/web/wasm.blood) packs the 15 four-bit contact
+masks into one 60-bit board carried in a JavaScript `BigInt`. The native
+and browser games share the generator, turn rules and power trace. The
+[SVG panel](day09/continuity/web/index.html) marks moving tiles as
+disconnected until they settle. Reduced motion makes turns immediate.
+
+**Native.** Run `./day09/continuity/run.sh` from the 2026 shell. The first run downloads
 [bgpu 0.1.5](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd)
 and builds a separate Blood workspace under `.blood/day09`. Tested on
 macOS with Metal and Blood 0.0.25.

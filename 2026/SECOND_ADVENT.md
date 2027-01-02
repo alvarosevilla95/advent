@@ -111,7 +111,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–8 complete · Day 9 next.** The ideas below are candidates. Day 12 is the
+**Days 1–9 complete · Day 10 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -124,7 +124,7 @@ flagship. The rest can earn their place during the walkthrough.
 | [6 · Obscured Airfield](README.md#day-6--obscured-airfield) | Compact graph storage and BFS | Screen the generated Bloodshot demo |
 | [7 · Lava Flows](README.md#day-7--lava-flows) | Sparse certificates and GPU rendering | Explore 96 loops in Caldera |
 | [8 · Word Pass](README.md#day-8--word-pass) | Views, integer arithmetic and mutation testing | [Follow the fold](README.md#follow-the-fold) |
-| [9 · Peaceful Parlor](README.md#day-9--peaceful-parlor) | Linear GPU resources | Play Continuity in the browser |
+| [9 · Peaceful Parlor](README.md#day-9--peaceful-parlor) | SIMD tables, path endpoints and Wasm | Play [Continuity](README.md#continuity) in the browser |
 | [10 · Icy Expanse](README.md#day-10--icy-expanse) | Scoped arenas | Polar Relay recording, then consider a 3D port |
 | [11 · Sprawling Warehouse](README.md#day-11--sprawling-warehouse) | Algebraic data types and interpretation | Step through a tiny program |
 | [12 · Unfathomable Workshop](README.md#day-12--unfathomable-workshop) | Audio threads, FFI and rendering | Explore The Long Way In with sound |
@@ -502,3 +502,48 @@ actual groups and derived JSON supplies the page. About 11 KiB including
 three public traces, no external assets. Keep the crimson letterpress
 design, native buttons, textual itinerary and no-script example. Credit
 [Lancet and Pathogen](day08/MUTATIONS.md) for the earlier test discoveries.
+
+### Day 9 · Peaceful Parlor
+
+**Puzzle.** Repair damaged circuit tiles. In Part 1 price everything
+forced by the neighbouring contacts. In Part 2 use the single-loop
+constraint to complete the board and price it again.
+
+**Opening question.** Why revisit full sweeps when the stack beat them
+so convincingly? Each tile is one byte, with four required and four
+blocked bits. A 256-entry table won't fit one 16-byte swizzle. But either
+half can force the answer independently. Generate two 16-entry tables at
+compile time, combine their results and validate the simultaneous
+repairs. [Four SIMD sweeps](day09/packed.blood) fixed 9,820 tiles on our
+board. A scalar worklist found the remaining 1,446 local repairs.
+
+**How much connectivity do we need?** Draw A…B and C…D. Join B to C.
+Only the two surviving ends need updating. Ask what happens if A and D
+are neighbours. The [paired solver](day09/endpoints.blood) forbids that
+edge until the last path. It relies on two contacts per tile. Keep the
+stack and Union-Find as the reference and fallback, including for boards
+with no gaps after Part 1.
+
+**What paid off?** Both parts took 637.09 µs originally and 101.57 µs
+afterwards, saving 535.52 µs (6.27×). Heap use fell from 509,892 bytes
+across 26 allocations to 214,624 across five. Medians of six alternating
+31-sample release runs per solver on one M5 Max thread, Blood 0.0.25.
+Parsing and both score checks included, file I/O excluded. We checked
+the packed path succeeded on the real input outside the timer.
+
+**The test that mattered.** A missing reverse link survived 1,000
+reflected and shifted trials on the two examples. The mutated real
+solve fell back. [Checking endpoint symmetry](day09/packed_tests.blood)
+caught the error on the very first join. Ask the reader to predict which
+tests would have passed before revealing the result.
+
+**Essay and showcase.** Embed [Continuity](README.md#continuity) as a
+playable puzzle. Let readers discover that keeping the shape while
+rotating a tile gives them an extra clue. The browser uses the native
+Blood game rules compiled to Wasm. All 15 contact masks fit in one
+integer. Preserve the teal circuit board, copper turns and mint power.
+The self-contained page is about 23 KiB, including generated levels,
+keyboard and touch controls, labelled tiles and reduced motion. Keep
+an illustrated solution in the essay for readers without Wasm.
+Credit [bgpu](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd)
+for the native Metal version. The browser uses SVG.

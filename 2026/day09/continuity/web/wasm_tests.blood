@@ -1,0 +1,35 @@
+namespace advent.day09.continuity
+
+test "web contacts, power and interrupted turns agree with the native panel" {
+    for number in 0..32u64 {
+        let p = level(number)
+        let board = web_level(number.to_u32())
+        assert web_par(number.to_u32()) == par_for(number).to_u32()
+        assert web_power(board, 0) == trace(p, TURN_NS).lit
+        for i in 0..COUNT {
+            assert switch_at(board, i).turns % 4 == ((p.tiles[i].turns % 4 + 4) % 4)
+                || p.tiles[i].straight
+            assert contacts(switch_at(board, i)) == contacts(p.tiles[i])
+            let before = board
+            p.selected = i
+            rotate(mut p, .Counterclockwise, TURN_NS)
+            board = web_turn(board, i.to_u32(), 1)
+            assert contacts(switch_at(board, i)) == contacts(p.tiles[i])
+            assert web_power(board, 1u32 << i.to_u32()) == trace(p, TURN_NS).lit
+            rotate(mut p, .Clockwise, TURN_NS)
+            board = web_turn(board, i.to_u32(), 0)
+            assert board == before
+            p.tiles[i].changed = 0
+        }
+    }
+}
+
+test "the web linked bit appears only once the entire path settles" {
+    let board = web_level(0)
+    for i in [3u32, 4, 5, 6, 8, 10, 12, 13, 14] {
+        let reverse = i == 5 || i == 8 || i == 13
+        board = web_turn(board, i, if reverse { 1 } else { 0 })
+    }
+    assert web_power(board, 0) == 0xffff
+    for i in 0..COUNT { assert web_power(board, 1u32 << i.to_u32()) < 0x8000 }
+}
