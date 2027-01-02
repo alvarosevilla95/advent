@@ -1,0 +1,136 @@
+namespace advent.day10
+
+priv struct Route { letters: Vec<u64>, offset: Vec<u64>, distance: Vec<u32> }
+
+// BFS assigns a larger index to each child. Count tree edges while
+// packing the incoming direction into the low two bits of its parent.
+// A branch inherits its junction's remaining route and its own distance.
+priv fn tree_route(robot: Robot) -> Route fails { InvalidRegion } {
+    let n = robot.steps.len()
+    let parent = Vec.filled<u32>(n, 0)
+    let edges = 0u64
+    for i in 0..n {
+        for d in 0..4 {
+            let j = robot.steps[i][d]
+            if j > i {
+                edges += 1
+                parent[j] = ((i << 2) | d).to_u32()
+            }
+        }
+    }
+    if edges != n - 1 { fail InvalidRegion {} }
+    let letters = Vec.with_capacity<u64>(n)
+    let offset = Vec.filled<u64>(n, 0)
+    let i = robot.goal
+    while i != 0 {
+        letters.push(parent[i].to_u64() & 3)
+        i = parent[i].to_u64() >> 2
+        offset[i] = letters.len()
+    }
+    let distance = Vec.filled<u32>(n, 0)
+    distance[0] = letters.len().to_u32()
+    for j in 1..n {
+        if offset[j] == 0 && j != robot.goal {
+            offset[j] = offset[parent[j].to_u64() >> 2]
+            distance[j] = distance[parent[j].to_u64() >> 2] + 1
+        } else {
+            distance[j] = offset[j].to_u32()
+        }
+    }
+    Route { letters: move letters, offset: move offset, distance: move distance }
+}
+
+// LCS prefix lengths, represented by per-column increments. A suffix
+// of a forward route is a prefix of its reversal.
+@derive(Copy)
+priv struct Word { bits: u64, base: u64 }
+priv struct Lcs { words: Vec<Word>, stride: u64 }
+
+@overflow(wrap)
+priv fn lcs(a: [u64], b: [u64]) -> Lcs {
+    let stride = b.len() / 64 + 1
+    let words = Vec.filled<Word>((a.len() + 1) * stride, Word { bits: 0, base: 0})
+    let masks = Vec.filled<u64>(4 * stride, 0)
+    for i in 0..b.len() {
+        let at = b[i] * stride + i / 64
+        masks[at] = masks[at] | (1u64 << (i & 63))
+    }
+    for i in 0..a.len() {
+        let carry = 1u64
+        let borrow = 0u64
+        let base = 0u64
+        for j in 0..stride {
+            let at = i * stride + j
+            let last = words[at].bits
+            let x = last | masks[a[i] * stride + j]
+            let y = (last << 1) | carry
+            carry = last >> 63
+            // Subtraction locates the first match in each gap between
+            // increments. A gap may span words, so propagate the borrow.
+            let diff = x - y - borrow
+            borrow = if x < y || (x == y && borrow != 0) { 1 } else { 0 }
+            let bits = x & ~diff
+            words[at + stride] = Word { bits, base }
+            base += bits.popcount()
+        }
+    }
+    Lcs { words: move words, stride }
+}
+
+@inline(always)
+priv fn common_length(dp: Lcs, i: u64, j: u64) -> u64 {
+    let word = dp.words[i * dp.stride + (j >> 6)]
+    word.base + (word.bits & ((1u64 << (j & 63)) - 1)).popcount()
+}
+
+@inline(always)
+priv fn pair_bound(a: Route, b: Route, dp: Lcs, x: u64, y: u64) -> u64 {
+    let i = a.offset[x]
+    let j = b.offset[y]
+    let common = common_length(dp, i, j)
+    std.num.max(i + j - common, std.num.max(a.distance[x], b.distance[y]).to_u64())
+}
+
+// A shared broadcast must contain both remaining routes as subsequences.
+// One command changes this lower bound by at most one, so the next
+// priority is f, f+1 or f+2. Close states on removal from a bucket.
+priv fn tree_pair(left: Robot, right: Robot) -> (u64, u64) fails { InvalidRegion, NoBroadcast } {
+    let a = tree_route(left)?
+    let b = tree_route(right)?
+    let dp = lcs(a.letters.view_of(), b.letters.view_of())
+    let cols = right.steps.len()
+    let seen = Vec.filled<u64>((cols * left.steps.len() + 63) / 64, 0)
+    let cur = Vec.with_capacity<u64>(2048)
+    let next = Vec.with_capacity<u64>(2048)
+    let later = Vec.with_capacity<u64>(2048)
+    cur.push(0)
+    let f = pair_bound(a, b, dp, 0, 0)
+    while cur.len() + next.len() + later.len() > 0 {
+        while cur.len() > 0 {
+            let s = cur.pop() ?? 0
+            let x = s >> 32
+            let y = s & 0xffffffff
+            let at = x * cols + y
+            let bit = 1u64 << (at & 63)
+            if (seen[at >> 6] & bit) != 0 { continue }
+            seen[at >> 6] = seen[at >> 6] | bit
+            if x == left.goal && y == right.goal { return (a.letters.len() + b.letters.len(), f) }
+            let h = pair_bound(a, b, dp, x, y)
+            for d in 0..4 {
+                let i = left.steps[x][d]
+                let j = right.steps[y][d]
+                let id = i * cols + j
+                if seen[id >> 6].bit(id & 63) { continue }
+                let t = (i << 32) | j
+                let val = pair_bound(a, b, dp, i, j)
+                if val < h { cur.push(t) }
+                else if val == h { next.push(t) }
+                else { later.push(t) }
+            }
+        }
+        f += 1
+        std.mem.swap(mut cur, mut next)
+        std.mem.swap(mut next, mut later)
+    }
+    fail NoBroadcast {}
+}

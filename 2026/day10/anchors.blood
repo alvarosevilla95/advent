@@ -1,0 +1,135 @@
+namespace advent.day10
+
+// Number the second robot's tiles by their physical bit positions.
+// A whole reverse BFS layer for one anchor position needs four shifts.
+priv fn anchor_table(a: RootedTree, b: RootedTree, mut cost: [u8]) -> bool {
+    // A six-cell stride fits the small rooms. Decline if the projection
+    // spans more than a word or two different tiles would share a bit.
+    let pos = [0i64; 32]
+    let delta = [6i64, -1, -6, 1]
+    let lo = 0i64
+    let hi = 0i64
+    for j in 1..b.dir.len() {
+        let v = pos[b.parent[j]] + delta[b.dir[j]]
+        lo = std.num.min(lo, v)
+        hi = std.num.max(hi, v)
+        pos[j] = v
+    }
+    if hi - lo >= 64 { return false }
+    let slots = [0u64; 64]
+    let mask = [0u64; 4]
+    let all = 0u64
+    for j in 0..b.dir.len() {
+        let k = (pos[j] - lo).to_u64()
+        let bit = 1u64 << k
+        if (bit & all) != 0 { return false }
+        all |= bit
+        slots[k] = j
+        for d in 0..4u64 {
+            if b.moves[j][d] != j { mask[d] |= bit }
+        }
+    }
+    let cur = [0u64; 32]
+    let next = [0u64; 32]
+    cur[0] = 1u64 << (-lo).to_u64()
+    cost[0] = 0
+    for step in 1..32u64 {
+        let any = 0u64
+        for i in 0..a.dir.len() {
+            let m = a.moves[i]
+            let n = cur[m[0]]
+            let e = cur[m[1]]
+            let s = cur[m[2]]
+            let w = cur[m[3]]
+            // Moving predecessors shift back one cell. A blocked move
+            // contributes the same bit, since the second robot stayed put.
+            let v = ((n << 6) & mask[0]) | (n & ~mask[0]) |
+                    ((e >> 1) & mask[1]) | (e & ~mask[1]) |
+                    ((s >> 6) & mask[2]) | (s & ~mask[2]) |
+                    ((w << 1) & mask[3]) | (w & ~mask[3])
+            let fresh = v & ~cur[i]
+            next[i] = v | cur[i]
+            any |= fresh
+            while fresh != 0 {
+                let j = slots[fresh.trailing_zeros()]
+                cost[(i << 5) + j] = step.to_u8()
+                fresh &= fresh - 1
+            }
+        }
+        if any == 0 { break }
+        std.mem.swap(mut cur, mut next)
+    }
+    true
+}
+
+// All pairs with either of the first two robots. The first eleven
+// tables belong to robot 0, the next ten to robot 1. We cap distances
+// at 32, a consistent lower bound even for unreachable pairs.
+@inline
+priv fn anchor_bound(c: [u8], s: u64) -> u64 {
+    let x = (s & 31) << 5
+    let y = ((s >> 5) & 31) << 5
+    let best = c[x + ((s >> 5) & 31)]
+    for j in 2..12u64 {
+        let pos = ((s >> (j * 5)) & 31) + (j - 1) * 1024
+        best = std.num.max(best, std.num.max(c[x + pos], c[10240 + y + pos]))
+    }
+    best.to_u64()
+}
+
+// No solution below the budget, a large search or an unsupported
+// bit layout returns control to the general solver.
+priv fn anchor_search(back: [RootedTree]) -> u64 fails { SearchLimit } {
+    let c = Vec.filled<u8>(21 * 1024, 32)
+    let jumps = Vec.filled<[u64; 4]>(12 * 32, [0; 4])
+    let start = 0u64
+    for i in 0..12u64 {
+        for j in 0..back[i].moves.len() {
+            for d in 0..4u64 {
+                jumps[32 * i + j][d] = back[i].moves[j][d] << (5 * i)
+            }
+        }
+        start |= back[i].start << (5 * i)
+        for k in 0..std.num.min(2u64, i) {
+            let pos = (10 * k + i - 1) * 1024
+            if !anchor_table(back[k], back[i], mut c.slice_mut(pos, pos + 1024)) { fail SearchLimit {} }
+        }
+    }
+    // Zero denotes the goal and is returned before probing the table.
+    // Limit insertions below capacity so a linear probe always terminates.
+    let closed = Vec.filled<u64>(8192, 0)
+    // Link the pending states by priority. Low six bits of each link
+    // store depth. Depths of 32 and above use the general solver.
+    let nodes = Vec.with_capacity<(u64, u64)>(4096)
+    let head = [0u64; 32]
+    let h = anchor_bound(c, start)
+    if h >= 32 { fail SearchLimit {} }
+    nodes.push((start, 0))
+    head[h] = 1
+    for f in h..32u64 {
+        while head[f] != 0 {
+            let (s, link) = nodes[head[f] - 1]
+            head[f] = link >> 6
+            let depth = (link & 63) + 1
+            if s == 0 { return f }
+            let index = s.wrapping_mul(11400714819323198485u64) >> 51
+            while closed[index] != 0 && closed[index] != s { index = (index + 1) & 8191 }
+            if closed[index] == s { continue }
+            closed[index] = s
+            if nodes.len() > 8000 { fail SearchLimit {} }
+            let out = jumps[s & 31]
+            for i in 1..12u64 {
+                let row = jumps[(i << 5) + ((s >> (i * 5)) & 31)]
+                for d in 0..4 { out[d] |= row[d] }
+            }
+            for t in out {
+                if t != 0 && closed[t.wrapping_mul(11400714819323198485u64) >> 51] == t { continue }
+                let k = depth + anchor_bound(c, t)
+                if k >= 32 { continue }
+                nodes.push((t, (head[k] << 6) | depth))
+                head[k] = nodes.len()
+            }
+        }
+    }
+    fail SearchLimit {}
+}

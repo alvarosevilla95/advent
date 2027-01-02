@@ -84,6 +84,12 @@ pub fn compare_broadcasts(input: str)
     needs { std.sys.Stdio }
     fails { std.sys.IoError, InvalidRegion, NotIsolated, NoBroadcast, std.Overflow }
 {
+    let expected = reference(input)?
+    let fast: Option<(u64, u64)> = try tree_scores(input)
+    let label = if fast is .Some(_) { "both (trees)" } else { "both (fallback)" }
+    report_both(input, expected, "both (original)", reference)?
+    report_both(input, expected, label, solve_both)?
+
     let rows = std.text.lines_views(input)
     let start = 0u64
     let number = 0u64
@@ -149,4 +155,17 @@ priv fn compare_pair(robots: [Robot], expected: u64)
     let result = pair_astar(robots)?
     std.sys.Stdio.write_out("A*  ${result.expanded} expanded  ${result.stale} stale\n")?
     report("A* with individual distances", expected, { => pair_astar(robots)?.steps })?
+}
+
+priv fn report_both(input: str, expected: (u64, u64), name: str, run: str -> (u64, u64) fails E)
+    needs { std.sys.Stdio } fails { std.sys.IoError, E }
+{
+    let timer = std.perf.Bencher.with_config(name, .{ samples: 31 })
+    while timer.step() {
+        let (one, two) = run(input)?
+        assert one.black_box() == expected.0 && two.black_box() == expected.1
+    }
+    let stats = timer.finish().stats
+    let median = std.text.fmt_f64_fixed(stats.median_ns_per_iter / 1000.0, 3)
+    std.sys.Stdio.write_out("$name  $median µs  ${stats.allocs_per_iter} allocations  ${stats.heap_bytes_per_iter} bytes\n")?
 }

@@ -1,0 +1,275 @@
+namespace advent.day10
+
+// A fully open 2×2 room has a cycle. Require direct tree results for
+// all other fixtures so fallback cannot hide a mistake.
+priv fn check_tree_search(rooms: [str])
+    fails { InvalidRegion, NotIsolated, SearchLimit, std.Overflow }
+{
+    let input = tiny_input(rooms)
+    let cycle = false
+    for room in rooms {
+        if !room.contains("#") { cycle = true }
+    }
+    let got = try {
+        if cycle { solve_both(input)?.1 } else { tree_scores(input)?.1 }
+    } catch {
+        NoBroadcast {} => std.u32.MAX_U64
+        _ => ?
+    }
+    assert got == forward(rooms).to_u64()
+}
+
+test "tree search and cycle fallback agree with forward BFS on 512 tiny triples" {
+    let rooms = ["@S##", "@#S#", ".@S#", ".@#S", "S@.#", "@..S", "S@##", "@S.#"]
+    for a in rooms {
+        for b in rooms {
+            for c in rooms {
+                check_tree_search([a.clone(), b.clone(), c.clone()])?
+            }
+        }
+    }
+}
+
+test "all independent tiny pairs and cycles agree with forward BFS" {
+    let rooms = tiny_rooms()
+    for a in rooms {
+        for b in rooms { check_tree_search([a.clone(), b.clone()])? }
+    }
+}
+
+test "long tree routes cross LCS word boundaries" {
+    for len in [62u64, 63, 64, 65, 126, 127, 128, 129] {
+        let s = "@"
+        for _ in 1..len { s.push(".") }
+        s.push("S#@")
+        for _ in 0..len { s.push(".") }
+        s.push("S")
+        assert tree_scores(s)? == reference(s)?
+    }
+}
+
+test "twelve robots with varied paths agree with the full pair tables" {
+    let s = ""
+    for i in 0..12u64 {
+        s.push("@")
+        for _ in 0..(16 + i % 6) { s.push(".") }
+        s.push("S#")
+    }
+    let lines = std.text.lines_views(s)
+    let robots = robots_for(lines.view_of())?
+    assert tree_region(robots)? == reference(s)?
+}
+
+test "packed frontier agrees with ordinary A* for three seven-bit robots" {
+    for offset in 0..5u64 {
+        let s = ""
+        for k in 0..3u64 {
+            s.push("@")
+            for _ in 0..(64 + k * 3 + offset) { s.push(".") }
+            s.push("S#")
+        }
+        let lines = std.text.lines_views(s)
+        let robots = robots_for(lines.view_of())?
+        assert tree_region(robots)? == reference(s)?
+    }
+}
+
+// Reindex the general reverse search with the goal at tile zero.
+priv fn as_robot(tree: RootedTree) -> Robot {
+    let steps = Vec.with_capacity<[u64; 4]>(tree.moves.len())
+    for row in tree.moves { steps.push(row) }
+    Robot { steps: move steps, goal: 0 }
+}
+
+test "every anchor distance agrees with scalar reverse BFS up to the cutoff" {
+    let rooms = tiny_rooms()
+    let trees: Vec<RootedTree> = []
+    for room in rooms {
+        if !room.contains("#") { continue }
+        let input = tiny_input([room.clone()])
+        let lines = std.text.lines_views(input)
+        let robots = robots_for(lines.view_of())?
+        trees.push(root_at_shelter(robots[0])?)
+    }
+    for corridor in ["@..............................S", "S..............................@"] {
+        let lines = std.text.lines_views(corridor)
+        let robots = robots_for(lines.view_of())?
+        trees.push(root_at_shelter(robots[0])?)
+    }
+    for a in trees {
+        for b in trees {
+            let costs = [32u8; 1024]
+            assert anchor_table(a, b, mut costs)
+            let table = pair_table(as_robot(a), as_robot(b))?
+            for x in 0..a.moves.len() {
+                for y in 0..b.moves.len() {
+                    let expected = std.num.min(32u32, pair_distance(table, x, y))
+                    assert costs[32 * x + y].to_u32() == expected
+                }
+            }
+        }
+    }
+}
+
+// Opposing robots in parallel vertical corridors can never swap ends.
+// Independent horizontal moves still create a large reachable product.
+priv fn opposing_corridors(n: u64, side: u64) -> str {
+    let input = ""
+    for y in 0..side {
+        let a = if y == 0 { "@" } else if y == side - 1 { "S" } else { "." }
+        let b = if y == 0 { "S" } else if y == side - 1 { "@" } else { "." }
+        input.push("$a#$b#")
+        if y % 2 == 0 && y / 2 < n - 2 {
+            input.push(if y == 2 { "S" } else { "@" })
+            for _ in 2..side { input.push(".") }
+            input.push(if y == 2 { "@" } else { "S" })
+        } else {
+            for _ in 0..side { input.push("#") }
+        }
+        input.push("\n")
+    }
+    input
+}
+
+test "the packed triple, bitset and set searches defer large products to exact pair distances" {
+    for (n, side) in [(3u64, 65u64), (4, 31), (5, 31)] {
+        let input = opposing_corridors(n, side)
+        let rows = std.text.lines_views(input)
+        let robots = robots_for(rows.view_of())?
+        assert robots.len() == n
+        let limited = try {
+            let _ = tree_region(robots)?
+            false
+        } catch {
+            SearchLimit {} => true
+            _ => ?
+        }
+        assert limited
+        let rejected = try {
+            let _ = solve_both(input)?
+            false
+        } catch {
+            NoBroadcast {} => true
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+test "four and five robots finish together on either side of the bitset cutoff" {
+    let input = ""
+    for n in 1..6u64 {
+        input.push("@................S#")
+        if n < 4 { continue }
+        let rows = std.text.lines_views(input)
+        let robots = robots_for(rows.view_of())?
+        assert tree_region(robots)? == reference(input)?
+    }
+}
+
+test "the anchor cutoff falls back to a solvable 33-command broadcast" {
+    // One vertical route needs 17 south commands, the rest need 16 east.
+    let input = ""
+    for y in 0..18u64 {
+        input.push(if y == 0 { "@" } else if y == 17 { "S" } else { "." })
+        for _ in 0..11u64 {
+            input.push(if y == 0 { "#@...............S" } else { "##################" })
+        }
+        input.push("\n")
+    }
+    let rows = std.text.lines_views(input)
+    let robots = robots_for(rows.view_of())?
+    assert robots.len() == 12
+    let declined = try {
+        let _ = tree_region(robots)?
+        false
+    } catch {
+        SearchLimit {} => true
+        _ => ?
+    }
+    assert declined
+    let expected = reference(input)?
+    assert expected.1 == 33 && solve_both(input)? == expected
+}
+
+test "branched routes cross LCS word boundaries with turns and dead ends" {
+    for length in [63u64, 64, 65, 127, 128, 129] {
+        let input = ""
+        for y in 0..3u64 {
+            for room in 0..2u64 {
+                for x in 0..length {
+                    let end = if room == 0 { length - 1 } else { 0 }
+                    let start = length - 1 - end
+                    let tile = if y == 0 && x == start { "@" }
+                        else if y == 1 && x == end { "S" }
+                        else if y == 0 || (y == 1 && x % 4 == 2 && x + 2 < length) { "." }
+                        else { "#" }
+                    input.push(tile)
+                }
+                input.push("#")
+            }
+            input.push("\n")
+        }
+        let rows = std.text.lines_views(input)
+        let robots = robots_for(rows.view_of())?
+        assert tree_region(robots)? == reference(input)?
+    }
+}
+
+// Ordinary scalar LCS, one row at a time. The first match lies past a
+// word boundary so every case must propagate a subtraction borrow.
+@tag("vm")
+test "packed LCS agrees with scalar prefix lengths across words" (seed: u64, mut t: std.Tape) {
+    let boundary = 64 * (1 + t.pick(2))
+    let a = Vec.new<u64>()
+    let b = Vec.new<u64>()
+    a.push(3)
+    for _ in 0..t.pick(12) { a.push(t.pick(4)) }
+    for _ in 0..boundary { b.push(t.pick(3)) }
+    b.push(3)
+    for _ in 0..t.pick(12) { b.push(t.pick(4)) }
+    let dp = lcs(a, b)
+    let row = Vec.filled<u64>(b.len() + 1, 0)
+    for i in 0..a.len() {
+        let diagonal = 0u64
+        for j in 0..b.len() {
+            let above = row[j + 1]
+            row[j + 1] = if a[i] == b[j] { diagonal + 1 } else { std.num.max(row[j], above) }
+            diagonal = above
+            assert common_length(dp, i + 1, j + 1) == row[j + 1]
+        }
+    }
+}
+
+test "a loop falls back and an earlier impossible broadcast cannot mask a later invalid maze" {
+    let cycle = "@.\n.S"
+    let rejected = try {
+        let _ = tree_scores(cycle)?
+        false
+    } catch {
+        InvalidRegion {} => true
+        _ => ?
+    }
+    assert rejected
+    assert solve_both(cycle)? == (2, 2)
+    let invalid = try {
+        let _ = solve_both("@S#S@\n\n@?S")?
+        false
+    } catch {
+        InvalidRegion {} => true
+        _ => ?
+    }
+    assert invalid
+}
+
+test "a bitset cannot alias two floor tiles or span more than one word" {
+    // With a row stride of six, six east steps alias a single south step.
+    // Eleven south steps need 67 bit positions even for a narrow corridor.
+    for room in ["S......\n.######\n@######", "S\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n@"] {
+        let rows = std.text.lines_views(room)
+        let robots = robots_for(rows.view_of())?
+        let tree = root_at_shelter(robots[0])?
+        let costs = [32u8; 1024]
+        assert !anchor_table(tree, tree, mut costs)
+    }
+}
