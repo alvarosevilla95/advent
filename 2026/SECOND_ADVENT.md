@@ -38,15 +38,15 @@ already in memory. All 23 answers were checked after each pass.
 
 ## Order of work
 
-1. **Finish one day at a time on `second-advent/2026`.** Compare the
-   teaching version with `perf/2026-solvers` (initial revision `a2bac17`).
-   Derive the trick together, integrate that day's changes, test and
-   benchmark them, polish its app and record the essay and site decisions.
-   Keep a clear solution, useful oracles and fallbacks, and experiments
-   that teach a distinct lesson. Let Git preserve incidental iterations.
-2. **Review the combined result.** The whole-sequence benchmark and
-   tests now check the combined edition. Review the branch and decide
-   on the merge into `master`.
+1. **Revisit one day at a time.** On `second-advent/2026` we compared
+   the teaching version with `perf/2026-solvers` at `a2bac17`. We derived
+   each trick, tested and timed it, polished the app and recorded the
+   essay and site decisions. We kept the reference solvers, fallbacks
+   and experiments that teach a distinct lesson.
+2. **Bring the two passes together.** The [runner](main.blood) on
+   `master` uses the integrated solvers. The [benchmark](benchmark.blood)
+   checks their answers against the references. Both branches' commits
+   remain in the history for anyone who wants to retrace the experiments.
 3. **Bring The Long Way In to the browser first.** Use Day 12 to establish
    the visual language and find out what a polished port actually costs.
 4. **Write the chapters.** Turn the notes into essays, link related
@@ -675,7 +675,7 @@ FFmpeg and [Blood](https://blood-lang.org/) for the visual inspiration.
 ## The whole Advent
 
 At `d1eb37c` all twelve optimized solvers and the [timing harness](benchmark.blood)
-are in the same checkout. [Run it](README.md#run-all-twelve-days) on one
+are in the same checkout. [Run it](README.md#benchmark-the-full-sequence) on one
 thread with Blood 0.0.25 in release mode. Inputs are read once. Each
 process warms up 15 times, then measures 101 complete passes including
 parsing. All 23 answers are checked against the reference solvers outside

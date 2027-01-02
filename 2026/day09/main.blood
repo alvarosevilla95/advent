@@ -1,6 +1,6 @@
 namespace advent.day09
 
-priv fn example() -> str {
+pub fn example() -> str {
     """
     ...#..
     ......

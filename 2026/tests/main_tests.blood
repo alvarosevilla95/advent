@@ -1,0 +1,35 @@
+namespace advent
+
+test "a fresh checkout prints all twelve examples and the completion ceremony" {
+    provide { std.sys.MemFs } {
+        let (output, errors) = report(false)?
+        assert errors.is_empty()
+        let lines = std.text.lines_views(output)
+        assert lines.len() == 16
+        for row in lines[4..] {
+            assert row.contains(" (example)")
+            assert row.len() == lines[2].len()
+        }
+        assert lines[9].ends_with("6     12,22")
+        assert lines[10].ends_with("12,25      7,12")
+        assert lines[11].ends_with("dceacbed  edebcaac")
+        assert lines[15].ends_with("19472200  Complete")
+    }
+}
+
+test "missing, valid and malformed files are distinguished and example mode ignores them all" {
+    provide { std.sys.MemFs } {
+        let (public, _) = report(true)?
+        std.sys.Fs.make_dir_all("inputs")?
+        std.sys.write_text("inputs/day1.txt", "001\n002\n003\n")?
+        std.sys.write_text("inputs/day2.txt", "!")?
+        let (output, errors) = report(false)?
+        let lines = std.text.lines_views(output)
+        assert !lines[4].contains("(example)") && lines[4].ends_with("6         6")
+        assert lines[5].ends_with("Error     Error")
+        assert errors.contains("advent.day02.main")
+        assert lines[15].ends_with("19472200  Complete")
+        let (demo, warnings) = report(true)?
+        assert warnings.is_empty() && demo == public
+    }
+}

@@ -50,7 +50,7 @@ a function can't lend us a view into a local string after it returns.
 | --- | --- |
 | [Frequency counter](day01/solver.blood) | Line views borrow the input. Both parts borrow the same map. A comparator closure changes the ranking, and strict comparisons preserve first-seen order on ties. |
 | [Checked ID product](day01/solver.blood) | We rank by count and multiply IDs. Ordinary overflow traps. `checked_mul` lets callers handle `std.Overflow` alongside our own `TooFewIds`. |
-| [Bounded collection](bounded.blood) | The owner needs a literal array length in 0.0.25. The insertion algorithm takes a mutable slice, so [the same code works with three or five slots](bounded_tests.blood). |
+| [Bounded collection](lib/bounded.blood) | The owner needs a literal array length in 0.0.25. The insertion algorithm takes a mutable slice, so [the same code works with three or five slots](lib/bounded_tests.blood). |
 | [Solver tests](day01/solver_tests.blood) | `MemFs` lets us exercise the missing-input path. Two properties check conservation and the effect of appending one ID. `verify.compare` checks the rankings against stable sorts. |
 | [Benchmarks](day01/bench.blood) | Keep fixture construction outside the timer. Measure allocations separately from elapsed time. Timings varied too much to attribute a speedup to the compiler upgrade. |
 | [North Pole Express](day01/monitor/main.blood) | The runtime can draw twice at one timestamp. Advancing by elapsed time keeps playback correct. Linear resources and `defer` make cleanup visible in `main`. |
@@ -616,7 +616,7 @@ In the [larger example](day09/part_two_tests.blood), we joined paths of
 79 and 13 tiles. Connecting their far ends would have closed a 92-tile
 loop, stranding six other tiles.
 One endpoint was five steps from the repair. Its four neighbours were
-unchanged, yet its orientation was now forced. [Union-find](union_find.blood)
+unchanged, yet its orientation was now forced. [Union-find](lib/union_find.blood)
 turns that global fact into one more blocked direction for the same
 deduction function. On the real board, [Part 2](day09/part_two.blood)
 filled all 1,989 gaps in ten passes without guessing. A board that stalls
@@ -773,7 +773,8 @@ lower bound before it costs more than the search it saves?
 #### After Advent · One millisecond for all twelve days
 
 **Update after Day 12.** The [whole-sequence benchmark](RETROSPECTIVE.md#the-millisecond-we-thought-day-10-had-cost-us)
-on the separate `perf/2026-solvers` branch met this target on our inputs.
+at `a2bac17` met this target on our inputs. The [integrated run](SECOND_ADVENT.md#the-whole-advent)
+repeated the experiment on `master`'s optimized solvers.
 The earlier experiments below explain how we got there.
 
 Aim to finish both parts of all twelve days in under 1 ms on one thread.
@@ -919,7 +920,7 @@ There was a hole in that argument. Two off-centre doors might connect
 to each other while being unreachable from all four central doors. At
 zero expansions the example still took 40 steps after we introduced
 such a connection. Checking that answer alone would miss the bug.
-We reused [Day 9's union-find](union_find.blood) to check every exterior
+We reused [Day 9's union-find](lib/union_find.blood) to check every exterior
 component in the [reference solver](day12/graph.blood).
 
 **When can we stop searching?** The real rooms preserved exactly which

@@ -24,6 +24,24 @@ whenever `package.lock` changes.
 
 ## Run all twelve days
 
+From `2026/`, run the [answer table](main.blood) with the optimized
+solvers. The first command uses your inputs. The second always uses
+public examples, even if you've downloaded every input.
+
+```sh
+blood run --release
+blood run --release -- --example
+```
+
+If `inputs/dayN.txt` is missing, the runner marks that row `(example)`.
+Day 7 uses the [Caldera example](day07/caldera/showcase.blood) so it can
+show both coordinates. Day 12 ends with `Complete` because the final
+star has no second calculation. That gives us 23 answers in twelve rows.
+If a solver rejects a file, the runner marks the row `Error`, prints the
+other results and exits with status 1. Run that day's command for details.
+
+### Benchmark the full sequence
+
 With all twelve personal inputs in `inputs/`, run the [benchmark](benchmark.blood)
 from this directory. Build once and start five fresh processes.
 
@@ -53,7 +71,7 @@ Each line of [the sample](inputs/day0.txt) counts socks of a different color.
 There are 3 red, 5 green and 4 blue. How many matching pairs can you make?
 
 ```sh
-blood run
+blood run advent.day00.main
 blood test day00/main_tests.blood
 ```
 
@@ -78,10 +96,11 @@ For offline help, try `blood guide language`, `blood guide effects` and
 
 ## Starting a day
 
-[package.blood](package.blood) makes Day 0 the default for `blood run`.
+[package.blood](package.blood) makes `advent.main` the default for `blood run`.
 Each day has a directory and a namespace. Files in the same namespace can
 share `priv` functions, including tests. Blood skips `*_tests.blood` files in
-normal builds. The reusable bounded collection lives at the package root.
+normal builds. The bounded collection and union-find live in [lib/](lib/)
+alongside their tests.
 
 Use the next unused day number. Directories and namespaces use two digits.
 Input filenames use the unpadded number. Day 3 is our example here.
@@ -121,12 +140,12 @@ numeric order would quietly put 405 ahead of 951.
 The [chapter notes](SECOND_ADVENT.md#day-1--dusty-shed) record the
 individual changes and the cases where the map won.
 
-The [leaderboard storage](bounded.blood) separates two kinds of reuse.
+The [leaderboard storage](lib/bounded.blood) separates two kinds of reuse.
 Blood 0.0.25 requires literal array lengths, so `BoundedVec3<T>` owns three
 inline slots for any `Copy` element type. Its `view_of()` lends only the
 occupied prefix. The insertion function takes a mutable slice and the
-current length. The [collection tests](bounded_tests.blood) use that same
-function with five slots. Run them with `blood test bounded_tests.blood`.
+current length. The [collection tests](lib/bounded_tests.blood) use that same
+function with five slots. Run them with `blood test lib/bounded_tests.blood`.
 
 ### North Pole Express
 
@@ -1752,7 +1771,7 @@ The [reference algorithm](day12/graph.blood) joins adjacent doors with unit
 edges. Dijkstra from three sides gives all six pairs by symmetry. The
 [parser](day12/schematic.blood) expects both diagrams to share an odd side
 length of at least three, with centred mundane doors. At each composition,
-[union-find](union_find.blood) counts exterior doors per component. If a
+[union-find](lib/union_find.blood) counts exterior doors per component. If a
 noncentral exterior door reaches any other exterior door, the solver reports
 `UnsupportedBoundary` with the room and level. This check covers unused
 rooms too. A connected pair with no distance below the reserved `u64.MAX`

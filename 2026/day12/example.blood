@@ -1,6 +1,6 @@
 namespace advent.day12
 
-priv fn example() -> str {
+pub fn example() -> str {
     """
     Room "T":
 

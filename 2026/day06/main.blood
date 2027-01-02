@@ -16,17 +16,17 @@ priv fn example_anchors() -> [Point; 3] {
     [point(11, 20), point(10, 22), point(12, 20)]
 }
 
+pub fn solve_example() -> (u64, i64, i64) fails { std.Malformed, std.Overflow, InvalidGrid } {
+    solve_grid(example(), example_anchors(), 7)?
+}
+
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, std.Overflow, InvalidGrid }
 {
     let path = "inputs/day6.txt"
-    let real = std.sys.Fs.exists(path)?
-    let input = if real { std.sys.Fs.read_text(path)? } else { example() }
-    let (one, x, y) = if real {
-        solve_both(input)?
-    } else {
-        solve_grid(input, example_anchors(), 7)?
-    }
+    let (one, x, y) = if std.sys.Fs.exists(path)? {
+        solve_both(std.sys.Fs.read_text(path)?)?
+    } else { solve_example()? }
     std.sys.Stdio.write_out("$one\n$x,$y\n")?
 }

@@ -1,5 +1,7 @@
 namespace advent.day02
 
+pub fn example() -> str { "obbvb" }
+
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, InvalidInstruction, std.Overflow }
@@ -9,7 +11,7 @@ pub fn main()
         let input = std.sys.Fs.read(path)?
         solve_both(input)?
     } else {
-        solve_both("obbvb")?
+        solve_both(example())?
     }
     std.sys.Stdio.write_out("$one\n$two\n")?
 }

@@ -100,7 +100,7 @@ linear resources gave us a particularly useful check in the [GPU
 viewer](day12/workshop/window.blood.in). We had to consume each acquired
 frame. That proved we had dealt with the handle. We still needed GPU
 timestamps to know when the hardware finished. We missed Rust's const
-generics in the [bounded collection](bounded.blood). Blood needed a literal
+generics in the [bounded collection](lib/bounded.blood). Blood needed a literal
 array length, so we shared the insertion algorithm through a mutable slice.
 
 **What could we prove with a type?** Day 2's refined `Steps` ruled out
@@ -155,8 +155,9 @@ original experiment below is preserved for comparison.
 
 The [original challenge](LEARNING.md#after-advent--one-millisecond-for-all-twelve-days)
 was to run every puzzle in order on one thread, including parsing. We
-got there on the separate `perf/2026-solvers` branch. The teaching
-implementations on `master` remain available as references.
+first got there on `perf/2026-solvers`. The [second Advent](SECOND_ADVENT.md)
+brought the optimized solvers and the teaching versions together on
+`master`. Both histories are available there.
 
 On the M5 Max with Blood 0.0.25, we built revision `a2bac17` in release
 mode and ran the benchmark in five fresh processes. Each warmed up 15
