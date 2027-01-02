@@ -13,6 +13,7 @@ for (const button of document.querySelectorAll('.launch button')) {
     if (frame) return close();
     frame = document.createElement('iframe');
     frame.title = title;
+    frame.allowFullscreen = button.classList.contains('bench-launch');
     frame.src = button.nextElementSibling.href;
     stage.append(frame);
     button.textContent = 'Close';

@@ -27,3 +27,13 @@
 }
 
 .essay .showcase p { font:normal clamp(14px,1.6cqw,18px)/1.45 var(--mono) }
+
+/* Leave the illustration and title to the workshop once it opens. */
+.showcase:has(.bench-launch[aria-expanded=true]) figcaption {
+  padding:8px 4%; justify-content:flex-end; background:#090909;
+}
+.showcase:has(.bench-launch[aria-expanded=true]) :is(.print, .eyebrow, h2) { display:none }
+.showcase:has(.bench-launch[aria-expanded=true]) .launch {
+  font:12px var(--mono); text-transform:uppercase; letter-spacing:.06em;
+}
+.showcase:has(.bench-launch[aria-expanded=true]) button { background:none; color:#ff586c; padding:0 }

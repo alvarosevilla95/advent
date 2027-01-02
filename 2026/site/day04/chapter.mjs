@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { workshop } from '../shared/workshop/index.mjs'
 
 const read = name => readFileSync(new URL('../../day04/web/' + name, import.meta.url), 'utf8')
 
@@ -34,8 +35,7 @@ export function app() {
   result = shortest(barcode)
   showRepair(barcode)` + script.slice(end)
 
-  const page = read('index.html')
-    .replace('<link rel="stylesheet" href="/assets/desk.css">', () => `<style>\n${read('desk.css')}\n</style>`)
+  const page = workshop('04', read('index.html'))
     .replace(/<script defer src="\/assets\/(harbor|desk)\.js"><\/script>/g, '')
     .replace(/(id="scan"[^>]*value=")[^"]+/, '$1r?????b')
     .replace('id="reason"', 'id="reason" aria-live="polite"')

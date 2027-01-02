@@ -60,6 +60,12 @@ exception. Days 1–11 use examples, generated fixtures and recordings.
 All generated site files stay out of Git. The directory name `public`
 is a build convention. Deployment is a separate step from the hosting directory.
 
+- The site editions of Perilous Pier, Midnight Diner and Caldera share a
+  [workshop frame](site/shared/workshop/index.mjs). The build reads Day 12’s
+  [bitmap letters and colours](day12/workshop/type.blood.in) and embeds the
+  common controls alongside each project’s `site/dayNN/app.css`. Use the Node
+  commands above to preview changes to the frame. The original day launchers
+  keep their own designs.
 - To update a movie, rerun `day06/film/run.sh --public` or
   `day10/relay/run.sh --public`, then `site/films.sh` and rebuild the site.
   The web copies preserve the frame rates and the airfield soundtrack.

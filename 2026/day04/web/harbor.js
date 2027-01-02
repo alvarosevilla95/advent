@@ -24,7 +24,8 @@
         )
         .join('')
     ).join('')
-  for (const [word, x, face, shadow] of [
+  // The site edition supplies its own lettering.
+  if (title) for (const [word, x, face, shadow] of [
     ['PERILOUS', 0, '#fff7dc', '#709baf'],
     ['PIER', 52, '#ffda73', '#d57137']
   ]) {

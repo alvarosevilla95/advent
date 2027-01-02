@@ -58,6 +58,22 @@ already in memory. All 23 answers were checked after each pass.
    Public release remains a separate decision. The [compiler project](LEARNING.md#after-advent--a-compiler-in-blood),
    [upstream investigations](COMPILER.md), game and synthesizer can wait.
 
+## Next site pass · Mobile first
+
+After the first three workshop redesigns, start with Day 12. Its
+[browser host](day12/workshop/web/host.js) tracks a single pointer.
+Add two-finger zoom around the midpoint, test transitions between pan
+and pinch, and handle a lifted or cancelled finger without a jump or
+an accidental tap. Keep the zoom buttons and desktop controls.
+
+Walk the whole site on a phone, from the cover through the Playroom
+and each essay. Try each project both embedded and on its own where
+available. Check portrait and landscape, readable labels, comfortable
+tap targets, scrolling past interactive surfaces, and alternatives to
+hover and keyboard shortcuts. Keep browser page zoom available. Check
+iOS Safari and Android Chrome on real devices alongside automated tests.
+Use these checks as the starting point for each subsequent redesign.
+
 ## Checklist for each day
 
 Start each walkthrough with a brief puzzle recap and a sentence for

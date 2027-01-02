@@ -1,0 +1,96 @@
+:root {
+  color-scheme:dark;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --surface:#171616;
+  --gap:clamp(16px,2.2vw,30px);
+  --width:min(93%,1184px);
+}
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body {
+  margin:0; color:var(--paper); background:var(--ink);
+  font:14px/1.5 var(--mono); font-variant-numeric:tabular-nums;
+  padding:clamp(14px,2vw,26px) 0 26px;
+}
+.wrap,.frame,.bench { width:var(--width); margin-inline:auto }
+.wrap .bench,.frame .bench { width:auto }
+button,select,input { font:inherit; accent-color:var(--red); color:inherit }
+button,select,summary,input[type=range] { cursor:pointer; touch-action:manipulation }
+button,select {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  font:600 12px/1.2 var(--mono); letter-spacing:.045em; text-transform:uppercase;
+  min-height:40px; padding:7px 12px; background:var(--surface);
+  border:1px solid var(--rule); border-radius:0;
+}
+button:disabled { opacity:.45; cursor:default }
+@media (hover:hover) {
+  button:enabled:hover,select:hover { border-color:var(--paper); filter:brightness(1.17) }
+}
+button:active:enabled { transform:translateY(1px) }
+:focus-visible { outline:2px solid var(--paper); outline-offset:3px }
+input[type=range] { height:32px; margin:0; min-width:0 }
+:where(h1,h2,p,dl) { margin:0 }
+h2,.masthead,.nameplate,footer { text-transform:uppercase; letter-spacing:.065em }
+h2 { font-size:clamp(15px,1.55vw,18px); line-height:1.3 }
+small,footer { color:var(--muted); font-size:12px }
+footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px;
+  padding-top:15px; margin-top:22px; border-top:1px solid var(--rule); font-size:11px }
+.masthead { display:flex; align-items:center; gap:clamp(12px,2vw,24px); font-size:13px }
+.masthead strong { background:var(--red); color:var(--ink); padding:5px 10px; letter-spacing:.08em }
+.masthead span { margin-right:auto; white-space:nowrap }
+.masthead button { font-weight:400; background:none; border:0; padding:0 3px }
+.masthead button:hover { color:var(--red) }
+.panorama {
+  position:relative; isolation:isolate; margin:14px 0 var(--gap);
+  border:1px solid var(--rule); background:var(--ink);
+  display:flex; align-items:center; height:clamp(104px,14vw,172px);
+}
+.panorama:before,.panorama:after {
+  content:""; position:absolute; pointer-events:none; top:-6px; bottom:-6px; width:11px;
+  background:linear-gradient(var(--paper) 0 0) center top/1px 11px,
+             linear-gradient(var(--paper) 0 0) center bottom/1px 11px,
+             linear-gradient(var(--paper) 0 0) center 5px/100% 1px,
+             linear-gradient(var(--paper) 0 0) center bottom 5px/100% 1px;
+  background-repeat:no-repeat;
+}
+.panorama:before { left:-6px }
+.panorama:after { right:-6px }
+.nameplate { width:50%; padding:0 0 0 3%; font-size:12px; letter-spacing:.14em; color:var(--muted) }
+.nameplate h1 svg { display:block; width:94%; fill:var(--paper); shape-rendering:crispEdges }
+.nameplate div { margin-top:17px }
+.vista { position:absolute; inset:0 0 0 39%; z-index:-1; overflow:hidden; mask-image:linear-gradient(90deg,transparent,#000 39%) }
+.vista>* { display:block; width:100%; height:100%; image-rendering:pixelated }
+dialog { background:#121111; color:var(--paper); padding:24px; width:min(92%,480px); border:1px solid var(--rule) }
+dialog.embedded { margin-block:26px auto }
+dialog::backdrop { background:#000c }
+dialog form { float:right; margin:0 0 12px 8px }
+dialog h2 { margin:9px 0 18px; color:var(--red) }
+dialog p { clear:both; line-height:1.65 }
+dialog dl { display:grid; grid-template-columns:auto 1fr; gap:8px 20px; padding:16px 0; border-block:1px solid var(--rule); margin:18px 0 }
+dialog dt { color:var(--red) }
+dialog dd { margin:0 }
+@media(max-width:760px) {
+  .nameplate { font-size:11px; letter-spacing:.08em }
+  .masthead { gap:12px; font-size:12px }
+  button,select { padding-inline:8px; font-size:11px }
+}
+@media(max-width:600px) {
+  :root { --width:92% }
+  body { padding-top:8px; font-size:13px }
+  .masthead { gap:9px; font-size:11px; letter-spacing:0 }
+  .masthead strong { padding:5px 7px; letter-spacing:.04em }
+  .masthead button { min-height:44px; padding:0; letter-spacing:0; font-size:11px }
+  .panorama { height:auto; flex-direction:column; align-items:stretch; margin-top:8px }
+  .nameplate { padding:18px 14px 0; width:100% }
+  .nameplate h1 svg { width:100%; max-height:28px }
+  .nameplate div { margin-top:10px }
+  .vista { position:relative; inset:auto; aspect-ratio:3.7; mask-image:linear-gradient(transparent,#000 23%) }
+  dialog { padding:18px }
+}
+@media(max-width:354px) {
+  .masthead { font-size:10px; gap:6px }
+  .masthead button { font-size:10px }
+  .masthead strong { padding-inline:4px }
+  .masthead #expand { font-size:0; min-width:28px }
+  .masthead #expand:before { content:"⛶"; font-size:18px }
+}

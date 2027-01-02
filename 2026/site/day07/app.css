@@ -1,0 +1,80 @@
+:root { --hot:#ff965e; --sea:#79ddce }
+.recording,nav,.line,.player,.tools,.legend { display:flex; align-items:center; gap:6px }
+.recording { justify-content:space-between; margin-bottom:12px }
+.line { justify-content:space-between; flex-wrap:wrap }
+.meta,.badge,.legend,.tag { font-size:11px; letter-spacing:.04em; color:var(--muted) }
+.tag { text-transform:uppercase; font-weight:600; letter-spacing:.12em; color:var(--hot) }
+nav { gap:0; border-block:1px solid var(--rule) }
+nav button { flex:1; background:none; border:0; padding:10px 3px; color:var(--muted); border-bottom:2px solid transparent }
+nav button span { display:none; font-size:11px; opacity:.8 }
+nav button[aria-pressed=true] { color:var(--paper); border-color:var(--red) }
+.work { display:grid; gap:var(--gap); margin:14px 0 }
+.map {
+  border:1px solid var(--rule); background:radial-gradient(ellipse at 55% 47%,#2b1b1a,#120f13 55%,#090909);
+  position:relative; display:flex; flex-direction:column; min-width:0
+}
+.map:before { content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(#ffffff20 .7px,transparent 1px) 50% 50%/18px 18px }
+.mapHead { position:relative; padding:10px 10px 0 }
+.tools { gap:4px }
+.tools button { padding:0; min-height:36px; width:36px; font-size:16px }
+#screen { flex:auto; position:relative; min-height:260px; aspect-ratio:1.95 }
+#map { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab }
+#map:active { cursor:grabbing }
+#map:focus-visible { outline-offset:-3px }
+#wire { width:auto; padding:0 8px; font-size:11px }
+#wire[aria-pressed=true] { background:var(--paper); color:var(--ink) }
+.legend { justify-content:center; gap:6px 14px; padding:4px 4px 12px; position:relative; flex-wrap:wrap }
+.legend span:before,.badge:before { content:""; background:var(--c,var(--sea)); display:inline-block; height:7px; width:7px; margin-right:6px }
+.badge { color:var(--sea) }
+.info { min-width:0; display:grid; gap:14px }
+.info h2 { margin:8px 0 4px; font-size:20px; letter-spacing:.01em; overflow-wrap:anywhere }
+.info p,article p { font-size:13px; margin:6px 0; color:#c7c3be; line-height:1.55 }
+.fact { display:flex; justify-content:space-between; font-size:12px; line-height:1.95; color:var(--muted); gap:5px }
+.fact b { color:var(--paper) }
+.formula { border-left:2px solid var(--hot); padding:7px 12px; color:var(--sea); font-size:13px; overflow-wrap:anywhere }
+#lens { width:100%; height:100px; display:block }
+#flowBox { margin:6px 0 12px; font-size:12px; color:var(--muted) }
+#flow { width:100% }
+#change { color:var(--paper); font-size:11px }
+.player { flex-wrap:wrap; border-top:1px solid var(--rule); padding-top:10px }
+.player button { min-width:39px }
+#play { background:var(--red); color:var(--ink); border-color:var(--red); min-width:66px }
+#track { flex:1 0 100%; order:-1 }
+#readout { font-size:12px; white-space:nowrap; flex:1; text-align:center }
+details { margin-top:12px; border-top:1px solid var(--rule); padding-top:12px }
+summary { font-size:13px; padding-block:5px }
+article { max-width:72ch; margin:12px auto }
+strong { color:var(--paper) }
+@media(pointer:coarse) {
+  #map { touch-action:pan-y pinch-zoom }
+  .tools button { min-height:40px; min-width:40px }
+}
+@media(min-width:570px) {
+  nav button span { display:inline }
+  .info { grid-template-columns:1.2fr 1fr; align-items:center }
+  .legend { gap:18px }
+  #track { order:0; flex:1 }
+  #readout { flex:none; min-width:82px }
+  #screen { min-height:310px }
+}
+@media(max-width:879px) {
+  /* Keep playback beside the graph, before the longer explanation. */
+  .frame { display:flex; flex-direction:column }
+  .frame .bench { margin:0 }
+  .work { display:contents }
+  .map { margin-top:12px }
+  .player { border:0; margin-bottom:20px }
+  .info { order:1 }
+  footer,details { order:2 }
+}
+@media(min-width:880px) {
+  .work { grid-template-columns:minmax(0,1fr) clamp(256px,25vw,314px) }
+  .info { display:flex; flex-direction:column; align-items:stretch }
+  .facts { border-top:1px solid var(--rule); padding-top:10px; margin-top:auto }
+  .player { gap:10px; padding-top:14px }
+  #play { min-width:92px }
+  .player button { min-width:44px }
+  .recording { float:right; margin-left:var(--gap) }
+  nav { margin-bottom:16px }
+  .work { clear:both }
+}

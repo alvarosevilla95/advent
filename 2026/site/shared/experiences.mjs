@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { app as pier } from '../day04/chapter.mjs';
+import { workshop, projects } from './workshop/index.mjs';
 import { stamp } from './edition.mjs';
 
 export const apps = {
@@ -26,7 +27,7 @@ export function experience(day, standalone) {
   }
   const link = standalone
     ? `<a href="https://github.com/alvarosevilla95/advent/tree/master/2026/day${day}/${path}">View the project ↗</a>`
-    : `<button type="button" aria-expanded="false" aria-controls="stage-${day}" hidden>Open here</button>
+    : `<button type="button" ${projects[day]?'class="bench-launch" ':''}aria-expanded="false" aria-controls="stage-${day}" hidden>Open here</button>
        <a href="${slug}.html" target="_blank" rel="noopener">New tab ↗</a>`;
   return `<figure class="showcase" style="--back:${apps[day]?ink:'#131b2a'};--light:${accent || '#b1ddec'}">
     <figcaption>
@@ -50,7 +51,7 @@ if (parent !== window) addEventListener('load', () => {
   // A reader scrolling over Caldera should not get stuck zooming its map.
   const map = document.querySelector('canvas#map');
   if (map) {
-    map.style.touchAction = 'pan-y';
+    map.style.touchAction = 'pan-y pinch-zoom';
     map.setAttribute('aria-label','Equation graph. Select a node or loop. Use the zoom controls or Ctrl or Command with the wheel.');
     map.addEventListener('wheel', event => {
       if (!event.ctrlKey && !event.metaKey) event.stopImmediatePropagation();
@@ -61,7 +62,7 @@ if (parent !== window) addEventListener('load', () => {
 </script>`;
 export function application(day) {
   const slug = apps[day][1];
-  const html = day === '04' ? pier() : readFileSync('../.blood/day'+day+'/'+slug+'.html','utf8');
+  const html = day === '04' ? pier() : workshop(day, readFileSync('../.blood/day'+day+'/'+slug+'.html','utf8'));
   if (!html.includes('</title>')) throw Error('Missing app title for '+day);
   return html.replace('</title>', () => '</title>'+resize);
 }

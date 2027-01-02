@@ -96,19 +96,68 @@ async function interactions(page) {
   assert.equal(await page.locator('#counter').textContent(),'826.583');
 }
 
+async function workshop(page, frame, day) {
+  const touch = page.viewportSize().width < 600;
+  const press = locator => touch ? locator.tap() : locator.click();
+  await press(frame.locator('#guide'));
+  const dialog = frame.locator('dialog');
+  assert(await dialog.isVisible());
+  if (touch) await press(dialog.locator('button'));
+  else await page.keyboard.press('Escape');
+  assert(!await dialog.isVisible());
+  await press(frame.locator('h1'));
+  if (day==='04') {
+    assert.equal(await frame.locator('#printed').textContent(),'rrbrrrb');
+    if (touch) await press(frame.locator('#plus'));
+    else await page.keyboard.press('ArrowRight');
+    assert.equal(await frame.locator('#period').inputValue(),'3');
+    await press(frame.locator('#best'));
+    assert.equal(await frame.locator('#period').inputValue(),'4');
+    await frame.locator('#scan').fill('r?');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await frame.locator('#scan').evaluate(el=>el.selectionStart),1);
+  }
+  if (day==='05') {
+    const display = frame.locator('.display');
+    assert.equal(await display.textContent(),'0000');
+    if (touch) await press(frame.locator('.step-btn'));
+    else await page.keyboard.press('ArrowRight');
+    assert.equal(await display.textContent(),'0009');
+    await press(frame.locator('.back'));
+    assert.equal(await display.textContent(),'0000');
+    await press(frame.locator('.switch'));
+    assert.equal(await frame.locator('.switch').textContent(),'Original keys');
+  }
+  if (day==='07') {
+    await frame.locator('#mode').waitFor({state:'visible'});
+    if (touch) await press(frame.locator('#next'));
+    else await page.keyboard.press('ArrowRight');
+    assert.equal(await frame.locator('#readout').textContent(),'2 / 96');
+    if (touch) {
+      const map = await frame.locator('.map').boundingBox();
+      const play = await frame.locator('#play').boundingBox();
+      assert(play.y >= map.y+map.height && play.y < map.y+map.height+80);
+    }
+    await frame.locator('#source').selectOption({index:1});
+    await press(frame.locator('#wire'));
+    assert.equal(await frame.locator('#wire').getAttribute('aria-pressed'),'true');
+  }
+}
+
 async function applications(page) {
   for (const day of ['04','05','07','08','09','11']) {
     await navigate(page,'day-'+day);
     const section=page.locator('#day-'+day+' .showcase');
     await section.locator('button').click();
     const frame=page.frameLocator('iframe');
-    if(day==='04') await frame.locator('#best').click();
-    if(day==='05') await frame.getByRole('button',{name:'Step',exact:true}).click();
-    if(day==='07') await frame.locator('#source').selectOption({index:1});
+    if (['04','05','07'].includes(day)) await workshop(page, frame, day);
     if(day==='08') await frame.locator('#letters button').nth(1).click();
     if(day==='09') await frame.locator('#board button').first().click();
     if(day==='11') await frame.locator('#start').click();
-    await page.waitForFunction(()=>document.querySelector('iframe')?.height>340);
+    // Changing the route may add several rows. Wait for the child's
+    // ResizeObserver message to reach the parent before checking overflow.
+    const child = await page.locator('iframe').elementHandle().then(el=>el.contentFrame());
+    await child.waitForFunction(()=>innerHeight>340 && Math.abs(document.body.offsetHeight+2-innerHeight)<=2);
     const size = await frame.locator('body').evaluate(el=>[innerWidth,el.scrollWidth,innerHeight,el.scrollHeight]);
     if (size[1]>size[0]+2 || size[3]>size[2]+5) failures.push([day,size]);
     await section.locator('button').click();
@@ -127,10 +176,8 @@ try {
     await p.goto(base);
     await p.evaluate(()=>document.fonts.ready);
     await layout(p);
-    if(width===1280 || width===390) {
-      await interactions(p);
-      await applications(p);
-    }
+    if(width===1280 || width===390) await interactions(p);
+    await applications(p);
     await p.close();
     console.log(width, 'checked');
   }
