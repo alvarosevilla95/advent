@@ -1,0 +1,26 @@
+#day-04 .labels {
+  display:grid;
+  grid-template-columns:3fr 4fr;
+  max-width:26em;
+  gap:.7em;
+  color:#192639;
+  text-align:center;
+}
+#day-04 .labels div {
+  display:flex;
+  gap:.2em;
+  background:#fff5d8;
+  padding:.65em;
+  border:1px solid #17273866;
+  box-shadow:0 .14em #382a171f;
+  transform:rotate(-3deg);
+}
+#day-04 .labels div + div { transform:rotate(2deg) }
+#day-04 .labels b {
+  flex:1;
+  background:repeating-linear-gradient(135deg,#23334617 0 1px,transparent 1px 5px);
+  font:700 1.3em/2.8 var(--mono);
+}
+#day-04 .labels div:first-child b:first-child { background:#ff6866 }
+#day-04 .labels div:nth-child(2) b:last-child { background:#58b0ff }
+#day-04 .labels figcaption { grid-column:1/-1; text-transform:uppercase; margin-top:.7em; color:var(--ink) }

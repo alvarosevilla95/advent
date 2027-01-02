@@ -1,0 +1,61 @@
+<div class="essay">
+  <p class="lead">I got a rover home in twelve moves. I even painted it mint green to celebrate. Can I please turn its radio off?</p>
+  <p>Watch Rover 2 in <i>Polar Relay</i>. Pause on move 12 and look at the walls around the shelter. Which command will send it back out?</p>
+
+  <!-- experience -->
+
+  <p>Down, right, right. The walls take care of all three. Then on move 16 I send <strong>up</strong>, and out it comes. It takes 21 commands to get all three home <em>at the same time</em> in this first region of the public example.</p>
+  <p>Even after I made Day 10 twenty-two times faster, it took longer than the other eleven days put together.</p>
+
+  <h2>Two routes on one radio</h2>
+  <p>In part one each rover had its own radio. I searched one step out, then two, until I found its shelter. I added those shortest distances within each region, then multiplied the totals.</p>
+  <p>Here A needs right, right, down. B needs right, down, right. Six moves between them. In part two I get one radio per region. Both rovers hear every command. A wall lets a rover wait.</p>
+  <p>Try <strong>R R D R</strong>. I can read A’s route in the first three letters and B’s in the last three. Will it work?</p>
+
+  <!-- radio -->
+
+  <p>B bumps into a wall on the second right. Perfect. A gets home on the down, then drives straight past the shelter. I left that extra square there to cause trouble.</p>
+  <p>Try <strong>R D R D</strong> instead. A waits on the second command and B on the fourth. Four is optimal. Both need three moves and disagree on the second. This time I multiply the lengths of the shortest working broadcasts.</p>
+
+  <h2>Why did two take longer than twelve?</h2>
+  <p>Any broadcast that brings twelve rovers home also solves every pair. The hardest pair needed 19 commands. That ruled out every shorter broadcast for the whole group.</p>
+  <p>Searching backwards from the shelters gave me the exact distance for every pair of positions. For the whole group I added the number of commands already sent to the largest remaining pair distance. <a href="@src/astar.blood">A*</a> tried the smallest sum first. Twelve rovers on 17 squares apiece gave me 17¹² possible arrangements. The search expanded just 664.</p>
+  <p>Then I got to the region with two rovers. Each had 1,151 squares. I filled in <strong>1,324,801</strong> distances, looked up the start and threw the table away.</p>
+  <p>To read one number.</p>
+  <p>I <a href="@src/pair_search.blood">started at both ends</a>, growing the smaller frontier one layer at a time. They met after 285 layers from the rovers and 169 from the shelters. That cut the time for this pair from 28.12 to 7.66 milliseconds. I wanted one millisecond for all twelve <em>days</em>.</p>
+
+  <h2>The command I can spend twice</h2>
+  <p>All 26 mazes were trees. Each had one simple route home. Wander down a side passage and you have to come back through the same junction. Somewhere in any winning broadcast I’ll find the letters of each route, in order.</p>
+  <p>In <strong>R D R D</strong> the rovers share both rights. Each gets a down to itself. That saves two letters. The expensive routes had 320 and 328 letters. I could share at most 204, the length of their <em>longest common subsequence</em>.</p>
+  <figure class="estimate">
+    <div>320 + 328 − <b>204</b> = 444</div>
+    <figcaption>At least 444 commands &nbsp;·&nbsp; 454 on the ice</figcaption>
+  </figure>
+  <p>Ten commands of wiggle room. I let A* try the moves on the ice, using this lower bound to decide where to look first. Reading both routes backwards made the part still to walk a prefix. I made one table of common lengths for every pair of prefixes. Off the route I used the prefix at the junction, always allowing at least the distance each rover still had to walk.</p>
+  <details>
+    <summary>Suppose the first match is just beyond bit 63</summary>
+    <p>Like the squares in <a href="#day-03">Day 3’s forest</a>, 64 columns fit in a Blood <code>u64</code>. A bit lights up wherever the common length increases. Subtract one from a number ending in zeros. Those zeros turn to ones and the first one from the right turns to zero. That’s how I find a match.</p>
+    <!-- blood:tree_pair.blood:68-74 -->
+    <p>With Blood’s <code>@overflow(wrap)</code>, zero minus one fills a word with ones. The next word still owes me one. I deleted the line that carries the borrow across and the <a href="@src/trees_tests.blood">generated test</a> failed on seed zero. It puts the first match beyond bit 63 and checks every prefix against ordinary arithmetic.</p>
+  </details>
+
+  <p>A move changes the estimate by at most one. Add one for the command itself and the priority can stay put, rise by one or rise by two. Three ordinary vectors will do.</p>
+  <!-- blood:tree_pair.blood:124-128 -->
+  <p>If the distance estimate falls, I’ve paid for the move. The pair goes straight back into <code>cur</code>.</p>
+  <details>
+    <summary>How much advice should I buy for twelve rovers?</summary>
+    <p>I kept pairs involving either of the two longest routes. Eleven for the first rover, ten more for the second. With the same heap and tie-breaking rule, cutting 66 pairs to 21 raised the number of positions explored from 664 to 885.</p>
+    <p>The <a href="@src/anchors.blood">final version</a> packs a layer of the backwards search into bits and changes the queue too. It expanded 980 positions. All three searches needed 25 commands. The fast queue stops at 31 commands. I kept a <a href="@src/trees.blood">way back to the general solver</a>. One test needs 33.</p>
+  </details>
+  <figure class="timings">
+    <div>General solver <b>10,549.54 µs</b></div>
+    <div>Shared tree routes <b>470.17 µs</b></div>
+    <figcaption><a href="@src/bench.blood">Both parts</a>, 22.44× faster. One M5 Max thread, Blood 0.0.25 in release mode. Median of six alternating 31-sample medians per version, including parsing and both answer checks, excluding file I/O. The earlier pair experiment used five 31-sample medians per strategy on prepared move tables.</figcaption>
+  </figure>
+  <p>In the <a href="#run">recorded pass</a> Day 10 took 530.791 µs. The other eleven took 366.042 µs between them. Slow that down ten thousand times and I get five whole seconds to wonder whether the clock has stopped.</p>
+
+  <h2>One last trip out</h2>
+  <p>To make the film I kept the <a href="@src/replay.blood">previous position and command</a> whenever I found a better path. I walked backwards from the finish, then played the commands forwards on the map. The <a href="@src/replay_tests.blood">tests</a> check even the moves where a rover goes nowhere.</p>
+  <p>I drew the pines, the ice walls and the rovers with the same little bevelled solid. Blood sends 64 bytes to <a href="https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd">bgpu</a> per solid. The <a href="@src/relay/world.wgsl">vertex shader</a> makes forty triangles out of it. <a href="https://ffmpeg.org/">FFmpeg</a> put the 450 frames together.</p>
+  <p class="coda">I spent all that time figuring out how to skip a million positions. Then I went back and drew fifteen pictures of a rover driving into a wall.</p>
+</div>

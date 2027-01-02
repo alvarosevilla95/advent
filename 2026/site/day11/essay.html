@@ -1,0 +1,87 @@
+<div class="essay">
+  <p class="lead">I’ve written an instruction that turns five into eight. It also turns eight into eight. If I run it backwards, which one do I get?</p>
+  <figure class="instruction">
+    <code>acc = acc + 3 if acc &lt; 7</code>
+    <figcaption>Line 01 &nbsp;·&nbsp; Sprawling Warehouse</figcaption>
+  </figure>
+  <p>The warehouse computer has one register, <code>acc</code>, short for accumulator. Put a five in it and the test succeeds, so I add three. Put an eight in and I skip the instruction. I’d quite like to have both numbers back.</p>
+
+  <h2>A language small enough for Christmas</h2>
+  <p>That’s half the arithmetic in the language. The other half is subtraction with the number on the left, as in <code>acc = 12 - acc</code>. Either can end in a test. Less than or greater than. That’s it. I got to write a <a href="@src/parser.blood">parser</a>.</p>
+  <p>In part one I put 2026 in the register, ran the program and read out the result. For my six-line example with the addition above, 2026 is already too big for any of the five guarded additions. The last line adds 2014 unconditionally. Out comes 4040.</p>
+  <!-- blood:interpreter.blood:6-15 -->
+  <p>I like the order here. Blood’s <code>match</code> makes me handle all three cases, including the missing condition. The question marks pass an overflow back to the caller. And because of that <code>continue</code>, an addition I skip can never overflow.</p>
+  <details>
+    <summary>Can I throw the program text away?</summary>
+    <p>The <a href="@src/lexer.blood">lexer</a> borrows a <code>view str</code>. I tried returning a parser from a function that owned the text locally. Blood followed the borrow through the parser and refused to let it escape.</p>
+    <p>The finished instructions own their numbers and tags. Now I can throw away the text and run the program as often as I like.</p>
+  </details>
+
+  <h2>Now put 2026 at the other end</h2>
+  <p>Part two asks how many starting integers finish at 2026. Try the last line first. Just before adding 2014 I must have had 12. The line before that adds two if the register is below 12. So I could have had 10 and added two, or had 12 and done nothing.</p>
+  <p>After undoing five lines I have <strong>3, 5, 8, 10 and 12</strong>. Any one of those will get me to 2026.</p>
+  <p>How many inputs get me to those five? Trace the lines up from eight.</p>
+  <figure class="inventory">
+    <svg viewBox="0 0 360 162" role="img" aria-label="Six inputs. Zero, two and five add three to give three, five and eight. Eight, ten and twelve stay unchanged. Both branches reach eight.">
+      <g class="tags">
+        <text x="94" y="13">ADD THREE</text>
+        <text x="266" y="13">SKIP</text>
+      </g>
+      <path d="M180 1V76" stroke="currentColor" stroke-dasharray="2 4" opacity=".55"/>
+      <g fill="none" stroke-width="2">
+        <path stroke="var(--accent)" d="M36 59C36 89 62 83 62 115M93 59C93 89 120 83 120 115M150 59C150 89 175 85 175 115"/>
+        <path stroke="currentColor" d="M324 59C324 89 298 83 298 115M267 59C267 89 240 83 240 115M210 59C210 89 185 85 185 115"/>
+      </g>
+      <g fill="var(--paper)" stroke="currentColor" stroke-width="1.5">
+        <g stroke="var(--accent)">
+          <circle cx="36" cy="41" r="17"/><circle cx="93" cy="41" r="17"/><circle cx="150" cy="41" r="17"/>
+        </g>
+        <circle cx="210" cy="41" r="17"/><circle cx="267" cy="41" r="17"/><circle cx="324" cy="41" r="17"/>
+        <circle cx="62" cy="131" r="17"/><circle cx="120" cy="131" r="17"/>
+        <circle cx="240" cy="131" r="17"/><circle cx="298" cy="131" r="17"/>
+        <circle cx="180" cy="131" r="18" fill="var(--accent)" stroke="var(--accent)"/>
+      </g>
+      <g fill="var(--accent)">
+        <text x="36" y="47">0</text><text x="93" y="47">2</text><text x="150" y="47">5</text>
+      </g>
+      <g fill="currentColor">
+        <text x="210" y="47">8</text><text x="267" y="47">10</text><text x="324" y="47">12</text>
+        <text x="62" y="137">3</text><text x="120" y="137">5</text><text x="180" y="137" fill="var(--paper)">8</text><text x="240" y="137">10</text><text x="298" y="137">12</text>
+      </g>
+    </svg>
+    <figcaption>Six ways in &nbsp;·&nbsp; Five ways out</figcaption>
+  </figure>
+  <p>There’s my missing five. If I ask how many <em>different outputs</em> I have, it disappears into the eight. If I count inputs, I get to keep it.</p>
+  <p>My first solver kept whole runs of neighbouring integers as <a href="@src/preimage.blood">intervals</a>. Two endpoints can hold three numbers or three trillion. My program took 116,298 intervals to hold over 134 trillion starting values.</p>
+
+  <h2>Can I get away with a tally?</h2>
+  <p>Cover the bottom row with a strip of paper. Slide it right until everything strictly below 7 shows. Two entries, 3 and 5. I’ll call that count <code>F(7)</code>.</p>
+  <p>Slide on to 10. The eight appears. Why 10? Every input below 7 adds three, giving an output below 10. And I can subtract three from any output below 10 and be certain the instruction will run.</p>
+  <p>That gives me <code>F(10)</code> on the left. On the right I keep all five outputs except the <code>F(7)</code> below seven. Three plus five minus two. Six, without writing down a single input.</p>
+  <!-- blood:rank.blood:122-126 -->
+  <p>I keep that difference of one. How many inputs lie below 11? Four outputs do, so I get five inputs. For a cut below 7, just move the question three places to the right. Either way I ask the next line <em>one question</em>.</p>
+  <p>Eventually I get to the end. Is 2026 below the cut? One for yes, zero for no. The corrections turn that single bit into a count.</p>
+
+  <h2>Move the cut one place</h2>
+  <p>For <i>Counting backwards</i> I changed just the first line to <code>acc = 12 - acc</code>. The five outputs are the same. The inputs are now 0, 2, 4, 7 and 9. Before you move the red line from 4 to 5, predict which output is about to start counting.</p>
+  <!-- experience -->
+  <p>It’s the eight again. Four gives me eight. At a cut of four I can count only zero and two. At five, four gets in.</p>
+  <p>Try <b>Guarded addition</b> to get the sixth input back. Choose <b>Start at 2026</b> and then <b>Earlier</b> to undo one line at a time. My <a href="@src/desk/main.blood">Blood exporter</a> asks the interval solver for the numbers and the new counter for the tallies. Blood’s <code>@derive(std.Json)</code> lets me hand both to the page together.</p>
+  <details>
+    <summary>Where did the thirteen come from?</summary>
+    <p>If the output is <code>y</code>, the input is <code>12 − y</code>. For that to be below <code>x</code>, I need <code>y</code> strictly above <code>12 − x</code>. With integers that means at least <code>13 − x</code>. So I take all five and subtract <code>F(13 − x)</code>.</p>
+    <p>I deleted the extra one. My <a href="@src/preimage_tests.blood">test</a> runs tiny programs forwards and checks all 73 cuts from −36 to 36. Blood shrank seed two to <code>acc = 1 - acc if acc &gt; 0</code> with a target of zero. Try zero and one. Both finish at zero. My broken counter saw only one of them below two.</p>
+  </details>
+  <details>
+    <summary>How much did the parser cost?</summary>
+    <p>The <a href="@src/rank.blood">new counter</a> folds consecutive unconditional instructions together. My 174 lines became 94 steps. Building the index can still take quadratic time as each new question can travel through all the earlier steps. For very large operands I fall back to checked intervals.</p>
+    <figure class="receipt">
+      <div>Parser + intervals <b>1,334.958 µs</b></div>
+      <div>Parser + tallies <b>12.210 µs</b></div>
+      <div>Compact reader + tallies <b>4.955 µs</b></div>
+      <figcaption>Both parts, parsing and answer checks included, file I/O excluded. One M5 Max thread, Blood 0.0.25 in release mode. Median of six 31-sample medians each. First and last alternated, middle measured separately.</figcaption>
+    </figure>
+    <p>At twelve microseconds I could finally see the cost of reading the words. I wrote a <a href="@src/canonical.blood">shorter reader</a> for the usual spelling. Unusual spaces or a syntax error still go to the full parser. The whole thing ended up 269 times faster. Day 11’s split in the <a href="#run">twelve-day pass</a> was 6.959 µs.</p>
+  </details>
+  <p class="coda">I came to the warehouse to run somebody else’s little language. I left with an interpreter, an itch to write a compiler of my own and <a href="#day-12">one last door to open</a>.</p>
+</div>

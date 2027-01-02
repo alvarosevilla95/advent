@@ -1,0 +1,63 @@
+<div class="essay">
+  <p class="lead">If I’m standing on red and you tell me to go to red, how far do I have to walk?</p>
+  <p>Six steps. There’s a little word in the instructions that’s about to earn its keep. Go to the <i>next</i> red.</p>
+  <p>The track runs through red, orange, yellow, green, blue and violet, over and over. I’ve put two copies of the same robot on it. The first reads <code>rybryb</code> from left to right. The second spreads those six letters out on the grass and picks whichever would take it furthest. Each time it arrives, it crosses out the letter it used and picks again. I need the distance each robot travels.</p>
+  <p>They’ve both just crossed out a red. There’s another one on the grass. <strong>Why is that red worth more than a yellow?</strong> Give them one more move each. The underline tells you where they’re headed.</p>
+
+  <!-- farm -->
+
+  <p>Yellow is just two steps away. They both reach it. Only one of them stops. The other keeps going all the way to red, a full six steps. Now there are two blues and two yellows on the grass. Blue wins, four steps to two. By the third beat the second robot has gone as far as the first will go all day.</p>
+  <details>
+    <summary>Both journeys, letter by letter</summary>
+    <!-- itinerary -->
+  </details>
+
+  <h2>Can a step be zero?</h2>
+  <p>I wanted Blood to complain if I ever forgot that word <i>next</i>. I numbered the colours around the track from zero and gave the length of a move a type of its own.</p>
+  <!-- blood:solver.blood:6-7 -->
+  <p>That <code>where</code> lets me narrow down an ordinary unsigned integer. A literal six makes a perfectly good <code>Steps</code>. Try assigning it to a <code>ColorIndex</code> and the compiler turns you away. For a number I won’t know until the program runs, I can check the range first.</p>
+  <!-- blood:solver.blood:43-46 -->
+  <p>I take a compulsory step, then work out how much of the lap is left. The five is six minus the step I just took. Even if I’m on violet, number five, the subtraction is safe.</p>
+  <p>Then I tried turning the robot round. Red to yellow now took four steps. Perfectly respectable. Still between one and six. I needed a <a href="@src/solver_tests.blood">test that walked the track</a> to tell me I’d sent it the wrong way. Luckily there were only 36 trips to check.</p>
+
+  <h2>Read the rainbow backwards</h2>
+  <p>Imagine I pay the second robot six steps for every letter. How much change do I get back?</p>
+  <p>Red gives me nothing. Violet is one short of a lap, blue two short, and so on. Write the colours in that order and the number underneath is the change from red.</p>
+  <figure class="change">
+    <!-- penalties -->
+    <figcaption>Steps to give back on the first move</figcaption>
+  </figure>
+  <p>Once the robot reaches blue it uses up every blue. Each one earns the full six again. Then it takes four steps to yellow. I get two back, the difference between blue’s two and yellow’s four.</p>
+  <p>Two and two make four, exactly what I’d get going straight from red to yellow. Try slipping in a green. Now the change is two, one and one.</p>
+  <p>The robot always works its way along that little table from left to right, using up each colour as it goes. All I need is the number of letters and the last occupied spot in the table. Six letters at six steps apiece, less four for yellow. <strong>32 steps.</strong></p>
+
+  <h2>What about the other robot?</h2>
+  <p>It goes backwards in the table too. From yellow to blue, the numbers drop from four to two. That gives me two steps straight away. From blue to red they drop another two. From red to red I get zero, and there’s that pesky word again.</p>
+  <p>Start with the old number minus the new one. Whenever the new number is greater than or equal to the old one, add six to make the move positive. Now look at the journey in pairs, starting with the red under my feet.</p>
+  <figure class="cancel-sum">
+    <div>(0 − 0) + (0 − 4) + (4 − 2)<br>+ (2 − 0) + (0 − 4) + (4 − 2)</div>
+    <figcaption>Three additions of six still to come</figcaption>
+  </figure>
+  <p>See the four taken away in the second pair? I get it back in the third. Every middle number cancels. Three sixes less the last two makes <strong>16 steps</strong>.</p>
+  <p>I could ask both questions in the same breath. How often did the number stay level or rise? What was the biggest number I saw?</p>
+  <!-- blood:simd.blood:120-126 -->
+  <p>This is the bit of Blood I wanted to show someone. I read sixteen letters, then read sixteen again starting one letter further along. Line them up. Every letter is facing its neighbour. The <code>&gt;=</code> in the middle compares all sixteen pairs at once. That’s SIMD, a single instruction working on many pieces of data.</p>
+  <details>
+    <summary>The seventeen reds that broke my loop</summary>
+    <p>The Blood team’s <a href="https://github.com/anomalyco/blood/tree/v0.0.25">standard library</a> gave me the vector loads and the choice of one or zero in each position. In the ARM64 assembly I could point to the comparison itself, <code>cmhs.16b</code>. Higher <i>or same</i>.</p>
+    <p>I dropped the equals sign. The <a href="@src/solver_tests.blood">first generated failure</a> shrank to seventeen reds. That’s just enough for two overlapping loads. The first move earned six as usual. The other sixteen earned nothing. My walking robot was 96 steps ahead.</p>
+    <p>Each little counter is one byte wide. After 255 blocks it’s full if every comparison succeeded. Above 4,081 letters I use the two original passes. I also go back to them for bad input so I can tell you exactly which letter went wrong.</p>
+    <figure class="race-times">
+      <div>Two passes <b>596 ns</b></div>
+      <div>One pass <b>73 ns</b></div>
+      <figcaption>8.2× faster, saving 523 ns for both parts on the same 932 instructions. Blood 0.0.25, release, one M5 Max thread. Median of six alternating 31-sample medians per version, parsing and validation included, file I/O excluded. Both answers checked each time.</figcaption>
+    </figure>
+    <p>The two-pass version already used vectors for the second robot. Neither version needed a heap allocation. The 84 ns on the <a href="#run">clock</a> came from a separate run of all twelve days.</p>
+  </details>
+
+  <h2>The quarter of a beat I kept</h2>
+  <p>Then I opened my first window with <a href="https://github.com/anomalyco/blood/tree/v0.0.25/pkg/ui">Blood UI</a>. I wanted those little wheels to turn as I dragged a slider. Where should the first robot be a quarter of the way through its second move?</p>
+  <!-- blood:farm/playback.blood:24-26 -->
+  <p>The answer alone couldn’t tell me. I kept every stop for the <a href="@src/farm/track.blood">farm</a>. Between stops I wanted the robot to start and finish at rest. The simplest curve I could fit was that little cubic. A quarter of the time buys me just 0.15625 of the move. From six to eight, that puts the robot at 6.3125. The replay above borrows the same curve.</p>
+  <p class="coda">I’d see that curve again in the glow of the <a href="#day-07">lava</a> and in the camera in the <a href="#day-12">workshop</a>. The first thing I ever did with it in Blood was teach a robot to brake for yellow.</p>
+</div>

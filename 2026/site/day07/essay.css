@@ -1,0 +1,39 @@
+#day-07 .survey {
+  display:grid;
+  grid-template-columns:1.85fr 1fr;
+  align-items:center;
+  gap:1em 3cqw;
+  border-block:1px solid var(--hair);
+  padding-block:1em;
+}
+#day-07 .survey svg { display:block; width:100% }
+#day-07 .survey text {
+  paint-order:stroke;
+  stroke:var(--paper);
+  stroke-width:5px;
+  font:700 24px Fraunces,Georgia,serif;
+}
+#day-07 .survey dl { margin:0; display:grid; grid-template-columns:auto 1fr; align-items:baseline }
+#day-07 .survey dt { font:700 1.25em/1.5 Fraunces,Georgia,serif }
+#day-07 .survey dd { text-align:right; margin:0; font:600 .94em/1.25 var(--mono) }
+#day-07 .survey :is(dt,dd):nth-last-child(-n + 4) { color:#1f6464 }
+#day-07 .survey :is(dt,dd):nth-last-child(-n + 2) { color:var(--accent) }
+#day-07 .survey label {
+  display:flex;
+  gap:.75em;
+  align-items:center;
+  border-top:1px solid var(--hair);
+  margin-top:1em;
+  padding-top:.65em;
+  font:600 clamp(13px,1.8cqw,18px)/1.4 var(--mono);
+}
+#day-07 .survey input { accent-color:var(--accent); min-width:0; flex:1; height:44px; cursor:pointer }
+#day-07 .survey input:focus-visible { outline:2px solid var(--accent); outline-offset:3px }
+#day-07 .survey figcaption { grid-column:1/-1; text-wrap:balance; text-align:center }
+@container (max-width:660px) {
+  #day-07 .survey { grid-template-columns:1fr; gap:.5em }
+  #day-07 .survey svg { max-width:430px; margin:auto }
+  #day-07 .survey dl { grid-template-columns:repeat(5,1fr); text-align:center }
+  #day-07 .survey dd { text-align:center; grid-row:2; font-size:clamp(11px,3.2cqw,16px); letter-spacing:-.055em }
+  #day-07 .survey label { font-size:clamp(14px,3.35cqw,17px); margin-top:.7em; padding-top:.2em }
+}

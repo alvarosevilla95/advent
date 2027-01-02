@@ -1,0 +1,57 @@
+<div class="essay">
+  <p class="lead">Nine trees, planted in three neat rows of three. How many squares can you see?</p>
+  <p>I got five. Four little ones and the big one round the outside. Then I tipped my head.</p>
+  <p>For the first half of today’s puzzle I had to count every square with horizontal and vertical sides and a tree at each corner. The trees in the middle could stay. For the second half I could turn the square through any angle I liked, including zero.</p>
+  <p>Here’s the orchard. Try finding the sixth square before you step through the outlines. Then load <strong>Tilted</strong>. It has six squares too. How many survive if you only count the ones with horizontal sides?</p>
+
+  <!-- grove -->
+
+  <p>In the orchard, join the middle tree of each outside row and column. There it is, a diamond, with its own tree right in the middle. In the second planting, every single square leans over.</p>
+
+  <h2>Give me two trees</h2>
+  <p>Take the first square in Tilted. Starting at (3, 1), I walk two across and one down to (5, 2). I want to turn right and walk exactly the same distance. Which tree do I come to?</p>
+  <p>Turn that first side a quarter turn clockwise. Right becomes down. Down becomes left. So now I walk two down and one left. I should be at (4, 4), the tree in the middle.</p>
+  <!-- blood:part_two.blood:19-22 -->
+  <p>I love how little ceremony that takes. Blood lets me write a method on the little pair of numbers I just invented. The minus sign does the entire job of turning down into left.</p>
+  <p>Apply the same turn to the starting tree and I get the fourth corner at (2, 3). There’s my square. But couldn’t I start at any of the four corners?</p>
+  <p>Look at the four arrows I’d walk along, clockwise. Just one points right and either stays level or heads down. I gave that side the job of starting the square. In the orchard the top edge qualifies and the right edge goes straight down, so it misses out. Exactly once, even in a tie.</p>
+
+  <details>
+    <summary>Would you like half of my trees?</summary>
+    <p>There were 1,508 trees in my forest. That gave me 1,136,278 pairs to consider before I’d ruled out a single direction. How would you share them out?</p>
+    <p>I gave a worker the first half of the starting trees and kept the other half. We both borrowed the whole list.</p>
+    <!-- blood:parallel.blood:6-10 -->
+    <p>The <code>scope</code> keeps that loan safe. Before I can leave it I have to collect the worker’s result. My first tree had 753 possible partners left. The worker’s first tree had 1,507. By the time I reached my last tree, I’d only done a quarter of the work.</p>
+    <p>With Blood’s <a href="@src/parallel.blood">parallel map</a> I could let workers come back for another small batch as they finished. I tried different schedules in the virtual machine and <a href="@src/parallel_tests.blood">checked the native thread pool</a> too. Then I went back to one thread.</p>
+  </details>
+
+  <h2>How far along the line?</h2>
+  <p>Go back to Orchard and turn on <strong>Rays</strong>. Start at the top left tree at (1, 1). Imagine the little square growing, one step at a time. The top right corner travels right. The bottom left corner travels down. The last corner sets off along the diagonal.</p>
+  <p>Each column of dots is a horizontal reach, <code>dx</code>. A big dot means that corner has landed on a tree. I want three big dots in the same column. At three steps I have a little square. At six I have the big one.</p>
+  <p><strong>Erase the tree at (7, 7).</strong> Which of the three rows changes? Watch what happens to the last row, then bring the tree back with Undo.</p>
+  <p>The diagonal loses its sixth dot and so does the Match row. I give the first step the first bit in a number, the second step the next bit and so on. The trees at distances three and six switch on bits two and five, counting from zero. I have three numbers, one for each ray. I can ask which bits are on in all three.</p>
+  <!-- blood:rays.blood:14-19 -->
+  <p>The two ampersands keep just those columns. Blood’s <code>popcount()</code> counts the surviving bits. With a <code>u64</code> I get to try 64 sizes at once.</p>
+  <p>Try Rays on the first square in Tilted. The first side goes one down, so the horizontal ray now runs one row lower. The vertical ray moves one column left. The diagonal starts one down <i>and</i> one left. Keep that drop, <code>dy</code>, fixed at one and change the reach. The corners still travel in exactly the same three directions.</p>
+  <p>That was the bit I’d missed when I was busy sharing out trees. The squares can turn. The rays never have to.</p>
+
+  <details>
+    <summary>How much forest fits in a word?</summary>
+    <p>I read the forest backwards, starting at the bottom right. By the time I reach a tree, the cell to its right already knows what’s growing for the next 64 places. Shift that number along one bit and slip in the tree under my feet.</p>
+    <!-- blood:rays.blood:50-53 -->
+    <p>The horizontal rays live in columns in memory. That sounds perverse until you watch what happens as I increase the drop. The horizontal ray starts one row lower each time. I can read those words one after another. The other two tables follow the same idea.</p>
+    <p>I spent more memory to buy that convenience. Heap allocation grew from 70.3 to 688.3 KiB per solve. If either side exceeds 512 cells I go back to the original solvers to keep the tables from growing past 8 MiB.</p>
+    <figure class="race-times">
+      <div>Sequential scans <b>2,086.5 µs</b></div>
+      <div>Three rays <b>41.9 µs</b></div>
+      <figcaption>49.8× faster, saving 2.045 ms for both parts on the same forest. Blood 0.0.25, release, one M5 Max thread. Median of six alternating 31-sample medians per version. Parsing included, file I/O excluded, both answers checked.</figcaption>
+    </figure>
+    <p>The <a href="#run">51.041 µs on the clock</a> is one visit to this forest on the way through all twelve puzzles.</p>
+  </details>
+
+  <h2>A square with three trees</h2>
+  <p>I took the diagonal out of the intersection. My <a href="@src/solver_tests.blood">tests</a> found a failure on the first seed and whittled it down to two trees side by side and a third underneath the left one. A thoroughly convincing square if you never look in the bottom right corner.</p>
+  <p>I could afford to try all 65,536 ways to plant a four-by-four forest. None of them could tell me what happened between bits 63 and 64. For that I needed just four trees again, far enough apart to put a corner on step 64, then on step 65.</p>
+  <p>When I made the <a href="@src/grove/model.blood">original editor</a> with <a href="https://github.com/anomalyco/blood/tree/v0.0.25/pkg/ui">Blood UI</a>, I went back to my pairs. I wanted the four corners in order so I could draw them. Swapping two corners passed every counting test and gave me a bow tie.</p>
+  <p class="coda">Yesterday I needed a <a href="#day-02">robot</a> to tell me I was going the wrong way. Today I needed a pencil.</p>
+</div>

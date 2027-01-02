@@ -14,32 +14,19 @@ Setup and run commands are below.
 
 ## Advent of Blood site
 
-From `2026/`, use Node.js to build the [homepage](site/index.html). With
-the real input in `inputs/day12.txt` and the Blood toolchain below, build
-the [workshop](#open-the-browser-edition) first. Rebuild it after changing
-the Day 12 app. The site packer checks the embedded input and copies the
-existing app. It does not recompile the Blood sources.
+**Read it locally.** The [site](site/index.html) has twelve illustrated essays, an
+[interactive Playroom](site/shared/playroom.mjs) and a [replay](site/player.js)
+of a single measured 896.833 µs pass. Pick a stamp or use a URL such
+as `index.html#day-01`, `index.html#playroom` or `index.html#run`.
+Both editions run from disk without a server.
 
-```sh
-day12/workshop/web/build.sh
-node day12/workshop/web/check.mjs
-node site/build.mjs
-node site/check.mjs
-open .blood/site/public/index.html
-```
+### Reading edition
 
-The two generated files stay local. **`workshop.html` contains the real
-puzzle input in recoverable form.** It loads only when you enter the
-workshop from Day 12. The homepage uses local fonts and needs no server.
-
-Open stamp 12 or append `#day-12` to the page URL to read
-[the first essay](site/day12/essay.html). Its diagrams use the public
-example. Follow the light from step 6 to 7, then compare the two turns
-from the west door. The real workshop opens in a separate tab.
-
-The standalone build includes the essay, both diagrams, the other
-eleven postcards and the timing replay. It needs neither puzzle inputs
-nor a Blood installation and omits the workshop link.
+From `2026/`, use Node.js 22 or newer. No downloads, Blood installation
+or puzzle inputs are required. This produces one file with all twelve
+essays, including the recordings of the train, the editable grove and
+the smaller interactive diagrams. The separate apps and films are replaced
+by source links.
 
 ```sh
 node site/build.mjs --standalone
@@ -47,7 +34,46 @@ node site/check.mjs --standalone
 open .blood/site/standalone/index.html
 ```
 
-See the [original designs and site decisions](SECOND_ADVENT.md#the-combined-homepage).
+### Full local edition
+
+Use the Blood environment below on macOS with FFmpeg, Python 3, Git,
+Node.js 22+ and the real `inputs/day12.txt`. The first
+[preparation](site/prepare.sh) can take a while. It builds the offline
+projects and renders any missing public films. For article-only edits
+repeat just the Node commands.
+
+```sh
+site/prepare.sh
+node day12/workshop/web/check.mjs
+node site/build.mjs
+node site/check.mjs
+open .blood/site/public/index.html
+```
+
+Keep the output directory together. **The workshop page embeds the
+complete Day 12 input in recoverable form.** This is a deliberate
+exception. Days 1–11 use examples, generated fixtures and recordings.
+All generated site files stay out of Git. The directory name `public`
+is a build convention. No deployment is configured.
+
+- To update a movie, rerun `day06/film/run.sh --public` or
+  `day10/relay/run.sh --public`, then `site/films.sh` and rebuild the site.
+  The web copies preserve the frame rates and the airfield soundtrack.
+- To refresh the two public [train recordings](#north-pole-express), run
+  `blood run advent.day01.monitor.main --release -- --record` and copy
+  `.blood/day01/{express,ties}.cast` into `site/day01/`. The build reads
+  the terminal output. [Checks](site/day01/check.mjs) compare every
+  recorded leaderboard to an independent stable ranking.
+- To run the optional [browser checks](site/smoke.mjs), install Chrome and
+  provide `playwright-core` via Node resolution or an absolute path in
+  `PLAYWRIGHT_CORE`. Run `node site/smoke.mjs` after building both editions.
+- Keep each chapter in `site/dayNN/essay.html`. The [chapter builder](site/chapters.mjs)
+  resolves `@src/` links within that puzzle and `@root/` within `2026/`.
+  An excerpt such as `<!-- blood:solver.blood:7-15 -->` quotes inclusive
+  line numbers from the current checkout. Review the text after moving
+  source lines. Local diagrams use `chapter.mjs`, `essay.css` and optional
+  `play.js`. The [original studies](SECOND_ADVENT.md#three-homepage-studies)
+  are still available separately.
 
 ## Setup
 

@@ -1,12 +1,12 @@
 /* Keep a link to every postcard and the run, including with scripts disabled. */
-.page, .sheet:has(.page:target) #home { display:none }
-.page:target { display:block; outline:none; scroll-margin-top:calc(11cqw + 48px) }
+.page, .sheet:has(.page:target, .destination:target) #home { display:none }
+.page:target, .page:has(.destination:target) { display:block; outline:none; scroll-margin-top:calc(11cqw + 48px) }
 .sheet { max-width:1320px }
-.sheet:has(.postcard:target) { --paper:#f3ead5; --ink:#29271f; --accent:#a32724 }
+.sheet:has(.postcard:target, .destination:target) { --paper:#f3ead5; --ink:#29271f; --accent:#a32724 }
 .sheet:has(#run:target) { --paper:#ff4b37; --ink:#161513; --accent:#161513; font-family:Arial,sans-serif }
 /* Match the paper beyond short chapters and on wide displays. */
 body { background:#111211 }
-body:has(.postcard:target) { background:#f3ead5 }
+body:has(.postcard:target, .destination:target) { background:#f3ead5 }
 body:has(#run:target) { background:#ff4b37 }
 a.action:hover, #stamps a:hover, .ticket:hover, #times a:hover { text-decoration:none }
 header a, footer a, .postcard nav a { display:inline-flex; align-items:center; min-height:36px }
@@ -91,4 +91,38 @@ footer { border-top:1px solid var(--hair); padding-top:1.8cqw }
   .postcard .links { margin:6cqw 0 }
   .challenge h1 { font-size:14.5cqw }
   .controls { font-size:clamp(10px,2.85cqw,14px) }
+}
+
+/* The playroom doubles as a set of shortcuts into the chapters. */
+.destination { scroll-margin-top:3cqw }
+#playroom { padding:5.5cqw var(--gutter) }
+#playroom h1 { font-size:11cqw; line-height:1.18; margin:.12em 0 }
+#playroom h1 i { color:var(--accent) }
+#playroom p { font-size:clamp(18px,2.2cqw,30px); line-height:1.45; max-width:54ch; text-wrap:pretty }
+#playroom ul { margin:5cqw 0 0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(3,1fr); gap:3cqw 2.35cqw }
+#playroom li { display:flex; flex-direction:column; justify-content:space-between; border-bottom:1px solid var(--hair) }
+#playroom li > a { display:block }
+#playroom li > a:hover { text-decoration:none; color:#ff7976 }
+#playroom svg { display:block; width:100%; margin-bottom:1.4cqw }
+#playroom strong { font:700 clamp(18px,2.25cqw,32px)/1.1 Fraunces,serif; letter-spacing:-.04em }
+#playroom li div { display:flex; justify-content:space-between; align-items:center; font:600 clamp(11px,1.15cqw,15px)/1 var(--mono); text-transform:uppercase; letter-spacing:.07em; margin-top:.4em }
+#playroom li span { color:#ff7976 }
+#playroom li div a { display:inline-block; padding:1em .15em 1em 1em }
+#playroom .credits { margin:4cqw 0 0; color:#cfc0a7; font-size:clamp(15px,1.65cqw,22px); max-width:69ch }
+#playroom .credits a,.run-story a { text-decoration:underline; text-underline-offset:.14em }
+.run-story { max-width:58ch; margin:7cqw auto; font-size:clamp(18px,2.12cqw,26px); line-height:1.46; letter-spacing:-.016em }
+.run-story h2 { font:900 clamp(36px,5cqw,64px)/.98 Arial,sans-serif; margin:.7em 0 .4em; letter-spacing:-.06em; text-wrap:balance }
+.run-story p { margin:1em 0 }
+@container (max-width:680px) {
+  #playroom ul { grid-template-columns:repeat(2,1fr); gap:5cqw 3.5cqw }
+  #playroom svg { margin-bottom:2.5cqw }
+  #playroom { padding-block:9cqw }
+  #playroom h1 { font-size:12.8cqw }
+  #playroom .credits { margin-top:7cqw }
+  header { gap:3.2cqw }
+}
+
+#woodcut noscript svg { position:absolute; right:0; bottom:18%; width:60%; z-index:-1; mask-image:linear-gradient(to right,transparent,#000 20%) }
+@container (max-width:540px) {
+  #woodcut noscript svg { width:100%; bottom:8cqw }
 }

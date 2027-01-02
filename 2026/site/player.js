@@ -61,7 +61,7 @@ step.addEventListener('input', () => {
 const homeTitle = document.title;
 function changePage() {
   if (location.hash !== '#run') pause();
-  const title = document.querySelector('.page:target h1');
+  const title = document.getElementById(location.hash.slice(1))?.closest('.page')?.querySelector('h1');
   document.title = title ? title.innerText.replace(/\s+/g, ' ')+' · Advent of Blood' : homeTitle;
 }
 window.addEventListener('hashchange', changePage);

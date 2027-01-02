@@ -1,15 +1,48 @@
-// The second paragraph points readers at a specific part of the implementation.
-export const chapters = [
-  ['direct.blood', 'I kept a second array. The first time a crate arrived, I wrote its ID at the end. Reading the counters in that order kept the first three winners, even when the last crate had the smallest number.'],
-  ['simd.blood', 'Blood let me compare sixteen stops in one go. The trick was to load the same instructions twice, starting one byte further along the second time. Now every stop was sitting right across from its neighbour.'],
-  ['rays.blood', 'The test I liked best was a forest with every tree present. I could count every possible square on paper. Rotating an arbitrary forest would never have told me if I was missing the same squares both ways.'],
-  ['simd.blood', 'Take the pattern r???b. A two-stripe program puts red and blue in the same slot, with a question mark between them. Comparing only consecutive repeats misses the disagreement.'],
-  ['closure.blood', 'One little proof did most of the work. How do you reach seven? Append a three to a two, then divide 23 by three and drop the remainder. Find a smaller starting number for each display and the argument builds itself.'],
-  ['compact.blood', 'The better check started with two adjacent corners. A light equally far from both can sit anywhere along the middle column. Fix the distance as well and only one row survives.'],
-  ['certificate.blood', 'There were 96 ways to vary each coordinate independently. I could pick values for the loose ends and solve the rest of the tree from the leaves inwards. That gave me a way to prove a solution existed.'],
-  ['runs.blood', 'Inside a reversed block, the next letter comes from one place earlier. A whole run of letters can share one square root. Only the boundaries force the search to split.'],
-  ['endpoints.blood', 'Draw a wire from A to B and another from C to D. Join B to C. Now A and D are a pair, and connecting them would shut the loop. Two writes record that fact for the next repair.'],
-  ['anchors.blood', 'I spent a long time deciding how much work to do before the search. Checking every pair of robots saved guesses. Checking only pairs involving the two longest routes gave a cheaper hint, and the same shortest broadcast.'],
-  ['rank.blood', 'Suppose an instruction adds three only to values below seven. Both five and eight can end up at eight. Counting the distinct outputs loses one of those inputs. Counting on either side of the cut keeps both.'],
-  ['journey.blood']
-];
+import { readFileSync, existsSync } from 'node:fs';
+import { experience } from './shared/experiences.mjs';
+
+const sources = ['direct.blood', 'simd.blood', 'rays.blood', 'simd.blood', 'closure.blood', 'compact.blood', 'certificate.blood', 'runs.blood', 'endpoints.blood', 'anchors.blood', 'rank.blood', 'journey.blood'];
+const read = file => readFileSync(file, 'utf8');
+
+// A light print treatment for the constructs used in the quoted code.
+const tokens = /(?<comment>\/\/[^\n]*)|(?<value>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'|\b(?:true|false|\d[\d_]*(?:[iuf]\d+)?)\b)|(?<keyword>@\w+|\b(?:pub|priv|fn|struct|enum|type|impl|let|mut|move|if|else|match|for|in|where|while|loop|continue|break|return|fail|fails|needs|requires|is|const|as)\b)|(?<type>\b(?:[A-Z]\w*|str|bool|[iuf]\d+)\b)/g;
+function highlight(text) {
+  return text.replace(tokens, (token, ...args) => {
+    const groups = args.at(-1);
+    const kind = Object.keys(groups).find(k => groups[k] !== undefined);
+    return `<span class="${kind}">${token}</span>`;
+  });
+}
+
+// Pull every code listing from the same checkout as the applications.
+function listing(folder, file, start, end) {
+  const lines = read('../'+folder+'/'+file).split('\n').slice(start-1, Number(end));
+  if (lines.length !== end-start+1) throw Error('Check lines in '+folder+'/'+file);
+  const indent = Math.min(...lines.filter(line=>line.trim()).map(line=>line.search(/\S/)));
+  const text = lines.map(line=>line.slice(indent)).join('\n')
+    .replaceAll('&','&amp;').replaceAll('<','&lt;');
+  return `<figure class="source"><figcaption><span>Blood</span><a href="@src/${file}#L${start}">${file} · ${start} ↗</a></figcaption><pre><code>${highlight(text)}</code></pre></figure>`;
+}
+
+export async function chapter(day, source, standalone) {
+  const folder = 'day'+day;
+  const module = folder+'/chapter.mjs';
+  const { render } = existsSync(module) ? await import('./'+module) : {};
+  const draft = read(folder+'/essay.html');
+  const body = (render ? render(draft, standalone) : draft)
+    .replace(/<!-- blood:([\w./]+):(\d+)-(\d+) -->/g,
+      (_, file, start, end) => listing(folder, file, start, end))
+    .replace('<!-- experience -->', () => experience(day, standalone))
+    .replaceAll('@src/', source+'/'+folder+'/')
+    .replaceAll('@root/', source+'/')
+    .replace(/<figure class="race-times">([\s\S]+?)<\/figure>/g, (figure, html) => {
+      const [before,after] = Array.from(html.matchAll(/<b>([\d.,]+) /g), m=>Number(m[1].replaceAll(',','')));
+      if (!before || !after) throw Error('Missing times for '+day);
+      return figure.replace('class="race-times"', `class="race-times" style="--ratio:${after/before*100}%"`);
+    });
+  const play = folder+'/play.js';
+  return {
+    body, file:sources[Number(day)-1], css:read(folder+'/essay.css'),
+    script:existsSync(play) ? `(() => {\n${read(play)}\n})();` : ''
+  };
+}

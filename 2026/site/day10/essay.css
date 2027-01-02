@@ -1,0 +1,31 @@
+#day-10 .radio {
+  max-width:38em; background:#102334; color:#effaff; padding:clamp(12px,3cqw,38px);
+  font:600 clamp(13px,1.65cqw,20px)/1.4 var(--mono);
+}
+#day-10 .fields { display:grid; grid-template-columns:1fr 1fr; gap:2.5cqw }
+#day-10 .fields svg { width:100%; display:block }
+#day-10 .radio-label { display:flex; justify-content:space-between; margin-bottom:.6em; color:#ffc365 }
+#day-10 .radio-label span { color:#c5e6f6 }
+#day-10 .vehicle { color:#ff993d }
+#day-10 .vehicle.home { color:#73f5c8 }
+#day-10 .keys { display:grid; grid-template-columns:repeat(4,1fr); margin:1.1em auto 0; gap:.5em }
+#day-10 .keys button { min-height:44px; border:1px solid #b8dcee7f }
+#day-10 .keys button:nth-child(-n+2) { color:#102334; background:#ffca76; border-color:transparent }
+#day-10 .keys button[aria-disabled=true] { opacity:.5; cursor:default }
+#day-10 .keys button[aria-disabled=false]:hover { border-color:white; text-decoration:underline }
+#day-10 .keys button:focus-visible { outline:2px solid white; outline-offset:2px }
+#day-10 .radio figcaption { text-align:center; margin-top:1em; text-wrap:balance }
+#day-10 .estimate { text-align:center; border-block:1px solid var(--hair); padding:1.1em 0; max-width:33em }
+#day-10 .estimate div { font:700 clamp(21px,5cqw,46px)/1.6 Fraunces,serif; letter-spacing:-.03em }
+#day-10 .estimate b { color:var(--accent) }
+#day-10 .timings { max-width:33em }
+#day-10 .timings div { display:grid; grid-template-columns:1fr auto; gap:.4em; font:600 clamp(12px,1.5cqw,16px)/1.45 var(--mono); margin-bottom:1em }
+#day-10 .timings div::after { content:''; grid-column:1/-1; height:.65em; background:var(--ink) }
+#day-10 .timings div + div::after { width:calc(100% * 470.17 / 10549.54); background:var(--accent) }
+#day-10 .timings figcaption { font-weight:400 }
+#day-10 .timings a { text-decoration:underline; text-underline-offset:.15em }
+@container (max-width:520px) {
+  #day-10 .keys { gap:5px; grid-template-columns:1.3fr 1.2fr 1fr 1fr }
+  #day-10 .radio figcaption { min-height:3em }
+  #day-10 .radio-label { font-size:12px }
+}

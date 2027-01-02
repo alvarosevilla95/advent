@@ -1,0 +1,54 @@
+<div class="essay">
+  <p class="lead">How many square roots does it take to read four letters? It depends on where you start reading.</p>
+  <p>I’ll give you <code>abcde</code> for free. Count from one. On step one, take one letter starting at position one, reverse it and stick it on the end. Quite a lot of ceremony for an <i>a</i>.</p>
+  <p>Step two takes two letters starting at position two, <i>bc</i>. Append <i>cb</i>. Step three takes three starting at position three. Now I’ve got <code>abcde a cb edc</code>, with little spaces so I can see my handiwork.</p>
+  <p>On step four, <strong>what’s the first letter I’ll append?</strong> Read the top row from right to left. Then try step five.</p>
+
+  <!-- impressions -->
+
+  <p>The <i>c</i> at 12 came from 7, itself a copy made on step two. I’d started reading my own writing.</p>
+
+  <h2>How much can I borrow?</h2>
+  <p>Part one wanted a password, a few consecutive letters starting at a given position. All <a href="@src/request.blood">ASCII</a>. Blood let me reserve one byte per letter up to the end of the password.</p>
+  <p>I wanted to borrow a slice of the growing word and push its letters back onto the end in reverse order. Blood objected to my holding a view into a vector while changing it. I tried explaining about the reserved space.</p>
+  <!-- blood:solver.blood:13-17 -->
+  <p>We settled on an index. Position <i>2n − 1</i> is index <i>2n − 2</i>. I copy one byte, let go of the vector and then push. The old indices still work. I’d used the same trick on <a href="#day-07">Day 7</a>.</p>
+
+  <h2>A hundred terabytes later</h2>
+  <p>Part two moved the start of the password forward a hundred trillion places. At one byte per letter, I was going to have a little trouble with that reservation.</p>
+  <p>Go back to step four. Position 15 came from position 4. Walk two places left along the bottom and you walk two places <em>right</em> along the top. So position 13 came from 6. And I know exactly where 6 came from. All that ceremony for an <i>a</i>.</p>
+  <p>Put the seed to one side. The blocks end at 1, 3, 6, 10, 15… Each block is one letter longer than the last. After step <i>n</i> I’ve appended <i>n(n + 1)/2</i> letters.</p>
+  <p>To find the block containing appended letter <i>d</i>, I turn that formula round. How many whole blocks fit in the <i>d − 1</i> letters <em>before</em> it?</p>
+  <!-- blood:part_two.blood:7-11 -->
+  <p>There’s my square root. Blood’s <code>isqrt</code> rounds down to a whole number. Take position 15 again. Subtract the five seed letters and <i>d</i> is 10. The square root of 73 rounds down to 8. Subtract one, divide by two, discard the half. Three blocks finished. I’m still in step four, just.</p>
+
+  <details>
+    <summary>Would an ordinary square root do?</summary>
+    <p>I kept <a href="@src/part_two_tests.blood">two neighbours</a> as a souvenir. Appended letter 9,007,199,321,849,856 ends step 134,217,728. The very next letter starts a new step. In double precision those two positions round to the same number.</p>
+    <p>The question mark passes an overflow back to the caller. I also <a href="@src/runs.blood">check the far end</a> in case a password straddles the limit.</p>
+  </details>
+
+  <h2>Take a neighbour along</h2>
+  <p>I first did that calculation for every letter. But positions 12 through 15 all belong to step four. One square root buys me the whole row of sources, 7, 6, 5, 4. Two more get 7 and 6 home. Three square roots for four letters. Move along and ask for 13 through 17. I get 6, 5, 4 and then, quite abruptly, 9, 8.</p>
+  <p>Pick the first <i>a</i> in <strong>Follow the fold</strong>. The next letter starts out travelling with it. Will they stay together all the way home? Then try Part 1 and Part 2. Which password stays together longer?</p>
+
+  <!-- experience -->
+
+  <p>The <i>a</i> has to go from 6 to 1. Its neighbour lands on 5, already in the seed. In the public example, the near password starts at 60, the very last letter of step ten. It splits immediately. Move a hundred trillion places along and the first letter jumps straight back to 26,534,397. All eight make the first <em>three</em> jumps together.</p>
+  <!-- blood:runs.blood:41-46 -->
+  <p>My favourite character here is the exclamation mark. Every time I go down a level I flip direction. The <a href="@src/trace/main.blood">recorder</a> passes in a function to save each group. Blood turns the records into JSON for the page. The benchmark passes in a counter. To get the passwords I pass in a function that does absolutely nothing.</p>
+
+  <details>
+    <summary>What if I forget which way I’m going?</summary>
+    <p>I changed <code>step - tail</code> to <code>step</code>. Now a backwards walk can fall off the left edge of a block. I <a href="@src/runs_tests.blood">generated passwords</a> guaranteed to straddle a boundary and checked them against whole reversed blocks nearby and single letters far away. The first case caught me. I also check the groups themselves. Doing a square root for every letter would pass all the spelling tests.</p>
+    <p>Two Blood mutation tools, <a href="https://github.com/JRH89/lancet">Lancet</a> and <a href="https://github.com/drj613/pathogen">Pathogen</a>, found a different blind spot. I could switch off the parser’s label check and my test still passed. Swapping two labels of different lengths spoiled the numbers that followed them. Changing <code>Seed</code> to <code>Sled</code> <a href="@src/MUTATIONS.md">left everything else intact</a>.</p>
+  </details>
+
+  <details>
+    <summary>The second pass &nbsp;·&nbsp; How much did the letters share?</summary>
+    <p>On my input, 12 lookups replaced a 1,359-byte prefix. The far password took 16 lookups instead of 91. I spend a stack frame per level and lose some of the saving each time a group splits. Both 16-letter strings fit inside Blood’s <code>str</code> on this build. The one heap allocation went away.</p>
+    <p>Together the originals took <strong>873.79 ns</strong>. Grouping both passwords took <strong>268.30 ns</strong>, 3.26× faster. I alternated six 31-sample release runs per version on one M5 Max thread with Blood 0.0.25 and took the median of each set of medians. The <a href="@src/bench.blood">timer</a> includes parsing and checking both passwords with the input in memory. The 542 ns in the <a href="#run">replay</a> came from one pass through all twelve days.</p>
+  </details>
+
+  <p class="coda">I started with a ceremony for one <i>a</i>. Now I can pick a letter a hundred trillion places away and watch it come home.</p>
+</div>

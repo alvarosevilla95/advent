@@ -1,0 +1,100 @@
+<div class="essay">
+  <p class="lead">If I switched on all four corners of an airfield and let the light travel one wire a second, which lamp would be the last to come on?</p>
+  <p>I had a wiring diagram. That’s generous. I had a list of numbers telling me which lamps shared a wire. They formed a square with an odd number of lamps on each side, wired to their neighbours up, down, left and right.</p>
+  <p>I needed the number painted on the lamp in the middle.</p>
+  <p>Only the four corners have two wires each. I put them in a queue. Take the first lamp out, switch on its dark neighbours, put those at the back. A breadth-first search, with four places to start.</p>
+  <p>On my 41 × 41 square the nearest corner is at most 20 steps across and 20 steps up or down. Only one lamp needs all 40. I could just <a href="@src/solver.blood">read the last number out of the queue</a>.</p>
+
+  <h2>Two clocks on the same wire</h2>
+  <p>Then I had to tell a pilot where to find light 2026. I was given the coordinates of lights 1, 2 and 3. I didn’t even know which way up I’d drawn the airfield.</p>
+  <p>I called one corner top left and one of the two nearest corners top right. This time I sent their waves <em>separately</em> and recorded both arrival times at every lamp.</p>
+  <p>Try a smaller field. I’ve picked a lamp where the waves arrive together. <strong>How many others can you find?</strong> Tap any lamp or move the two sliders.</p>
+
+  <figure class="field">
+    <svg viewBox="-21 -21 294 294" aria-hidden="true">
+      <defs>
+        <pattern id="d06-wire" width="42" height="42" patternUnits="userSpaceOnUse">
+          <path d="M42 0H0V42" stroke="#7299ad" stroke-width="1.7" fill="none"/>
+        </pattern>
+        <pattern id="d06-lamps" x="-21" y="-21" width="42" height="42" patternUnits="userSpaceOnUse">
+          <circle cx="21" cy="21" r="4" fill="#ffeecc"/>
+        </pattern>
+      </defs>
+      <rect width="252" height="252" fill="url(#d06-wire)" stroke="#7299ad"/>
+      <g fill="none" stroke-width="4">
+        <path id="d06-left" d="M0 0V42H126" stroke="#73e7ff"/>
+        <path id="d06-right" d="M252 0V42H126" stroke="#ffa74f"/>
+      </g>
+      <rect x="-21" y="-21" width="294" height="294" fill="url(#d06-lamps)"/>
+      <circle r="8" fill="#73e7ff"/>
+      <circle cx="252" r="8" fill="#ffa74f"/>
+      <g id="d06-spot" transform="translate(126 42)" stroke="#fff4dd" fill="#152738">
+        <circle r="13"/>
+        <path d="M0 -9L2 -2L9 0L2 2L0 9L-2 2L-9 0L-2 -2Z" fill="#fff4dd"/>
+      </g>
+    </svg>
+    <div>
+      <div class="arrivals"><span>Top left</span><b>4 s</b></div>
+      <div class="arrivals"><span>Top right</span><b>4 s</b></div>
+      <label>Column <input type="range" min="0" max="6" value="3" disabled id="d06-x"></label>
+      <label>Row <input type="range" min="0" max="6" value="1" disabled id="d06-y"></label>
+    </div>
+    <figcaption aria-live="polite">Lamp (3, 1) · Both arrive in 4 seconds.</figcaption>
+  </figure>
+
+  <p>Six others. Seven lamps tie in all. Go down one row and both clocks gain a second. Go right one column and one gains a second while the other loses one.</p>
+  <p>Back on the big field, the left clock reads <code>x + y</code> and the right one reads <code>40 − x + y</code>. Subtract and the row disappears. That gives me the column. Now I can read the row off either clock.</p>
+  <p>Equal times put me in the middle column. Equal times of <strong>40 seconds</strong> put me in the middle row too. Which search can I delete?</p>
+  <p>The entire four-corner search. I was so fond of those waves that I kept them in the film.</p>
+
+  <p>I tried all eight ways to <a href="@src/geometry.blood">turn or flip the square</a>. I slid the field until light 1 lined up with its known position. Only one arrangement put 2 and 3 on their marks too. I applied the same moves to 2026.</p>
+
+  <details>
+    <summary>My tests let me delete every rotation, too</summary>
+    <p>I turned a point, undid the turn and checked I got the point back. I replaced every turn with “do nothing”. A thousand round trips passed.</p>
+    <p>I needed a destination I’d worked out on paper. With the vertical axis pointing down, a clockwise quarter turn takes (2, 5) to (−5, 2). My <a href="@src/part_two_tests.blood">new test</a> checks all eight destinations.</p>
+    <p>I also broke the centre check by accepting any tie. Seed 3 caught it once I’d taught my <a href="@src/solver_tests.blood">grid generator</a> to make small labels. Billion-sized labels sent every test straight to the fallback.</p>
+  </details>
+
+  <h2>Who lines up the first byte?</h2>
+  <p>Here’s how I first stored a lamp’s neighbours in Blood.</p>
+  <!-- blood:solver.blood:6-10 -->
+  <p>Four four-byte integers and a byte. Seventeen. On my Mac a <code>Light</code> took up twenty bytes. I knew the word “padding”. I was considerably less sure who was doing it.</p>
+  <figure class="stride">
+    <div aria-hidden="true">
+      <span>0</span><span>1</span><span>2</span><span>3</span><b>4</b><i></i><span>0</span>
+    </div>
+    <label><input type="checkbox"> Take out the padding</label>
+    <figcaption>Four neighbour slots, a count of 4 and the next lamp’s first slot. Each tick marks four bytes.</figcaption>
+  </figure>
+  <p>Take out those last three bytes and the next lamp starts one byte past a multiple of four. The compiler lays out the fields and rounds the stride up to twenty. That keeps every neighbour aligned <em>provided someone lines up the first one</em>.</p>
+  <p>In my map, that someone was the <a href="https://github.com/anomalyco/blood/blob/427981f4d5a53da52eaa1f70b75170bd23c2de46/std/rt/buf.blood#L3067-L3091">allocator</a>. I borrowed the buffer with <code>values_view()</code> and followed one read all the way to the ARM instructions. Lamp index 2, slot 3. Multiply 2 by 20 and add the base address. Load a word another 3 × 4 bytes along. There was my neighbour, exactly 52 bytes in.</p>
+
+  <details>
+    <summary>How far down did I get?</summary>
+    <p>I gave LLVM a typed read promising four-byte alignment and a read from a byte buffer promising only one. I got the same ordinary load on this Mac.</p>
+    <p>Somewhere along the way I reserved 256 MiB of virtual memory and went round touching one byte every 16 KiB. That’s just 16,384 bytes touched. The entire mapping became resident, a page at a time.</p>
+    <p>Then I set two threads incrementing <a href="@src/sharing/main.blood">separate atomic counters</a> half a million times each. Side by side they took about as long as fighting over one counter. Put padding between them and the median fell from 5.47 ms to 0.81 ms. The cores had been passing ownership of the same chunk of memory back and forth. It’s called false sharing.</p>
+    <p>Sliding an adjacent pair along the buffer turned up a contention boundary every 64 bytes. macOS reported a cache line of 128. I’ve kept the <a href="@root/LEARNING.md">experiment notes</a>. I still have questions.</p>
+  </details>
+
+  <details>
+    <summary>What I ended up paying per lamp</summary>
+    <p>Labels from 1 to 2047 double as array indices. Four <code>u16</code> neighbours take eight bytes. Counts get their own byte array. No padding. I pay for holes between labels, and all six arrays take 32 KiB on the stack.</p>
+    <p>I check that every position is occupied exactly once and wires join neighbours. A failed check, oversized labels or an actual lamp numbered zero send me back to the original map. Zero already stands for a missing wire.</p>
+    <!-- blood:compact.blood:147-149 -->
+    <figure class="race-times">
+      <div>Map and three searches <b>48.73 µs</b></div>
+      <div>Arrays and two searches <b>23.12 µs</b></div>
+      <figcaption>Both parts on my input, parsing included, file I/O excluded. Blood 0.0.25 in release on one M5 Max thread. Median of six 31-sample medians per version, alternating order.</figcaption>
+    </figure>
+    <p>That saved 25.61 µs, a 2.11× speedup, and all 65 heap allocations. The 34.375 µs on <a href="#run">the clock</a> came from a separate pass through all twelve days.</p>
+  </details>
+
+  <h2>Christmas Eve, cleared to land</h2>
+  <p>I made a <a href="@src/demo.blood">fresh airfield</a> for this cut. Watch the four waves meet at light 25. When the two colours sweep in, look for light 2026 at (5, 25). Rotate it clockwise a quarter turn to (−25, 5) and slide the field 49 across and 7 down. The pilot gets (24, 12).</p>
+  <!-- experience -->
+  <p>I borrowed the film setup from <a href="https://github.com/anomalyco/bloodshot/blob/96c4383426c12df3f2dc7ea21c915391206dfa78/src/examples/flagship/copper_relay.blood">Copper Relay</a> in <a href="https://github.com/anomalyco/bloodshot/tree/96c4383426c12df3f2dc7ea21c915391206dfa78">Bloodshot</a>. The little control tower and the <a href="@src/film/sound.blood.in">synthesizer</a> share a 22-second clock. The solver knows where the lamps belong before the first frame. A system of <a href="@src/film/springs.blood.in">springs</a> pulls them there.</p>
+  <p>I saved the first six and a half seconds of spring positions at 120 samples a second. Then I asked Bloodshot for three frames in reverse order. All three pictures came back byte for byte identical to the originals.</p>
+  <p class="coda">I’d finally found a use for being able to run time backwards. By <a href="#day-12">Day 12</a> I’d want to skip a few trillion steps forwards, too.</p>
+</div>

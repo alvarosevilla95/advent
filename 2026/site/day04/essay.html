@@ -1,0 +1,59 @@
+<div class="essay">
+  <p class="lead">How much does a line break cost? I’ve got two labels to print for a ship at the pier. I can save half the instructions by putting a line break between them.</p>
+  <p>Most of the ink’s rubbed off. I can still make out red at one end and blue at the other. Each question mark takes up one stripe.</p>
+  <figure class="labels">
+    <div role="img" aria-label="First label, red and two unknowns"><b>r</b><b>?</b><b>?</b></div>
+    <div role="img" aria-label="Second label, three unknowns and blue"><b>?</b><b>?</b><b>?</b><b>b</b></div>
+    <figcaption>North Pole Port &nbsp; / &nbsp; 2 labels &nbsp; · &nbsp; 7 stripes</figcaption>
+  </figure>
+  <p>The printer takes a list of colours. It prints one stripe per instruction, then repeats the list. I can stop it whenever I like, even halfway through a repeat.</p>
+  <p>Part one asked for the sum of the shortest program lengths. Give the first label a single instruction, red, and let it run three times. Give the second one blue and let it run four times. That costs me two.</p>
+  <p>In part two I had to take out all the line breaks and print the whole thing in one go. Try it on <code>r?????b</code>. If I alternate red and blue, <strong>what colour comes out last?</strong></p>
+
+  <h2>The two ends of the strip</h2>
+  <p>The repair desk opens on length two. Look down the first column of the inspector. Then try the crossed-out 3 and 6. Why do I keep getting exactly the same complaint?</p>
+  <!-- experience -->
+  <p>Red and blue are six places apart. If my program repeats every two stripes, the printer goes round three times and lands back on the red instruction. It has to print red again. The two missing stripes in that column can hide the disagreement for a while.</p>
+  <p>Any length that divides six puts the two ends in the same column. There go 1, 2, 3 and 6. Four works. The last stripe lands in column three, which I can safely paint blue. The desk fills the spare columns with red, so the program is <code>rrbr</code>. One full turn and another three instructions give me <code>rrbrrrb</code>.</p>
+  <p>Try <code>o??v???y</code> at length four. This time the orange stripe is innocent. The argument is between violet at 4 and yellow at 8.</p>
+
+  <h2>One byte of memory</h2>
+  <p>I started with a table, one entry for each instruction. Then I tried reading down one column at a time.</p>
+  <!-- blood:solver.blood:33-49 -->
+  <p>That little <code>expected</code> byte lives for one trip down the column. A question mark leaves it alone. That’s how I still remember the red when I finally get to blue.</p>
+  <p>Blood let me keep both versions behind a <a href="@src/solver.blood">trait</a>. I could pick which one to use at compile time and ask them both about every possible length in a test. I also gave the column walk a budget of zero heap allocations. Switching back to the table tripped the <a href="@src/solver_tests.blood">budget check</a>.</p>
+
+  <details>
+    <summary>What if I always return one?</summary>
+    <p>That ridiculous solver passed two of my checks. Hiding a stripe never made the answer go up, and the answer never exceeded the length of the program I’d used to make the strip. Could I generate a barcode whose exact cost I already knew?</p>
+    <p>Write <code>ggrv</code>. The last colour, violet, occurs only once. Every shorter program would make that last stripe share an instruction with an earlier one. Now repeat the program and damage as much of the tail as you like. As long as that first copy survives, the answer is four.</p>
+    <p>I taught Blood’s <code>std.Draw</code> to make examples like this. It whittled the failure down to two stripes, <code>or</code>. The desk’s Shuffle button uses the same idea.</p>
+  </details>
+
+  <h2>Cross them all out at once</h2>
+  <p>When I came back for the <a href="#run">millisecond run</a>, I knew my individual rows were at most eight stripes wide. All those crossed-out buttons would fit in one byte too. I gave length one the rightmost bit.</p>
+  <!-- blood:simd.blood:75-85 -->
+  <p>Blood runs that loop at compile time. A gap of six gets the mask <code>00100111</code>. Combine the masks for all the disagreements in a row and look for the first zero from the right. Try adding one to that byte. Four bits change. There’s our answer.</p>
+  <p>The joined strip was 20,000 stripes long. I used Blood’s SIMD operations to check sixteen candidate lengths in parallel, comparing the first 80 stripes with shifted copies. One known mismatch is enough to cross a length out. A match earns a trip through the whole strip.</p>
+
+  <details>
+    <summary>The second pass &nbsp;·&nbsp; Eighty question marks</summary>
+    <p>I put 80 missing stripes in front of a pattern with a unique last colour. Every length sails through the first check. When I deleted the full check, the <a href="@src/simd_tests.blood">test</a> failed on the very first seed.</p>
+    <p>The <a href="@src/simd.blood">fast path</a> needs at least sixteen bytes and a line feed after each short row. The original parser handles other layouts and tells me precisely where the first bad character was.</p>
+    <figure class="race-times">
+      <div>Column walk <b>69.82 µs</b></div>
+      <div>SIMD <b>18.71 µs</b></div>
+      <figcaption>3.73× faster on one M5 Max thread. Blood 0.0.25, release, both parts including parsing, excluding file I/O. Median of six alternating 31-sample medians per version.</figcaption>
+    </figure>
+    <p>That comparison ran Day 4 on its own. The recorded twelve-day pass spent 16.500 µs at the pier.</p>
+  </details>
+
+  <h2>Who ordered this repair?</h2>
+  <p>I’d been itching to try Blood’s HTTP library. So I gave the desk a server.</p>
+  <!-- blood:web/api.blood:25-36 -->
+  <p>From that one declaration Blood generates a router and a client. I could send a scan from one to the other entirely in memory. Then I tried renaming <code>program</code> in the reply. The client and server still agreed perfectly. I’d broken the website.</p>
+  <p>The browser had its own idea of what a repair looked like, written in JavaScript. So a <a href="@src/web/api_tests.blood">second test</a> now opens the raw JSON and looks for the three names the browser reads.</p>
+  <p>For this page I kept the <a href="@src/web/desk.js">JavaScript inspector and synthesizer</a> and did the repair locally too. <a href="#day-05">The next day</a> I’d try writing the browser app in Blood.</p>
+  <p>Pick <code>r?????b</code> again and press Play strip. The colours give you six notes. Every stripe I had to fill in sounds a little softer.</p>
+  <p class="coda">My favourite part of the desk is the <a href="@src/web/harbor.js">little ship</a>. Look at the containers on deck. There’s my four-instruction program, all packed and ready to go.</p>
+</div>

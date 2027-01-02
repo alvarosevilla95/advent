@@ -1,0 +1,31 @@
+#day-09 .splice, #day-09 .paper-panel {
+  max-width:30em; text-align:center; padding:1.15em; background:#102321; color:#fff0d4;
+}
+#day-09 .switches {
+  display:flex; gap:6px; justify-content:center; font:600 clamp(12px,1.65cqw,16px)/1.3 var(--mono);
+}
+#day-09 .switches label { position:relative; flex:1; max-width:9em }
+#day-09 .switches input { position:absolute; width:100%; height:100%; inset:0; margin:0; opacity:0; cursor:pointer }
+#day-09 .switches span { display:grid; place-items:center; min-height:44px; border:1px solid #70928a }
+#day-09 .switches input:checked + span { background:#ffe6bf; color:#102321 }
+#day-09 .switches input:focus-visible + span { outline:2px solid #7cffd3; outline-offset:2px }
+#day-09 .switches label:hover span { border-color:#fff0d4 }
+#day-09 .splice svg { display:block; width:min(100%,21em); margin:.8em auto; font:700 38px var(--mono) }
+#day-09 .splice .bend, #day-09 .splice .line,
+#day-09 .splice:has([value="bend"]:checked) .open,
+#day-09 .splice:has([value="line"]:checked) .open { display:none }
+#day-09 .splice:has([value="bend"]:checked) .bend,
+#day-09 .splice:has([value="line"]:checked) .line { display:inline }
+#day-09 .splice figcaption, #day-09 .paper-panel figcaption { text-wrap:balance }
+#day-09 .splice figcaption { min-height:2.9em; display:grid; place-items:center }
+#day-09 .paper-panel { display:grid; grid-template-columns:1fr 1fr; gap:1em; max-width:none }
+#day-09 .paper-panel b { font:600 clamp(13px,1.65cqw,17px)/1 var(--mono); text-transform:uppercase; letter-spacing:.12em }
+#day-09 .paper-panel svg { display:block; width:100%; margin-top:.6em }
+#day-09 .paper-panel div:first-child { color:#ffad67 }
+#day-09 .paper-panel div + div { color:#7cffd3 }
+#day-09 .paper-panel figcaption { grid-column:1/-1 }
+@container (max-width:630px) {
+  #day-09 .paper-panel { grid-template-columns:1fr }
+  #day-09 .splice, #day-09 .paper-panel { padding:.8em }
+  #day-09 .switches label:last-child { flex:1.2 }
+}

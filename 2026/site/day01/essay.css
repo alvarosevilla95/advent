@@ -1,0 +1,49 @@
+#day-01 .express {
+  background:#101317; color:#e1e4e9; padding:3cqw;
+  font:500 clamp(12px,1.8cqw,20px)/1.4 var(--mono);
+  --mint:#76debe; --gold:#ffbe76;
+}
+#day-01 .manifest, #day-01 .ranking > div:last-child, #day-01 .transport {
+  display:flex; justify-content:space-between; align-items:center; gap:1em;
+}
+#day-01 .manifest b, #day-01 .ranking > b { color:var(--signal,var(--mint)); text-transform:uppercase }
+#day-01 .express svg { display:block; width:100%; margin:1.2em 0 }
+#day-01 .boards { display:grid; grid-template-columns:1fr 1fr; gap:2cqw }
+#day-01 .ranking { padding:1em; --signal:var(--mint); border:1px solid var(--signal); border-radius:6px }
+#day-01 .ranking + .ranking { --signal:var(--gold) }
+#day-01 .ranking > b { display:block; letter-spacing:.07em; margin-bottom:.7em }
+#day-01 .entry { display:grid; grid-template-columns:5ch 1fr 2ch; align-items:center; gap:.45em; padding-block:.13em }
+#day-01 .entry :last-child { text-align:right }
+#day-01 .entry i { background:var(--signal); height:1em }
+#day-01 .latest :first-child, #day-01 .ranking div b { color:var(--signal) }
+#day-01 .ranking > div:last-child { margin-top:1em; padding-top:.7em; border-top:1px solid #465163 }
+#day-01 .transport { margin-top:1.6em; font-size:clamp(12px,1.6cqw,17px) }
+#day-01 .transport button { border:1px solid var(--mint); min-height:44px; padding:.5em .8em; font-weight:bold }
+#day-01 .transport .play { background:var(--mint); color:#101317 }
+#day-01 .transport button:hover { background:var(--gold); color:#101317; border-color:var(--gold) }
+#day-01 .transport input { flex:1; height:38px; min-width:0; accent-color:var(--mint); cursor:pointer }
+#day-01 .transport :focus-visible { outline:2px solid var(--gold); outline-offset:3px }
+#day-01 .express figcaption { margin-top:1em; color:#bfc6d0; text-align:center }
+#day-01 .slip { border-block:1px solid var(--hair); padding:1em 0; display:grid; gap:.7em; font:600 clamp(12px,1.8cqw,19px)/1.4 var(--mono) }
+#day-01 .slip div { display:grid; grid-template-columns:10em repeat(4,1fr); align-items:center; gap:.4em }
+#day-01 .slip b { border:1px solid var(--hair); padding:.6em 0; text-align:center }
+#day-01 .slip b:last-child { border-style:dashed; color:var(--accent); text-decoration:line-through }
+#day-01 .slip figcaption { text-align:center; font-weight:400 }
+@container (max-width:540px) {
+  #day-01 .express { padding:4cqw; font-size:clamp(11px,3.25cqw,16px) }
+  #day-01 .ranking { padding:.65em }
+  #day-01 .entry { grid-template-columns:4ch 1fr 1ch }
+  #day-01 .ranking > div:last-child { flex-wrap:wrap; gap:0 .6em }
+  #day-01 .ranking > div:last-child b { width:100% }
+  #day-01 .transport { display:grid; grid-template-columns:1fr 1fr; gap:.6em }
+  #day-01 .transport input { grid-row:1; grid-column:1/-1; width:100%; margin:0 }
+  #day-01 .transport button { padding:.3em }
+  #day-01 .slip div { grid-template-columns:repeat(4,1fr) }
+  #day-01 .slip span { grid-column:1/-1 }
+}
+#day-01 .freight-times { display:grid; grid-template-columns:1fr 1fr; gap:1em 2em; border-block:1px solid var(--hair); padding:1.4em 0; font:500 clamp(12px,1.6cqw,18px)/1.4 var(--mono) }
+#day-01 .freight-times span { display:block; margin:1em 0 .3em }
+#day-01 .freight-times i { display:block; height:.72em; background:var(--ink) }
+#day-01 .freight-times i:last-child { background:var(--accent) }
+#day-01 .freight-times figcaption { grid-column:1/-1; font-weight:400 }
+@container (max-width:500px) { #day-01 .freight-times { grid-template-columns:1fr } }

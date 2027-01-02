@@ -65,7 +65,7 @@
   <h2>Go straight to step 500 trillion</h2>
   <p>Here’s what I’d thrown away. Those three copies of T in the sum could change places with any of the turns and the arithmetic would still work. Try drawing the resulting walk.</p>
   <p>For the workshop I kept a second version of the route. Every time the light enters a room, I need to know which copy it’s in, which crossing to follow, which way round to walk it and where this visit ends.</p>
-  <!-- visit -->
+  <!-- blood:journey.blood:6-12 -->
   <p>In Blood, <code>@derive(Copy)</code> lets me copy this little record by value. The <code>route</code> field is an index into a shared table, so copying a visit costs the same whether the walk inside it takes six steps or six trillion. All three west-to-east visits to T can point to the same little walk. I can even reuse it from east to west by reading it backwards.</p>
   <p>The field I like best is <code>end</code>. For the seven visits above I store <strong>7, 14, 19, 24, 29, 34, 41</strong>. Each number is the first step <i>outside</i> that visit. To find step 7 I want the first number strictly greater than 7. That’s 14, so I’m in the second T. Subtract the previous end and I’m at local step zero.</p>
   <p>That’s the whole trick behind the slider. A binary search finds the visit. Subtract its start, reverse the offset if needed, and ask the same question inside that room. Nine descents later I’m looking at a tile on a floor small enough to hold in my hand.</p>
@@ -74,7 +74,7 @@
   <details>
     <summary>What happens if I drop the equals sign?</summary>
     <p>Here’s the decision in the middle of the binary search.</p>
-    <!-- comparison -->
+    <!-- blood:journey.blood:158-158 -->
     <p>Change <code>&lt;=</code> to <code>&lt;</code>. At step 7 the search now picks the first T and asks for tile 7 in a seven-tile walk. The last valid index is 6.</p>
     <p>The <a href="@src/journey_tests.blood">boundary test</a> asks for every end and the step immediately before it. On small maps I also expand the whole floor and check each move. The destination must be open, and the light must move exactly one tile.</p>
     <p>I also tried making horizontal door crossings free in the distance solver. Walking the expanded floor tile by tile caught that mistake on seed 2. That’s why I kept the <a href="@src/solver_tests.blood">tile search</a> around.</p>

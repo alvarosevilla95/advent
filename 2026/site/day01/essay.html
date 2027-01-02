@@ -1,0 +1,70 @@
+<div class="essay">
+  <p class="lead">I came to the shed to count things. By the time I left, I had a railway timetable, a tiny steam engine and a fairly strong opinion about the equals sign.</p>
+  <p>Every container on the train carries a number. For my first star I had to find the three most frequent numbers and multiply them together. For the second, I needed the three least frequent numbers that actually appeared.</p>
+  <p>Here’s a train I packed myself. The scanner has seen <strong>951, 122, 723</strong>, in that order. There’s one container left. It says <strong>405</strong>.</p>
+  <p>There are only three places on each board. Which board do you think 405 gets onto?</p>
+  <!-- ties -->
+  <p>Neither. The train moves, the products appear and every name stays put. When two IDs have the same count, the one I saw first wins. On this train the three most common IDs are also the three least common.</p>
+  <p>That little rule was so easy to satisfy in my first solution that I managed to forget where I’d put it.</p>
+
+  <h2>My first few lines of Blood</h2>
+  <p>I started with a map from ID to count. Here’s the whole job of reading the shipment.</p>
+  <!-- blood:solver.blood:7-15 -->
+  <p>I remember reading that signature in two passes. What do I get if everything goes well? A map. What can go wrong? A line might be malformed, or a perfectly good number might be too big to fit in 64 bits. Both answers are there before the opening brace.</p>
+  <p><code>lines_views</code> lets me look at each line through a window into the original string. The little <code>?</code> sends a parsing failure back to the caller. Once I have a number, I let the map do the bookkeeping.</p>
+  <!-- blood:solver.blood:3-5 -->
+  <p>I give it two tiny functions. For a new ID, start at one. For a familiar one, lend me the counter so I can add one. When I’m done, I can throw away the entire shipment. The map owns everything I need for both stars.</p>
+  <p>Including, as it turns out, a small piece of history.</p>
+
+  <h2>The missing passenger</h2>
+  <p>I came back to the shed after the last puzzle with a new problem. Could I run the whole Advent on one thread in less than a millisecond?</p>
+  <p>Every ID on my real shipment was exactly three digits. I could set out a thousand counters, numbered 000 to 999, and go straight to the right one. For 405, read a four, a zero and a five. Four hundreds plus five. Increment counter 405.</p>
+  <p>Now imagine walking along the counters from left to right and writing down every ID you find. Try it on our little train.</p>
+  <figure class="slip">
+    <div><span>First seen</span><b>951</b><b>122</b><b>723</b><b>405</b></div>
+    <div><span>Counter order</span><b>122</b><b>405</b><b>723</b><b>951</b></div>
+    <figcaption>Four correct counts. Two different sets of winners.</figcaption>
+  </figure>
+  <p>There goes 951. Blood’s map had been giving me the keys in insertion order. The array gave me an excellent answer to “how many?” and absolutely no way to answer “who came first?”</p>
+  <p>I nearly started writing an arrival time beside each counter. Then I noticed I already knew the one moment I had to write anything down.</p>
+  <!-- blood:direct.blood:26-30 -->
+  <p>Zero means I’ve never seen this number. Just before that stops being true, I append it to a second array. Now I have a guest list. I can walk it once and feed both boards.</p>
+  <!-- blood:direct.blood:38-39 -->
+  <p>Each pair holds the ID first and the count second. The <code>.1</code> picks the count. A newcomer has to beat the person in front to move up. A tie leaves them standing exactly where they are.</p>
+
+  <details>
+    <summary>What if I sneak an equals sign in?</summary>
+    <p>I changed the first <code>&gt;</code> to <code>&gt;=</code>. Now every equally popular arrival can elbow past its predecessors. The most-common board ends up with 405, 723 and 122. The least-common board still starts with 951.</p>
+    <p>Every container is accounted for. Even a test that adds all the counters and checks the total is quite happy. My other tests had a more embarrassing problem. They were calling the old map directly.</p>
+    <p>So I made Blood generate shipments full of ties and <a href="@src/direct_tests.blood">require the array version to give an answer</a> before comparing it with the map. The broken comparison failed on seed zero. That extra check matters because the official example uses two-digit numbers. The fast path politely declines the entire example.</p>
+  </details>
+
+  <h2>A very expensive short train</h2>
+  <p>On 2,012 rows, the map took <strong>14.65 µs</strong> for both stars. The two arrays took <strong>3.03 µs</strong>. I’d made the solver nearly five times faster. Naturally I tried it on the four containers you just scanned.</p>
+  <p>The map won.</p>
+  <figure class="freight-times">
+    <div><b>2,012 containers</b><span>Map · 14.65 µs</span><i></i><span>Arrays · 3.03 µs</span><i style="width:20.68%"></i></div>
+    <div><b>Four containers</b><span>Map · 117.1 ns</span><i style="width:88.85%"></i><span>Arrays · 131.8 ns</span><i></i></div>
+    <figcaption>Each train has its own scale. Parsing and both parts included, file I/O excluded.</figcaption>
+  </figure>
+  <p>I’d been so pleased about getting rid of heap allocations that I hadn’t stopped to ask what those two rows of zeroes cost. The assembly had two calls to <code>bzero</code>, each clearing 8,000 bytes. My little train was sixteen bytes long.</p>
+  <details>
+    <summary>Could I make the counters smaller?</summary>
+    <p>Every ID fits into 16 bits. A count might not. Narrowing both arrays and sending very long shipments back to the map got the short train down to 39.8 ns. On the long train it still took 3.03 µs. I kept the simpler 64-bit version.</p>
+    <p>I measured six 31-sample release runs per version on one M5 Max thread with Blood 0.0.25, rotating the order and taking the median of the medians. The <a href="@root/SECOND_ADVENT.md#day-1--dusty-shed">experiment log</a> includes the intermediate versions. The <a href="#run">Advent replay</a> shows one different run through all twelve days.</p>
+  </details>
+
+  <h2>One last train</h2>
+  <p>Here’s the actual puzzle example, paused after the thirteenth scan. There are six different IDs. Six places on the two boards. And somehow <strong>76 is on both</strong>.</p>
+  <p>Who’s missing this time?</p>
+  <!-- express -->
+  <p>It’s 78. Both 76 and 78 have turned up twice. Earlier arrivals win ties on <i>both</i> boards, so 76 gets the last place twice. I love that you can see that happen before the train has even stopped.</p>
+  <p>The little engine came out of my first detour into <a href="https://github.com/anomalyco/blood/tree/v0.0.25/pkg/tui">Blood’s terminal UI library</a>. These replays read the output of the <a href="@src/monitor/record.blood">real terminal renderer</a>. I gave it a clock I could move by hand.</p>
+  <details>
+    <summary>Why did I draw the same frame twice?</summary>
+    <p>The terminal can ask for a second draw to settle the layout. If drawing the train also scanned a container, resizing the window could change the inventory.</p>
+    <!-- blood:monitor/monitor_tests.blood:13-17 -->
+    <p>I advanced the clock by 700 milliseconds. That’s two containers at 350 milliseconds each. Both carry 57. I drew the screen twice without advancing time and checked that I still had two. In a separate warm redraw test the renderer allocated nothing on the heap and sent zero bytes to the terminal.</p>
+  </details>
+  <p class="coda">I’d spent the day finding the smallest scrap of order worth keeping. Tomorrow I’d meet a robot that could throw almost all of it away.</p>
+</div>

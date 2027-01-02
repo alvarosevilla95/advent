@@ -1,0 +1,12 @@
+#day-11 .instruction, #day-11 .inventory {
+  max-width:30em; text-align:center; padding:1.1em 0; border-block:1px solid var(--hair);
+}
+#day-11 .instruction code { color:var(--accent); font:bold clamp(15px,3cqw,31px)/1.4 var(--mono) }
+#day-11 .inventory svg { display:block; width:min(100%,26em); margin:auto; text-anchor:middle }
+#day-11 .inventory text { font:700 18px var(--mono) }
+#day-11 .inventory .tags text { font:700 11px var(--mono); fill:currentColor; letter-spacing:.15em }
+#day-11 .instruction figcaption, #day-11 .inventory figcaption { margin-top:.75em }
+#day-11 .receipt { font:600 clamp(12px,1.5cqw,16px)/1.5 var(--mono) }
+#day-11 .receipt div { display:flex; justify-content:space-between; align-items:baseline; gap:.5em; border-top:1px dashed var(--hair); padding:.7em 0 }
+#day-11 .receipt b { white-space:nowrap; color:var(--accent) }
+#day-11 .receipt figcaption { font-weight:400; margin-top:.65em }

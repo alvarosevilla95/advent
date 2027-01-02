@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#111211">
 <meta name="description" content="Twelve days of Advent of Code in Blood. A race against one millisecond, a recursive workshop and the detours that made a December.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-21 -21 42 42'%3E%3Crect x='-21' y='-21' width='42' height='42' rx='8' fill='%23111211'/%3E%3Cg stroke='%23ff514d' fill='none' stroke-width='3'%3E%3Cpath id='b' d='M0-18V18M-6-14L0-8 6-14M-6 14L0 8 6 14'/%3E%3Cuse href='%23b' transform='rotate(60)'/%3E%3Cuse href='%23b' transform='rotate(120)'/%3E%3C/g%3E%3C/svg%3E">
 <title>Advent of Blood · Álvaro Sevilla</title>
 <!-- license -->
 <style>/* styles */</style>
@@ -22,12 +23,14 @@
       <span id="imprint">Álvaro Sevilla</span>
     </a>
     <a href="#chapters">Chapters</a>
+    <a href="#playroom">Playroom</a>
     <a href="#run">The run</a>
     <a href="https://blood-lang.org/">Blood ↗</a>
   </header>
   <div id="home">
     <section id="woodcut" aria-label="Cover">
       <canvas width="1680" height="1392" role="img" aria-label="A crimson path winds through snowy firs to a clock tower under a red moon."></canvas>
+      <noscript><!-- night --></noscript>
       <div class="intro">
         <div class="eyebrow">December 2026</div>
         <h1>Advent <i>of</i><br><strong>Blood</strong></h1>
@@ -49,12 +52,19 @@
     <section id="letter">
       <div class="eyebrow">A note from Álvaro</div>
       <h2>Dear <i>Blood,</i></h2>
-      <p>I picked you up in December to solve a few puzzles. By the sixth day I was making a film about an airfield with <a href="https://github.com/anomalyco/bloodshot">Bloodshot</a>. By the twelfth I’d written a music box for a maze drawn with <a href="https://github.com/Joseluk/bgpu">bgpu</a>.</p>
+      <p>I’d been looking for a systems language to try over Christmas. I thought I’d use you to solve a few puzzles. By the sixth day I was making a film about an airfield with <a href="https://github.com/anomalyco/bloodshot">Bloodshot</a>. By the twelfth I’d written a music box for a maze drawn with <a href="https://github.com/Joseluk/bgpu">bgpu</a>.</p>
       <p>Somewhere in between, I asked who makes sure the first byte of a struct is aligned. To answer it I had to ask how the stack starts, which led to virtual memory, which led to page tables. A recursive rabbit hole.</p>
       <p>My favourite thing about learning <a href="https://blood-lang.org/">Blood</a> was how often I could follow a question like that without leaving the language. These are my postcards from the trip.</p>
       <a class="colophon" href="https://github.com/alvarosevilla95/advent/blob/master/2026/RETROSPECTIVE.md">Read the retrospective ↗</a>
     </section>
   </div>
+  <section class="page" id="playroom" tabindex="-1" aria-labelledby="gallery-title">
+    <div class="eyebrow">Advent of Blood &nbsp; / &nbsp; After hours</div>
+    <h1 id="gallery-title">The <i>playroom</i></h1>
+    <p>I promised myself I’d stop when I got the star. Here’s what happened instead.</p>
+    <ul><!-- gallery --></ul>
+    <p class="credits">Made with <a href="https://blood-lang.org/">Blood</a>, <a href="https://github.com/anomalyco/blood-web">blood-web</a>, <a href="https://github.com/anomalyco/bloodshot">Bloodshot</a> and <a href="https://github.com/Joseluk/bgpu">bgpu</a>. With thanks to <a href="https://github.com/grisetio/blood-nix">blood-nix</a> for the toolchain and <a href="https://adventofcode.com/2026">Advent of Code</a> for twelve excellent excuses.</p>
+  </section>
   <!-- postcards -->
   <section id="run" class="page" tabindex="-1" aria-labelledby="race">
     <div class="instrument">
@@ -82,6 +92,18 @@
     </div>
     <div class="rule"><span>Chapter</span><span>Time in this run · <span class="unit">µs</span></span></div>
     <div id="times"><!-- times --></div>
+    <section class="run-story">
+      <div class="eyebrow">Field notes &nbsp; / &nbsp; The second Advent</div>
+      <h2>The day I thought I’d lost the bet</h2>
+      <p>I made the bet before I met the rovers. Twelve days, both parts, one thread, a thousand microseconds. Then <a href="#day-10">Day 10</a> took more than ten thousand on its own.</p>
+      <p>Try the slider. After nine days I’ve spent 295.792 µs. One nudge later I’m at 826.583. That’s <em>after</em> making the rovers twenty-two times faster.</p>
+      <p>It helped to have the old solvers around. I could give the two versions the same input, insist on the same answers and change how I got there. In <a href="#day-03">the forest</a> I traded worker threads for three lines of bits. In <a href="#day-11">the warehouse</a> I stopped keeping track of all the possible inputs and asked how many fell below a single number.</p>
+      <h2>Did it work?</h2>
+      <p>In my first batch with all twelve solutions together, the median of five process medians was <b>1,030.583 µs</b>. In the second it was <b>896.833 µs</b>. Same laptop, same code. If you run it once from a cold start you can easily miss the target.</p>
+      <p>Each process read the files once, made fifteen warm-up passes, then timed 101 trips through all twelve days. The clock started before parsing and stopped before I checked the 23 answers. The last star was a ceremony.</p>
+      <p>The dial replays one of those trips. Adding up twelve individually impressive timings would have made a lovely number. I wanted a run that actually happened.</p>
+      <a class="eyebrow" href="https://github.com/alvarosevilla95/advent/blob/master/2026/benchmark.blood">Read the benchmark ↗</a>
+    </section>
   </section>
   <footer><a href="#cover">✳ &nbsp; Advent of Blood · 2026</a><a href="https://github.com/alvarosevilla95/advent/tree/master/2026">Source ↗</a></footer>
 </main>

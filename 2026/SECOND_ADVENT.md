@@ -50,11 +50,11 @@ already in memory. All 23 answers were checked after each pass.
 3. **Bring The Long Way In to the browser first.** The [offline edition](README.md#open-the-browser-edition)
    runs the native player, scene and synthesizer in Wasm. The first
    chapter uses the real 19 × 19 workshop and opens at the west door.
-4. **Write the chapters.** Turn the notes into essays, link related
-   discoveries across days and give the performance challenge its own
-   account. Let the site work even for someone who only reads one essay.
-5. **Publish under Álvaro's domain.** Evaluate Cloudflare hosting once
-   we have the first working experience. The [compiler project](LEARNING.md#after-advent--a-compiler-in-blood),
+4. **Write the chapters.** All twelve essays and the performance story
+   are now in the [local site](README.md#advent-of-blood-site). The
+   Playroom is a second way in for people arriving for a particular project.
+5. **Publish under Álvaro's domain.** Hosting and publication remain
+   separate from this local build. The [compiler project](LEARNING.md#after-advent--a-compiler-in-blood),
    [upstream investigations](COMPILER.md), game and synthesizer can wait.
 
 ## Checklist for each day
@@ -119,8 +119,8 @@ We chose **Woodcut** for the cover, **Postmarks** for the twelve
 chapter links and **Chronograph** for the performance story. Each stamp
 opens a chapter with its own URL, a link to the relevant Blood code
 and a time from the same measured pass. The cover ends with a letter to
-Blood. [Day 12](site/day12/essay.html) is the first full essay. The other eleven
-chapters are short postcards.
+Blood. We started with [Day 12](site/day12/essay.html) and used its voice,
+length and optional detours as the model for the other eleven essays.
 
 The Day 12 essay asks where to draw a light at step 500 trillion. It
 starts with the seam between steps 6 and 7 of a 40-step walk. Readers
@@ -132,7 +132,7 @@ The chapter ends with the real workshop and its music box. The standalone
 edition links to the Wasm bridge instead.
 
 [Build and check the site](README.md#advent-of-blood-site) from this
-repository. The [static page](site/index.html) includes the postcards and
+repository. The [static page](site/index.html) includes the essays and
 split chart even without scripts. The [player](site/player.js) adds the
 replay, pause and a slider for the number of completed days. The
 896.833 µs pass lasts just under nine seconds at 1/10,000 speed.
@@ -142,7 +142,7 @@ Only the separate workshop file includes the real Day 12 input.
 
 Run `node site/studies/build.mjs` from `2026/` and open
 `.blood/site/studies/index.html` directly. Switch covers along the top.
-The [studies](site/studies/) use the same twelve chapter excerpts and
+The [studies](site/studies/) preserve the original short excerpts and
 the splits from [one complete pass](#the-whole-advent).
 
 - **Woodcut** opens on the clock tower and red moon from the Day 12
@@ -162,7 +162,22 @@ The two Latin Fraunces faces come from Fontsource under the
 
 **All twelve days complete.** The combined runner and tests are in place.
 Both histories are on `master`. Day 12 now has a working browser edition.
-The combined homepage and the Day 12 essay are ready locally.
+All twelve essays are ready locally. The notes below preserve the
+original pitches and experiments. The [Playroom](site/shared/playroom.mjs)
+links directly to the twelve experiences.
+
+- Days 1–3 use recordings of the Blood terminal, a browser recreation
+  of the two-robot replay and an editable SVG grove with the native presets.
+- Day 4 uses the original harbour and sound with a local JavaScript repair
+  function. The Blood HTTP service remains a separate runnable project.
+- Days 5, 7, 8, 9 and 11 use the existing Blood-generated pages. Open
+  them inline or in another tab. The reading edition includes the smaller
+  illustrations and links to the source for the full demos.
+- Days 6 and 10 show the public films. Move 12 in Polar Relay has its own
+  seek button. The [film packer](site/films.sh) keeps each asset below
+  the Cloudflare file limit.
+- Day 12 opens the full real-input workshop at step zero. The public
+  example in the essay is a separate, small enough map to draw in full.
 
 | Day | Blood feature to explore | Possible experience |
 | --- | --- | --- |

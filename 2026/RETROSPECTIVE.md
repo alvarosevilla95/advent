@@ -198,11 +198,11 @@ the order of work, the vision for the site and our decisions for each day.
    Begin with one nested expression. Compare a boxed tree with arena
    indices and keep an interpreter as the independent check on generated
    code. Make each transformation visible in an explorer.
-3. **Share the experiments.** Start the future Advent of Blood site with
-   a public example. Midnight Diner already shares a model across native
-   and Wasm hosts. Caldera can explain a proof interactively. The workshop
-   supplies the visual direction. Regenerate demos from public fixtures
-   before sharing them, since personal exports can contain answers.
+3. **Share the experiments.** The [Advent of Blood site](README.md#advent-of-blood-site)
+   now runs locally with all twelve essays and a Playroom. The
+   [site notes](SECOND_ADVENT.md#the-combined-homepage) explain which
+   public demos we used and the decision to include the real Day 12
+   input in the workshop. Publication is still ahead.
 
 Keep the [Bloodshot follow-up](LEARNING.md#return-to-day-6--bloodshot),
 [procedural game](LEARNING.md#day-9--peaceful-parlor) and

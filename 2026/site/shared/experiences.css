@@ -1,0 +1,29 @@
+.essay .showcase, .essay .screening {
+  --tilt:-5deg;
+  background:var(--back,#191918);
+  color:var(--cream);
+  scroll-margin-top:1em;
+}
+.showcase figcaption { display:flex; gap:4cqw; align-items:center; padding:3.5cqw 5cqw }
+.showcase .print { flex:0 0 16%; max-width:125px }
+.showcase h2 { font-size:clamp(28px,5.5cqw,62px); margin:.16em 0 .34em; line-height:1.05 }
+.showcase .eyebrow { color:var(--light) }
+.launch { display:flex; align-items:center; gap:1.7em }
+.launch button,.screening button { min-height:42px; padding:.4em .8em; font-weight:700; background:var(--light,var(--cream)); color:var(--back,#191918) }
+.launch button:hover, .screening button:hover { background:white }
+.launch button:focus-visible,.screening button:focus-visible { outline-color:var(--cream) }
+.showcase iframe { display:block; width:100%; min-height:340px; border:0; border-top:1px solid #ffffff55 }
+.screening video { display:block; width:100% }
+#day-06 .screening video { aspect-ratio:16/9 }
+#day-10 .screening video { aspect-ratio:16/10 }
+.screening figcaption { display:flex; flex-wrap:wrap; align-items:center; gap:1em; padding:1.25em }
+.screening a { margin-left:auto }
+@container (max-width:540px) {
+  .showcase figcaption { padding:6cqw 4cqw; gap:4cqw }
+  .showcase h2 { font-size:clamp(23px,6.25cqw,34px); margin:.3em 0 .7em }
+  .showcase .print { flex-basis:21% }
+  .launch { gap:1em; font-size:12px; flex-wrap:wrap }
+  .screening button { order:3; width:100% }
+}
+
+.essay .showcase p { font:normal clamp(14px,1.6cqw,18px)/1.45 var(--mono) }

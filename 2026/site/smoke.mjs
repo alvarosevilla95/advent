@@ -1,0 +1,154 @@
+// Optional Chrome integration test for the finished local edition.
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import { inventory } from './day01/chapter.mjs';
+
+const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const browser = await chromium.launch({channel:'chrome'});
+const failures = [];
+const base = new URL('../.blood/site/public/index.html',import.meta.url).href;
+
+async function navigate(page, hash) {
+  await page.evaluate(id => {location.hash = id}, hash);
+  await page.locator('#'+hash).waitFor({state:'visible'});
+}
+
+async function layout(page) {
+  for (const id of ['cover','playroom','run',...Array.from({length:12},(_,i)=>'day-'+String(i+1).padStart(2,'0'))]) {
+    await navigate(page,id);
+    const overflow = await page.evaluate(() => {
+      document.querySelectorAll('details').forEach(d=>d.open=true);
+      const items = document.querySelectorAll('header, h1, h2, p, pre, .rule, figcaption, .essay, .page, .ticket, .launch, .controls');
+      return [...items].filter(el=>el.clientWidth && el.scrollWidth > el.clientWidth+2)
+        .map(el=>[el.tagName,el.className,el.textContent.trim().slice(0,24),el.scrollWidth-el.clientWidth]);
+    });
+    if (overflow.length) failures.push([page.viewportSize().width,id,overflow]);
+  }
+}
+
+async function trains(page) {
+  await navigate(page,'day-01');
+  for(const name of ['ties','express']) {
+    const reel=page.locator('[data-reel="'+name+'"]');
+    const actual = await reel.evaluate(el=>{
+      const slider=el.querySelector('input');
+      return Array.from({length:Number(slider.max)+1},(_,i)=>{
+        slider.value=i;
+        slider.dispatchEvent(new Event('input'));
+        return [...el.querySelectorAll('.ranking')].map(b=>({
+          heading:b.firstElementChild.textContent,
+          rows:[...b.querySelectorAll('.entry')].map(row=>row.lastElementChild.textContent ?
+            [row.firstElementChild.textContent,Number(row.lastElementChild.textContent)] : null),
+          answer:b.lastElementChild.querySelector('b').textContent
+        }));
+      });
+    });
+    assert.deepEqual(actual,inventory(name).map(({boards})=>boards.map((board,i)=>({
+      heading:i?'Least common':'Most common',...board
+    }))));
+    await reel.locator('.reset').click();
+    await reel.locator('.play').click();
+    if(name==='express') await reel.locator('.play').click();
+    else assert.match(await reel.innerText(),/83883906/);
+  }
+}
+
+async function interactions(page) {
+  await navigate(page,'playroom');
+  for(const i of ['01','02','03','06','10']) {
+    await page.locator('#playroom a[href="#try-'+i+'"]').click();
+    assert(await page.locator('#try-'+i).isVisible());
+    await page.locator('header a[href="#playroom"]').click();
+  }
+  await trains(page);
+  await navigate(page,'day-02');
+  await page.locator('.farm input').press('End');
+  assert.deepEqual(await page.locator('.farm .steps').allTextContents(),['16 steps','32 steps']);
+  await navigate(page,'day-03');
+  await page.locator('.grove .rays').click();
+  await page.locator('.plots button').first().press('Space');
+  await page.locator('.grove .undo').click();
+  assert.match(await page.locator('.grove .tally').textContent(),/9 trees/);
+  await navigate(page,'day-05');
+  await page.locator('#d05-recipe button').nth(1).click();
+  assert.match(await page.locator('#d05-recipe figcaption').textContent(),/0007/);
+  await navigate(page,'day-10');
+  for (const key of 'RDRD') await page.locator('[data-key="'+key+'"]').click();
+  assert.match(await page.locator('.radio figcaption').textContent(),/Both home/);
+  await page.locator('.screening button').click();
+  await page.waitForFunction(()=>{const v=document.querySelector('#day-10 video');return v.readyState>=2 && Math.abs(v.currentTime-7.6)<.1});
+  await navigate(page,'day-06');
+  await page.locator('#day-06 video').evaluate(async v=>{v.muted=true;await v.play();v.pause()});
+  await navigate(page,'day-12');
+  await page.locator('#next-tile').click();
+  assert.match(await page.locator('.walk figcaption').textContent(),/7 − 7 = 0/);
+  const popup=page.waitForEvent('popup');
+  await page.locator('.music a').click();
+  const workshop=await popup;
+  try {
+    await workshop.waitForFunction(()=>document.querySelector('#position')?.textContent==='0');
+    assert.match(await workshop.locator('dialog').textContent(),/Real input/);
+  } finally {await workshop.close()}
+  await navigate(page,'run');
+  await page.locator('#step').press('Home');
+  for(let i=0;i<10;i++) await page.locator('#step').press('ArrowRight');
+  assert.equal(await page.locator('#counter').textContent(),'826.583');
+}
+
+async function applications(page) {
+  for (const day of ['04','05','07','08','09','11']) {
+    await navigate(page,'day-'+day);
+    const section=page.locator('#day-'+day+' .showcase');
+    await section.locator('button').click();
+    const frame=page.frameLocator('iframe');
+    if(day==='04') await frame.locator('#best').click();
+    if(day==='05') await frame.getByRole('button',{name:'Step',exact:true}).click();
+    if(day==='07') await frame.locator('#source').selectOption({index:1});
+    if(day==='08') await frame.locator('#letters button').nth(1).click();
+    if(day==='09') await frame.locator('#board button').first().click();
+    if(day==='11') await frame.locator('#start').click();
+    await page.waitForFunction(()=>document.querySelector('iframe')?.height>340);
+    const size = await frame.locator('body').evaluate(el=>[innerWidth,el.scrollWidth,innerHeight,el.scrollHeight]);
+    if (size[1]>size[0]+2 || size[3]>size[2]+5) failures.push([day,size]);
+    await section.locator('button').click();
+    assert.equal(await page.locator('iframe').count(),0);
+  }
+}
+
+try {
+  for (const width of [1280,390,320,728]) {
+    const phone = width<600;
+    const p=await browser.newPage({viewport:{width,height:850},hasTouch:phone,isMobile:phone,reducedMotion:phone?'reduce':'no-preference'});
+    p.setDefaultTimeout(5500);
+    p.on('pageerror',e=>failures.push(e.message));
+    p.on('request',r=>{if(/^https?:/.test(r.url())) failures.push(r.url())});
+    await p.goto(base);
+    await p.evaluate(()=>document.fonts.ready);
+    await layout(p);
+    if(width===1280 || width===390) {
+      await interactions(p);
+      await applications(p);
+    }
+    await p.close();
+    console.log(width, 'checked');
+  }
+  const reader=await browser.newPage({javaScriptEnabled:false,viewport:{width:375,height:810}});
+  await reader.goto(new URL('../.blood/site/standalone/index.html',import.meta.url).href);
+  assert.equal(await reader.locator('#stamps a').count(),12);
+  for (const day of ['01','02','03','04','05','06','07','08','09','10','11','12']) {
+    await reader.locator('#stamps a[href="#day-'+day+'"]').click();
+    assert(await reader.locator('#day-'+day+' .essay .lead').isVisible());
+    if (day==='08') {
+      await reader.locator('.settings [value="3"]').check();
+      assert(await reader.locator('.impression').nth(2).isVisible());
+    }
+    if (day==='09') {
+      await reader.locator('.switches [value="line"]').check();
+      assert(await reader.locator('.splice figcaption .line').isVisible());
+    }
+    await reader.locator('header a[href="#chapters"]').click();
+  }
+  await reader.close();
+  console.log('Standalone reading edition checked with JavaScript off');
+  assert.deepEqual(failures,[]);
+} finally {await browser.close()}

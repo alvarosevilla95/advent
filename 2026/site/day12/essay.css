@@ -1,41 +1,3 @@
-/* Keep the letterhead and margins of the postcard, with a narrower reading column. */
-.essay {
-  --midnight:#191c1a;
-  --cream:#fff2d4;
-  --red:#ff605e;
-  max-width:45em;
-  margin:4cqw auto 6cqw;
-  --body-size:clamp(18px,2.35cqw,24px);
-  font-size:var(--body-size);
-}
-.essay > p, .essay > h2, .essay > details, .essay > .direct { max-width:33em; margin-inline:auto }
-.essay p { font-size:inherit; line-height:1.57; text-wrap:pretty }
-.essay .lead {
-  font:500 italic 1.37em/1.32 Fraunces,Georgia,serif;
-  max-width:24em;
-  letter-spacing:-.025em;
-}
-.essay > h2 {
-  font-size:clamp(32px,5.25cqw,54px);
-  max-width:calc(33 * var(--body-size));
-  letter-spacing:-.048em;
-  line-height:1.03;
-  margin-block:1.65em .6em;
-  text-wrap:balance;
-}
-.essay p a, .essay p strong, .essay summary, .direct { color:var(--accent) }
-.essay p a:hover, .essay summary:hover { text-decoration:underline; text-underline-offset:.16em }
-.essay code { font-family:var(--mono); font-size:.87em }
-.essay .direct { display:block; font-family:var(--mono); font-weight:bold; letter-spacing:-.04em }
-.essay figure { margin:1.65em auto }
-.essay figcaption, .ledger, .source figcaption, .race-times div {
-  font:600 clamp(12px,1.5cqw,16px)/1.45 var(--mono);
-  letter-spacing:.01em;
-}
-.essay details { border-block:1px solid var(--hair); margin-block:1.5em }
-.essay details p { font-size:.94em }
-.essay summary { padding:1em 0; cursor:pointer; font:700 .95em/1.3 Fraunces,serif }
-.essay summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px }
 
 /* A map at the only scale where we can check every tile by hand. */
 .walk {
@@ -72,16 +34,6 @@
 .sum div { font:700 clamp(17px,4cqw,42px)/1.4 Fraunces,serif; letter-spacing:-.035em }
 .sum span, .sum b { color:var(--accent) }
 .sum figcaption { margin-top:.7em }
-.race-times div { display:grid; grid-template-columns:1fr auto; justify-content:space-between; gap:.4em; margin-bottom:.9em }
-.race-times div:after { content:''; display:block; grid-column:1/-1; width:100%; height:.6em; background:var(--ink) }
-.race-times div + div:after { width:calc(100% * 42.82 / 148.34); background:var(--accent) }
-.race-times figcaption { font-weight:400 }
-
-/* Two short excerpts from the Blood source. */
-.essay .source { background:var(--midnight); color:var(--cream); padding:1.1em 1.3em; max-width:36em }
-.source figcaption { display:flex; justify-content:space-between; padding-bottom:.8em; border-bottom:1px solid #fff2d44a }
-.source figcaption span { color:var(--red) }
-.source pre { margin:1em 0 .15em; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4; line-height:1.45; font-size:clamp(14px,2.05cqw,20px) }
 .essay .music {
   display:grid; grid-template-columns:1fr 1fr; gap:3cqw; align-items:center;
   background:#090909; color:var(--cream);
@@ -93,12 +45,8 @@
 .music p strong { color:inherit }
 .music .action { background:var(--cream); color:var(--midnight) }
 .music .action:hover { background:var(--red) }
-.essay .coda { font-style:italic }
 
 @container (max-width:620px) {
-  .essay { margin-block:9cqw 12cqw }
-  .essay .lead { font-size:1.25em }
-  .essay .direct { font-size:.86em }
   .essay .walk { display:block; padding:4cqw }
   .ledger { display:grid; grid-template-columns:repeat(7,1fr); margin-block:.55em }
   .ledger .eyebrow, .ledger button span:first-child { display:none }
@@ -106,7 +54,6 @@
   .ledger b { font-size:1.45em }
   .walk-controls { gap:8px }
   .walk figcaption { font-size:clamp(11px,3.3cqw,15px) }
-  .essay .source { padding:1em }
   .essay .music { display:block; padding:6cqw }
   .music img { margin:0 auto 1em; display:block }
 }
@@ -133,3 +80,5 @@
   .doorways svg { max-width:168px }
   .pairs button { font-size:15px }
 }
+
+.ledger {font:600 clamp(12px,1.5cqw,16px)/1.45 var(--mono)}

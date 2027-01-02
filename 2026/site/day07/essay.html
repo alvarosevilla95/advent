@@ -1,0 +1,113 @@
+<div class="essay">
+  <p class="lead">If I move three landmarks on a treasure map, will X still mark the spot?</p>
+  <p>I made a little map with eight instructions. Here are the first three. “Between” means precisely halfway.</p>
+  <!-- blood:caldera/source.blood:5-7 -->
+  <p>D is fixed at (10, 20). I’ll show you why in a minute.</p>
+  <p>Slide A one step to the right. C has to come along for the ride. <strong>Which way does B have to move?</strong> Keep an eye on X.</p>
+
+  <figure class="survey">
+    <svg viewBox="0 0 400 340" aria-hidden="true">
+      <defs>
+        <pattern id="d07-grid" width="18" height="18" patternUnits="userSpaceOnUse" x="2">
+          <path d="M0 18V0H18" stroke="#427270" fill="none" opacity=".32"/>
+        </pattern>
+        <path id="d07-rim" d="M-13 -27Q-34 -12 -33 4C-32 20 -14 30 7 27S35 9 27 -4S14 -17 6 -25Q-2 -32 -13 -27Z" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/>
+        <g id="d07-cone">
+          <use href="#d07-rim"/>
+          <use href="#d07-rim" transform="scale(1.4) rotate(2)"/>
+          <use href="#d07-rim" transform="scale(1.9) rotate(4)"/>
+          <use href="#d07-rim" transform="scale(2.6) rotate(2)"/>
+          <use href="#d07-rim" transform="scale(3.2) rotate(-3)"/>
+          <use href="#d07-rim" transform="scale(4) rotate(-5)"/>
+        </g>
+      </defs>
+      <rect width="400" height="340" fill="url(#d07-grid)"/>
+      <g color="#b07847" opacity=".36">
+        <use href="#d07-cone" transform="translate(56 282)"/>
+        <use href="#d07-cone" transform="translate(368 22) rotate(74)"/>
+      </g>
+      <g stroke-width="3" fill="none">
+        <path id="d07-ab" d="M74 90L290 306" stroke="#953321"/>
+        <path id="d07-cb" d="M146 54L290 306" stroke="#1f6464"/>
+        <path id="d07-ac" d="M74 90L146 54" stroke="#29271f" stroke-width="2" stroke-dasharray="5 4"/>
+      </g>
+      <g fill="#29271f">
+        <g id="d07-a" transform="translate(74 90)"><circle r="6"/><text x="-8" y="24" text-anchor="end">A</text></g>
+        <g id="d07-b" transform="translate(290 306)"><circle r="6"/><text x="12" y="10">B</text></g>
+        <g id="d07-c" transform="translate(146 54)"><circle r="6"/><text x="8" y="-10">C</text></g>
+      </g>
+      <g transform="translate(218 180)" fill="#1f6464">
+        <circle r="9" stroke="#1f6464" stroke-width="3" fill="#f3ead5"/>
+        <text x="17" y="8">D</text>
+      </g>
+      <g transform="translate(182 198)" fill="#953321">
+        <path d="M-10 -10L10 10M-10 10L10 -10" fill="none" stroke="#953321" stroke-width="5"/>
+      </g>
+    </svg>
+    <div>
+      <dl>
+        <dt>A</dt><dd>(2, 15)</dd>
+        <dt>C</dt><dd>(6, 13)</dd>
+        <dt>B</dt><dd>(14, 27)</dd>
+        <dt>D</dt><dd>(10, 20)</dd>
+        <dt>X</dt><dd>(8, 21)</dd>
+      </dl>
+      <label>Move A <input type="range" min="0" max="5" value="2" disabled aria-label="Move A horizontally"></label>
+    </div>
+    <figcaption aria-live="polite">A and B are 12 columns apart. X lies halfway between them.</figcaption>
+  </figure>
+
+  <p>B goes one step left to keep D still. A and B move equally far in opposite directions, so X stays put.</p>
+  <p>Here’s the rest of my map.</p>
+  <!-- blood:caldera/source.blood:8-12 -->
+  <p>No sign of F or G. But D and H are both halfway between them. They’re the same place, and H is pinned to (10, 20).</p>
+  <p>Moving just one end of a line by (4, −2) moves its midpoint half as far. Go back (2, −1) from D and you get <strong>X at (8, 21)</strong>. We can dig.</p>
+
+  <h2>I’ll need a shovel</h2>
+  <p>I’ve told you part two first. In part one I had to find <code>SHOVEL</code> and the last definition of a place won. Ask for D and I’d be stuck looking for F and G. Try this map instead.</p>
+  <p>How much trouble will that last line give me?</p>
+  <!-- blood:solver_tests.blood:9-13 -->
+  <p>None. I follow LEFT back to BASE, remember BASE for when I need RIGHT, then take the midpoint of (−1, 1) and (3, −7). There’s the shovel, back at (1, −3). I never ask for LOOP.</p>
+  <!-- blood:solver.blood:37-42 -->
+  <p>Three answers from one Blood map. No entry means I have work to do. <code>Resolved</code> hands me the point. <code>Visiting</code> means I’m asking for a place I’m still trying to find. That’s how I’d catch LOOP.</p>
+  <details>
+    <summary>Would I notice a second trip to BASE?</summary>
+    <p>I could rip out the cache and still get the right coordinates. So I gave the resolver an <code>Observer</code>. A silent one in the solver. A counter in the <a href="@src/solver_tests.blood">tests</a>. Now I can check how often I evaluated a name, even when the answer should be zero.</p>
+    <p>In the ARM64 release build the service call disappeared. Passing an empty callback left an indirect call through register <code>x9</code>.</p>
+  </details>
+
+  <h2>A wiring diagram for a volcano</h2>
+  <p>For part two, both instructions about D count. Each line is an equation. “X is between A and B” becomes <code>2X − A − B = 0</code>. My first solver spent over a millisecond eliminating names from a table with 791 rows, 887 names and two more columns for the coordinates. Almost every entry was zero.</p>
+  <p>I only wanted X. Could I multiply each row by just the right number so that when I added them up, everything else cancelled?</p>
+  <p>Start at the bottom of the little map. LEAF occurs once. Its row has to get weight zero. Cross it out and UNUSED occurs once. Cross that out too.</p>
+  <p>Look at the six remaining rows. Apart from X, every name occurs <em>exactly twice</em>. Draw a dot for each equation and run a wire between the two dots that mention A. Do the same for B, C and the rest. I was back at <a href="#day-06">the airfield</a>.</p>
+  <p>Give the first row weight 1. It contributes −B. The third row, <code>2D − C − B = 0</code>, has to get weight −1 to give me +B. That leaves −2D to cancel. A breadth-first search carries these little obligations from dot to dot. A <a href="@src/certificate.blood">separate verifier</a> adds the weighted rows. Try the weights <strong>1, −1, −1, 1, −1, 2</strong> on the six surviving rows. You get 2X = (16, 42).</p>
+
+  <h2>The most expensive “if” in Advent</h2>
+  <p>I’d proved what X had to be <em>if</em> there was a solution. Try adding “A is at (1, 1)” and “A is at (2, 2)” to a map that says only “X is at (7, 7)”. My proof for X is impeccable. Good luck drawing A.</p>
+  <p>On my second trip through Advent I looked again at the wires that led me to each new dot. They form a tree rooted at the equation for X.</p>
+  <p>Give the other wires any rational values. A leaf of the tree now has one unknown, the wire leading to its parent. Solve for that. Work inwards until only X remains. Put the crossed-out rows back in reverse order. Each brings its own unknown.</p>
+  <p>On my map that’s 593 parent wires, one root and 197 crossed-out equations. All 791 rows accounted for. I could prove a solution existed just by counting.</p>
+  <!-- blood:certificate.blood:125-129 -->
+  <p>Those two little functions in braces count every row I peel away and every row the search reaches. Delete the check on their sum and the very first seed in my <a href="@src/packed_tests.blood">contradiction test</a> slips through.</p>
+
+  <details>
+    <summary>How much of the millisecond did I get back?</summary>
+    <p>I kept the <a href="@src/elimination.blood">dense solver</a> for maps that don’t have this structure. It cancels common factors before multiplying rows because I managed to overflow a 64-bit integer on the first attempt.</p>
+    <p>The <a href="@src/packed.blood">new parser</a> reads the file once. Six capital letters occupy 48 bits of a Blood <code>u64</code>. I tuck a column number into the other 16. Longer names get the original parser. I keep every equation and an index pointing to the last definition of each name. Both readings of the map in one place.</p>
+    <figure class="race-times">
+      <div>Dense elimination <b>1,051.76 µs</b></div>
+      <div>Shared parse and tree proof <b>22.35 µs</b></div>
+      <figcaption>Both parts on my input, including parsing and checking all four coordinates, excluding file I/O. One M5 Max thread, Blood 0.0.25 release. Median of six alternating 31-sample medians per version.</figcaption>
+    </figure>
+    <p>I saved 1,029.4 µs, a 47× speedup. Heap allocation fell from 5.92 MB to 162 kB. In the separate <a href="#run">twelve-day run</a> this puzzle took 47.125 µs.</p>
+  </details>
+
+  <h2>Where did I put the other 96 wires?</h2>
+  <p>Each wire I left out of the tree closes a loop when I put it back. I can send a change round that loop, just as we moved A, B and C. After weighting the rows, each dot receives as much as it gives away. Each coordinate has <strong>887 − 791 = 96</strong> independent ways to move.</p>
+  <p>I made Caldera to see them. Choose the eight-row demo and try <b>Cycles</b>. Move <b>Circulation</b> on the little triangle. The dots stay still because they’re equations. The numbers beside “Edge Δs” tell you how the locations change.</p>
+  <!-- experience -->
+  <p>For the larger map I made up 527 equations with exactly 96 spare wires. Try a few loops. X stays at (7, 12). Hit Replay to see the purple ring of 96 disposable rows go first. The 430 tree wires and the root take care of the rest.</p>
+  <p>Try <b>Mesh</b> to see the triangles behind a wire. My <a href="@src/caldera/scene.blood">Blood scene</a> runs on the desktop and in WebAssembly. In the browser <a href="https://github.com/anomalyco/blood-web/tree/3f1b2592314d5529a44578bd515bc5dcc8f164f1">blood-web</a> takes the drawing commands to WebGL. I deliberately broke a shader to check that Canvas could take over.</p>
+  <p class="coda">I’d gone to all that trouble to get rid of every name except X. Now I wanted to play with the ones I’d left free to move.</p>
+</div>

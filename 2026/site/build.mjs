@@ -1,9 +1,10 @@
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { days, total, time, pad, stamp, tilt, dial } from './shared/edition.mjs';
 import { pack } from './shared/pack.mjs';
-import { essay } from './day12/chapter.mjs';
-import { chapters } from './chapters.mjs';
+import { apps, films, application } from './shared/experiences.mjs';
+import { gallery, print } from './shared/playroom.mjs';
+import { chapter } from './chapters.mjs';
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const read = file => readFileSync(file, 'utf8');
@@ -13,13 +14,13 @@ const output = '../.blood/site/' + (standalone ? 'standalone' : 'public');
 const source = 'https://github.com/alvarosevilla95/advent/blob/master/2026';
 const id = i => 'day-' + pad(i + 1);
 
-function postcard([name, ns, story], i) {
-  const [file, detail] = chapters[i];
+const chapters = await Promise.all(days.map((_,i) => chapter(pad(i+1),source,standalone)));
+
+function postcard([name, ns], i) {
+  const { file, body } = chapters[i];
   const day = pad(i + 1);
   const next = i === days.length-1 ? '<a href="#run">The run →</a>' :
     `<a href="#${id(i+1)}">Day ${pad(i+2)} →</a>`;
-  const body = i === 11 ? essay(source, standalone) : `<p>${story}</p>
-    <p>${detail}</p>`;
   return `<article class="page postcard" tabindex="-1" id="${id(i)}" aria-labelledby="title-${day}">
     <div class="letterhead">
       <div class="eyebrow">Day ${day} &nbsp; / &nbsp; December 2026</div>
@@ -58,23 +59,41 @@ const times = days.map(([name, ns],i) => `<a href="#${id(i)}" data-ns="${ns}">
 const page = read('index.html')
   .replaceAll('<!-- total -->', time(total))
   .replace('<!-- stamps -->', () => stamps)
+  .replace('<!-- night -->', () => print(11))
+  .replace('<!-- gallery -->', () => gallery(standalone))
   .replace('<!-- postcards -->', () => days.map(postcard).join('\n'))
   .replace('<!-- dial -->', () => dial())
   .replace('<!-- times -->', () => times);
-const html = pack(page, read('site.css') + '\n' + read('day12/essay.css'),
-  read('player.js') + '\n' + read('day12/walk.js'));
+const html = pack(page,
+  [read('site.css'), read('shared/essay.css'), read('shared/experiences.css'), ...chapters.map(c=>c.css)].join('\n'),
+  [read('player.js'), read('shared/experiences.js'), ...chapters.map(c=>c.script)].join('\n')
+);
 
 mkdirSync(output, {recursive:true});
 if (!standalone) {
   const file = '../.blood/day12/browser/public/index.html';
   const puzzle = '../inputs/day12.txt';
-  if (!existsSync(file) || !existsSync(puzzle)) {
-    throw Error('Build day12/workshop/web/build.sh with inputs/day12.txt first, or run node site/build.mjs --standalone from 2026/.');
+  const required = [file, puzzle,
+    ...Object.entries(apps).filter(([day])=>day !== '04').map(([day,[,slug]])=>'../.blood/day'+day+'/'+slug+'.html'),
+    ...Object.values(films).flatMap(([,slug])=>['jpg','mp4'].map(ext=>'../.blood/site/films/'+slug+'.'+ext))
+  ];
+  const missing = required.filter(path=>!existsSync(path));
+  if (missing.length) {
+    throw Error('Missing '+missing.join(', ')+'. Run site/prepare.sh with inputs/day12.txt, or node site/build.mjs --standalone from 2026/.');
   }
   const workshop = read(file);
   const input = readFileSync(puzzle).toString('base64');
   if (!input || !workshop.includes(`const input = decode("${input}")`)) {
     throw Error('Rebuild the workshop with the current real Day 12 input.');
+  }
+  for (const [day, [,slug]] of Object.entries(apps)) {
+    writeFileSync(output+'/'+slug+'.html', application(day));
+  }
+  for (const [,slug] of Object.values(films)) {
+    for (const ext of ['mp4','jpg']) {
+      const name = slug+'.'+ext;
+      copyFileSync('../.blood/site/films/'+name, output+'/'+name);
+    }
   }
   writeFileSync(output + '/workshop.html', workshop);
 }

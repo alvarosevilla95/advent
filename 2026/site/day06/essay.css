@@ -1,0 +1,61 @@
+#day-06 .field {
+  display:grid;
+  grid-template-columns:1.1fr 1fr;
+  gap:1.3em 4cqw;
+  align-items:center;
+  padding:3cqw 5cqw;
+  background:radial-gradient(ellipse at 28% 50%,#1e3847,#0c1928 72%);
+  color:var(--cream);
+  font:600 clamp(13px,1.8cqw,20px)/1.3 var(--mono);
+}
+#day-06 .field svg { display:block; width:100%; cursor:crosshair }
+#day-06 .field svg g { filter:drop-shadow(0 0 4px #fff6) }
+#day-06 .field label,
+#day-06 .arrivals {
+  display:flex;
+  align-items:center;
+  gap:1em;
+  justify-content:space-between;
+}
+#day-06 .arrivals { border-bottom:1px solid #fff2d452; padding:.55em 0 }
+#day-06 .arrivals:first-child { color:#73e7ff }
+#day-06 .arrivals + .arrivals { color:#ffa74f; margin-bottom:1em }
+#day-06 .arrivals b { font-size:1.75em }
+#day-06 .field input { accent-color:var(--cream); min-width:0; width:65%; height:44px; cursor:pointer }
+#day-06 input:focus-visible { outline:2px solid currentColor; outline-offset:3px }
+#day-06 .field input:focus-visible { outline-color:var(--cream) }
+#day-06 .field figcaption { grid-column:1/-1; text-align:center; text-wrap:balance }
+#day-06 .stride {
+  max-width:33em;
+  padding:1em 0;
+  border-block:1px solid var(--hair);
+}
+#day-06 .stride div {
+  display:grid;
+  grid-template-columns:repeat(24,1fr);
+  background:repeating-linear-gradient(to right,var(--ink) 0 1px,transparent 1px calc(100% / 6));
+  padding:.32em 0;
+}
+#day-06 .stride :is(span,b,i) {
+  grid-column:span 4;
+  background:#294e59;
+  color:var(--cream);
+  font:600 clamp(12px,2cqw,20px)/2.4 var(--mono);
+  margin-inline:1px;
+  text-align:center;
+}
+#day-06 .stride b { grid-column:span 1; background:var(--accent); margin:0 }
+#day-06 .stride i { grid-column:span 3; background:repeating-linear-gradient(120deg,#78573c88 0 2px,transparent 2px 5px) }
+#day-06 .stride:has(:checked) i { display:none }
+#day-06 .stride:has(:checked) span:last-child { background:var(--accent) }
+#day-06 .stride figcaption { margin:.7em 0 }
+#day-06 .stride label { font:600 .78em/1.3 var(--mono); cursor:pointer; display:inline-flex; align-items:center; gap:.6em; min-height:44px }
+#day-06 .stride input { width:1.3em; height:1.3em; margin:0; accent-color:var(--accent) }
+@container (max-width:580px) {
+  #day-06 .field { grid-template-columns:1fr; gap:.4em; padding:4cqw 6cqw; font-size:clamp(13px,3.8cqw,18px) }
+  #day-06 .field svg { max-width:320px; margin:auto }
+  #day-06 .field > div { display:grid; grid-template-columns:1fr 1fr; column-gap:1.2em }
+  #day-06 .arrivals { flex-direction:column; gap:.35em; margin:0 0 .6em }
+  #day-06 .arrivals + .arrivals { margin-bottom:.6em }
+  #day-06 .field label { grid-column:1/-1 }
+}

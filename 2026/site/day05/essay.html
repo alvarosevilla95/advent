@@ -1,0 +1,59 @@
+<div class="essay">
+  <p class="lead">The microwave says 40. I just divided by two. What should it say if I press Back?</p>
+  <p>There are two perfectly good answers. My microwave drops the remainder, so I could have come from 80 or 81.</p>
+  <p>I’d spent the day working out how much I could forget. Then I opened a diner and had to make Back work.</p>
+
+  <h2>A microwave with one button</h2>
+  <p>Start at zero. Give me just the 9 key. Each press appends a nine, so I can reach 9, 99 and 999.</p>
+  <p>Part one asked me to add up the different numbers I could reach in <em>at most</em> three presses. That gives me 1,107. Change the question to <em>exactly</em> three and all I have left is 999.</p>
+  <p>I’d muddled those two questions. Both the example and my own input had a way to waste a press at zero. Any shorter route could be padded to three. It took a <a href="@src/solver_tests.blood">microwave with one button</a> to catch me.</p>
+  <p>A set in Blood remembers insertion order, just like the map I used on <a href="#day-01">Day 1</a>. If I visit each number as early as possible, I have the most presses left to spend there. I can ignore return visits.</p>
+  <!-- blood:solver.blood:35-52 -->
+  <p>My favourite line is <code>let end = seen.len()</code>. Freeze the end of the queue. Everything I add now has to wait until the next round. That’s a breadth-first search with the set itself as my queue.</p>
+
+  <h2>What can I order?</h2>
+  <p>Part two gave me as many presses as I liked and a four-digit display. Trying to append another nine to 9999 leaves me looking at 9999. At worst I visit 10,000 numbers and add them up.</p>
+  <p>I wanted to see the holes. So I drew an atlas, a hundred displays to a page. For every new number I recorded the previous display and the button. I can trace a shortest route back from any lit square.</p>
+  <p>Midnight Diner opens on the public example. Press <strong>Step</strong> three times to get to 40. Try Back. Then try 91 on the same page of the atlas. Can I ever get to 2091?</p>
+  <!-- experience -->
+  <p>To reach 2026 I press 9, ×9, ÷2 and ×9. That takes me through 9, 81 and 40 to 360. Now I hit OCT three times. It writes the number in base eight and leaves me to read those digits as decimal again. I get 550, 1046 and finally 2026.</p>
+  <p>Back from 40 replays the first two presses to recover 81. As for 2091, I can try all six buttons from all 8,040 reachable displays and never see it.</p>
+
+  <details>
+    <summary>Press Play, pause, then press Play again</summary>
+    <p>The diner ticks every 640 milliseconds. What if a tick from the first run arrives just after I resume? I’m playing again, so it could sneak through.</p>
+    <!-- blood:lab/state.blood:126-128 -->
+    <p>Every accepted message changes a counter. Each timer carries a copy. An old tick arrives with the wrong number. The <a href="@src/lab/state_tests.blood">test</a> can deliver it as late as it likes without waiting a single millisecond.</p>
+    <p>I wrote that update function once in Blood. The <a href="@src/lab/native.blood">desktop window</a> and the <a href="@src/lab/web.blood">WebAssembly edition</a> each supply their own clock. Anomaly’s <a href="https://github.com/anomalyco/blood-web/tree/3f1b2592314d5529a44578bd515bc5dcc8f164f1">blood-web</a> brings the latter to the browser.</p>
+  </details>
+
+  <h2>A recipe for every number</h2>
+  <p>Could I prove a whole page reachable in one go? Select <strong>Try ÷5 proof</strong> in the diner. I made up this keypad to show you how.</p>
+  <p>Take 12. Append zero and divide by five. I get 24. Append five instead and I get 25. I can double any small number, or double it and add one.</p>
+  <p>Those are exactly the two things I do when reading a number in binary. Here’s 101, starting from zero. <strong>Flip the middle bit.</strong> How many of the three pairs of buttons have to change?</p>
+  <figure class="recipe" id="d05-recipe">
+    <div><button type="button" disabled aria-label="Fours bit" aria-pressed="true">1</button><span>5 &nbsp; ÷5</span><b>5 → 1</b></div>
+    <div><button type="button" disabled aria-label="Twos bit" aria-pressed="false">0</button><span>0 &nbsp; ÷5</span><b>10 → 2</b></div>
+    <div><button type="button" disabled aria-label="Ones bit" aria-pressed="true">1</button><span>5 &nbsp; ÷5</span><b>25 → 5</b></div>
+    <figcaption aria-live="polite">101 in binary &nbsp; · &nbsp; Display 0005</figcaption>
+  </figure>
+  <p>Just one. The last pair still says append five and divide. But it starts at three now, so I see 35 and then seven.</p>
+  <p>This works through 1999. My last division starts at five times the target. Step back from 1999 to see 9995. At 2000 I’d need a fifth digit. The proof stops here. The microwave can carry on. Go up one page with +100 and try 07 and 08. The first gap is 2008.</p>
+  <p>That six-press recipe for five also explains why I kept the search in the diner. I could have just pressed 5.</p>
+
+  <details>
+    <summary>The second pass &nbsp;·&nbsp; What’s wrong with starting at one?</summary>
+    <p>My own keypad had division by three. To reach seven I needed a way into the range 21–23. Appending a three to two does it. If every positive target has a recipe starting from a strictly smaller display, I can follow the trail all the way down to zero.</p>
+    <p>I let the starting display equal the target to see if the <a href="@src/closure_tests.blood">tests</a> would notice. Blood shrank the failure on seed 345 to multiplying one by three and halving it. Lovely way to get back to one. How did I get to one in the first place?</p>
+    <p>The <a href="@src/closure.blood">proof</a> covered zero through 3333. That gave me every starting value for a multiplication or append that could fit. I marked their results, then worked through the remaining four-digit displays a hundred at a time. On this keypad digit substitutions and octal conversion can only stay on the same page or go forwards.</p>
+    <p>If the assumptions fail, as they do on the public example, I use the search. On my input I checked every one of the 10,000 squares against it. Two different sets can have the same sum.</p>
+    <figure class="race-times">
+      <div>Two searches <b>464.21 µs</b></div>
+      <div>Search and proof <b>10.33 µs</b></div>
+      <figcaption>44.9× faster on one M5 Max thread. Blood 0.0.25, release, both parts including parsing, excluding file I/O. Median of six alternating 31-sample medians per version.</figcaption>
+    </figure>
+    <p>Those are timings for Day 5 alone. In the <a href="#run">recorded run</a> the microwave took 11.375 µs.</p>
+  </details>
+
+  <p class="coda">I still get a ridiculous amount of pleasure out of watching the microwave divide 81 by two and then, on request, put the odd one back.</p>
+</div>

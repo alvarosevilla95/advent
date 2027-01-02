@@ -1,0 +1,91 @@
+<div class="essay">
+  <p class="lead">Can you mend a piece of wire by doing something five tiles away? I managed it once. I went back and checked all four neighbours. Nobody had moved.</p>
+  <p>Here’s a circuit for the back of an envelope. Eight blank tiles, two rows of four. Each needs a copper track with exactly two contacts. Straight through or round a corner. Neighbouring contacts have to agree.</p>
+  <p>The top left tile has a wall above it and another to its left. I have to go right and down. I can do all four corners that way. Then I’m stuck.</p>
+
+  <figure class="splice">
+    <div class="switches" role="radiogroup" aria-label="Fill the middle four tiles">
+      <label><input type="radio" name="d09-wires" value="open" checked><span>Gaps</span></label>
+      <label><input type="radio" name="d09-wires" value="bend"><span>Elbows</span></label>
+      <label><input type="radio" name="d09-wires" value="line"><span>Straights</span></label>
+    </div>
+    <svg viewBox="0 0 420 220" role="img" aria-label="Four corner tiles make a U on each side. The middle positions are B and C above A and D.">
+      <rect x="10" y="10" width="400" height="200" fill="#1a3937" stroke="#70928a" rx="7"/>
+      <path d="M110 10v200M210 10v200M310 10v200M10 110h400" stroke="#70928a" stroke-dasharray="4 4"/>
+      <g fill="none" stroke-width="14">
+        <path stroke="#ffad67" d="M110 60H88Q60 60 60 88v44q0 28 28 28h22M310 60h22q28 0 28 28v44q0 28-28 28h-22"/>
+        <path class="bend" stroke="#ff9988" d="M110 60h22q28 0 28 28v44q0 28-28 28h-22M310 60h-22q-28 0-28 28v44q0 28 28 28h22"/>
+        <path class="line" stroke="#7cffd3" d="M110 60h200M110 160h200"/>
+      </g>
+      <g fill="#102823" stroke="#ffe6bf" stroke-width="4">
+        <circle cx="110" cy="60" r="7"/><circle cx="110" cy="160" r="7"/>
+        <circle cx="310" cy="60" r="7"/><circle cx="310" cy="160" r="7"/>
+      </g>
+      <g class="open" fill="#ffe6bf" text-anchor="middle">
+        <text x="160" y="73">B</text><text x="260" y="73">C</text>
+        <text x="160" y="173">A</text><text x="260" y="173">D</text>
+      </g>
+    </svg>
+    <figcaption aria-live="polite">
+      <span class="open">B has a wire to the left and a wall above. Down or right?</span>
+      <span class="bend">Two lovely little loops. Neither can reach the other.</span>
+      <span class="line">One loop visits all eight tiles. Back where I started.</span>
+    </figcaption>
+  </figure>
+
+  <p>Try both ways of filling the middle. Can you find a single mismatched contact in either of them?</p>
+  <p>In part one I pay for everything the neighbours can settle between themselves. Two wires pointing in fix a tile. Two blocked sides fix it too. One of each leaves a choice. I pay for four corners.</p>
+  <p>Part two wants <strong>one loop through every usable tile</strong>. Turn down from B to A and I’m back at B in four hops. Half the board is still sitting on the envelope. So B must go straight.</p>
+
+  <details>
+    <summary>What’s the bill for the little board?</summary>
+    <p>Multiply the <a href="@src/solver.blood">cost of the shape</a> by the row number, starting at one, plus a thousand per column to the right. Across the top that’s 5 and 7 × 3,001. Add 11 × 2 and 13 × 3,002 below. I get 60,060.</p>
+    <p>Four horizontal straights at 3 times (1,001 + 2,001 + 1,002 + 2,002) add 18,018. Part two comes to 78,078.</p>
+  </details>
+
+  <h2>A wire has two ends</h2>
+  <p>My first solver used <a href="@root/lib/union_find.blood">union-find</a>. Give each connected piece a name. Merge names when I join pieces. If two gaps already share a name, block the edge between them until the whole circuit is connected.</p>
+  <p>That’s how I got the <a href="@src/part_two_tests.blood">repair five tiles away</a>. I joined a path of 79 tiles to one of 13. At the other end of the new path a turn would now close a loop of 92, leaving six tiles out. Suddenly the wire had to go straight.</p>
+  <p>Look back at Gaps. I’ve got A round to B and C round to D. Join B to C. Put a finger on A. Where does the wire take you?</p>
+  <!-- blood:endpoints.blood:42-49 -->
+  <p>I could keep just the ends. Call B and C <code>i</code> and <code>k</code>. Ask each for its mate at the far end. Those are the only entries I have to write. A remembers D. D remembers A. The guard lets me join them across the bottom because there’s just one path left.</p>
+  <p>I love the smallest possible path. A tile sitting quite alone gets two loose ends, both at the same address. I had 329 of those.</p>
+
+  <details>
+    <summary>I forgot to tell D about A. Would a thousand boards catch me?</summary>
+    <p>I changed the second write so D remembered itself. All 1,000 shifts and reflections of the two examples still passed. On my own board the solver quietly handed the job back to union-find. Even checking both prices would have let me get away with it.</p>
+    <p>So I grew a chain, adding one tile at either end, and <a href="@src/packed_tests.blood">checked both directions</a> after every join. It failed on the first join of the first case.</p>
+  </details>
+
+  <h2>Why scan the whole board again?</h2>
+  <p>Back in part one a stack of fresh repairs had beaten repeated sweeps hands down. Pop a tile, visit its four neighbours, put any new repairs on the stack. Why look at every tile again?</p>
+  <p>Because now I could look at sixteen together. Four bits per tile for required wires, four for blocked sides. That’s 256 combinations. A Blood SIMD <code>swizzle</code> lets sixteen tiles each look up an answer at once, in a table with room for… sixteen answers.</p>
+  <p>Remember the corners. Either half of the byte can settle the matter all by itself.</p>
+  <!-- blood:packed.blood:116-118 -->
+  <p>Blood builds two little tables at compile time from the <a href="@src/trace.blood">original rule</a>. Too little information gives me zero. Combine the answers and check that neighbours still agree, including any I’ve just repaired together.</p>
+
+  <details>
+    <summary>The second pass &nbsp;·&nbsp; How many sweeps?</summary>
+    <p>Four alternating sweeps filled 9,820 holes. A worklist picked up another 1,446 before I needed the loop rule. I chose four by timing it. The worklist finishes the local repairs however early I switch.</p>
+    <p>Both parts went from <strong>637.09 µs</strong> with the stack and union-find to <strong>101.57 µs</strong> with SIMD and pairs. That’s 6.27× faster. The price is a second solver to keep. Oversized boards, failed checks and even circuits with no gaps left after part one go back to the original.</p>
+    <p>I <a href="@src/bench.blood">checked for fallback</a> separately. The timer covered parsing, repairs and both score checks in memory. I took the median of six alternating 31-sample release medians per version on one M5 Max thread with Blood 0.0.25. The <a href="#run">replay</a> caught a single split of 130.292 µs.</p>
+  </details>
+
+  <h2>I left you a clue</h2>
+  <p>For <i>Continuity</i> I cut the loop open. Get power from IN to OUT through all fifteen switches. What do you know about the fourth tile on the top row even before you turn it?</p>
+
+  <!-- experience -->
+
+  <details>
+    <summary>Board one on paper &nbsp;·&nbsp; Nine quarter turns</summary>
+    <p>An elbow stays an elbow. Switch three on the top row turns down. Four has nothing coming from above or from the left. It has to point right and down.</p>
+
+    <!-- wiring -->
+
+    <p>Turn four and five clockwise on top. In the middle go anticlockwise on one, clockwise on two and four. Along the bottom go clockwise on one and three, anticlockwise on four and clockwise on five.</p>
+    <p>Read in rows and you always know the north and west contacts. For an elbow that settles the other two. For a straight, north alone is enough. My <a href="@src/continuity/generator.blood">generator</a> starts with a working route, so every board has exactly one solution.</p>
+  </details>
+
+  <p>The desktop version draws the copper with <a href="https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd">bgpu</a> on Metal. Here it’s SVG. I compiled the same Blood turn rules and power test to <a href="@src/continuity/web/wasm.blood">WebAssembly</a>. Four bits per switch, fifteen switches. I can pass the whole board across to the browser in one integer.</p>
+  <p class="coda">I thought I’d finished with union-find. Three days later I went looking for it again. The <a href="#day-12">workshop</a> had rooms with four doors.</p>
+</div>
