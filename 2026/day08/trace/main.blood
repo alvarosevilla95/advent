@@ -1,0 +1,37 @@
+namespace advent.day08
+
+// Public fixtures only. The page replays the actual visits without needing
+// the input file, a second implementation or a JavaScript square root.
+@derive(std.Json)
+priv struct Recording {
+    seed: str
+    first: u64
+    password: str
+    runs: Vec<Run>
+}
+
+priv fn record(first: u64, length: u64) -> Recording fails { std.Overflow } {
+    let seed = "abcde"
+    let runs = Vec.new<Run>()
+    let password = ""
+    emit_range(seed, first, length, false, mut password, { run => runs.push(run) })?
+    Recording { seed, first, password: move password, runs: move runs }
+}
+
+pub fn trace_data() -> str fails { std.Overflow } {
+    let recordings = Vec.new<Recording>()
+    recordings.push(record(13, 5)?)
+    recordings.push(record(60, 8)?)
+    recordings.push(record(60 + SHIFT, 8)?)
+    std.json.encode(recordings)
+}
+
+namespace advent.day08.trace
+
+pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let template = std.sys.Fs.read_text("day08/trace/index.html")?
+    let page = template.replace("__TRACES__", advent.day08.trace_data()?)
+    std.sys.Fs.make_dir_all(".blood/day08")?
+    std.sys.Fs.write_atomic(".blood/day08/word-pass.html", page)?
+    std.sys.Stdio.write_out(".blood/day08/word-pass.html\n")?
+}

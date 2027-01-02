@@ -111,7 +111,7 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–7 complete · Day 8 next.** The ideas below are candidates. Day 12 is the
+**Days 1–8 complete · Day 9 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
@@ -123,7 +123,7 @@ flagship. The rest can earn their place during the walkthrough.
 | [5 · Rhythmic Factory](README.md#day-5--rhythmic-factory) | Model checking, induction and Wasm | Play a proof at Midnight Diner |
 | [6 · Obscured Airfield](README.md#day-6--obscured-airfield) | Compact graph storage and BFS | Screen the generated Bloodshot demo |
 | [7 · Lava Flows](README.md#day-7--lava-flows) | Sparse certificates and GPU rendering | Explore 96 loops in Caldera |
-| [8 · Word Pass](README.md#day-8--word-pass) | Views, integer arithmetic and mutation testing | Trace a letter backwards |
+| [8 · Word Pass](README.md#day-8--word-pass) | Views, integer arithmetic and mutation testing | [Follow the fold](README.md#follow-the-fold) |
 | [9 · Peaceful Parlor](README.md#day-9--peaceful-parlor) | Linear GPU resources | Play Continuity in the browser |
 | [10 · Icy Expanse](README.md#day-10--icy-expanse) | Scoped arenas | Polar Relay recording, then consider a 3D port |
 | [11 · Sprawling Warehouse](README.md#day-11--sprawling-warehouse) | Algebraic data types and interpretation | Step through a tiny program |
@@ -463,3 +463,42 @@ Keep the lava and teal palette. Load the standalone page on demand,
 retain keyboard stepping, the text explanation and the Canvas fallback.
 Credit [blood-web](https://github.com/anomalyco/blood-web/tree/3f1b2592314d5529a44578bd515bc5dcc8f164f1)
 for the WebGL host and preserve the bundled MIT notice.
+
+### Day 8 · Word Pass
+
+**Puzzle.** At step `n`, reverse the `n` letters starting at position
+`n` and append them. Extract a password, then extract another one
+100 trillion positions further on.
+
+**Opening question.** With seed `abcde`, positions 12–15 map to 7, 6, 5, 4.
+How many square roots do we need? One. Now try 13–17. The first three
+map to 6, 5, 4 and the next two to 9, 8. Even the first group splits
+again. Position 6 came from step one, while 5 and 4 are already in the seed.
+
+**What paid off?** Both parts went from 873.79 ns to 268.30 ns, saving
+605.49 ns (3.26×). The original allocated 1,544 bytes once. The new
+solver allocated nothing on this input. We used Blood 0.0.25 on one
+M5 Max thread and alternated six 31-sample release runs per version.
+The figures are medians of run medians, including parsing and password
+checks with the input already in memory.
+
+**The trade-off.** One [recursive walk](day08/runs.blood) handles both
+parts. It spends a stack frame per level and shares a square root until
+the next boundary. Part 1 replaces a 1,359-byte prefix with 12 lookups.
+Part 2 takes 16 instead of 91. Frequent splits reduce sharing. Keep the
+literal prefix builder and single-letter solver as readable references.
+There is no input-specific shortcut or fallback to exercise here.
+
+**The test that mattered.** Generate a range guaranteed to cross a step.
+Check the near password against complete reversed blocks and the far one
+against individual letters. The [backwards split mutation](day08/MUTATIONS.md#second-pass--crossing-a-reversal)
+failed on seed 0. A separate test checks the grouping itself, since
+tracing each letter separately could pass every password comparison.
+
+**Essay and showcase.** Embed [Follow the fold](README.md#follow-the-fold)
+in the chapter. Select the first letter, predict its neighbour's journey,
+then jump 100 trillion positions. A Blood callback records the solver's
+actual groups and derived JSON supplies the page. About 11 KiB including
+three public traces, no external assets. Keep the crimson letterpress
+design, native buttons, textual itinerary and no-script example. Credit
+[Lancet and Pathogen](day08/MUTATIONS.md) for the earlier test discoveries.

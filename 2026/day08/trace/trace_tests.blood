@@ -1,0 +1,26 @@
+namespace advent.day08
+
+test "public recordings recover both example passwords in output order" {
+    for (first, expected) in [(13u64, "aedeb"), (60, "dceacbed"), (60 + SHIFT, "edebcaac")] {
+        let trace = record(first, expected.len())?
+        assert trace.password == expected
+        for i in 0..expected.len() {
+            let p = first + i
+            let done = false
+            for run in trace.runs {
+                if i >= run.offset && i < run.offset + run.count {
+                    assert !done
+                    let j = i - run.offset
+                    assert p == (if run.backwards { run.first - j } else { run.first + j })
+                    if run.step == 0 {
+                        assert trace.seed.byte(p - 1) == expected.byte(i)
+                        done = true
+                    } else {
+                        p = if run.backwards { run.source + j } else { run.source - j }
+                    }
+                }
+            }
+            assert done
+        }
+    }
+}

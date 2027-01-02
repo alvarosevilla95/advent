@@ -1048,50 +1048,61 @@ On macOS, render a Metal frame without opening a window with
 
 ## Day 8 · Word Pass
 
-`blood run advent.day08.main --release` prints both parts using the example
-until you download the input. The [parser](day08/request.blood) borrows
-the ASCII seed and converts the one-based start and length into a checked
-half-open range. Only the model namespace can construct or change a
-`Request`. The [solver](day08/solver.blood) reserves the exact prefix
-length and stops partway through the last reversed block if necessary.
+At step `n`, take `n` letters starting at position `n` (one-based),
+reverse them and append the result. Part 1 asks for a password at a
+given position. Part 2 moves that position forward by 100 trillion.
 
-[Part 2](day08/part_two.blood) traces each requested position back to
-the seed. Number the appended letters from one. For letter `d`, the number
-of whole steps completed before it is `(isqrt(8 * (d - 1) + 1) - 1) / 2`
-using integer division. Add one to get step `n`. Its last letter came from
-position `n`, so moving left within that block moves right in the source.
-The checked multiplication supports appended positions through `2^61` and
-returns `std.Overflow` beyond that. Only the password needs storage.
+```sh
+blood run advent.day08.main --release
+blood run advent.day08.trace.main --release
+blood test day08 --skip-tag vm --engine native --release
+blood test day08 --tag vm --engine vm --seeds 1000
+BLOOD_THREADS=1 blood run advent.day08.compare.main --release
+```
 
-Run `blood test day08` for the examples and parser checks. To exercise
-all four properties more thoroughly, run
-`blood test day08 --tag vm --engine vm --seeds 1000`. A forward copy
-preserves prefixes while disagreeing with the [reference](day08/solver_tests.blood).
-If both versions truncate before reversing, they agree but can violate
-prefix consistency. The [lookup tests](day08/part_two_tests.blood) check
-small positions against the reference and large positions on both sides
-of step boundaries.
+The CLI uses the example until you download the input. The comparison
+requires the real input. The [parser](day08/request.blood) borrows the
+ASCII seed and checks the half-open range. Only its namespace can
+construct or change a `Request`.
 
-With the real input, `blood run advent.day08.compare.main --release`
-runs the [benchmark](day08/bench.blood). Each row is timed independently
-and excludes file I/O. These are medians of five release runs with 31
-samples each on the M5 Max using Blood 0.0.25.
+**Start with one letter.** The [original Part 1](day08/solver.blood)
+builds the prefix through the password's end. The [original Part 2](day08/part_two.blood)
+traces one letter at a time. Number appended letters from one. Before
+letter `d`, there are `(isqrt(8 * (d - 1) + 1) - 1) / 2` complete steps.
+Add one to get step `n`. Its last letter came from position `n`.
 
-| Work per iteration | Median | Heap allocations |
+**Now follow a group.** The [CLI solver](day08/runs.blood) traces both
+passwords in runs. With seed `abcde`, positions 13–15 came from 6, 5, 4.
+Positions 16–17 came from 9, 8. Each group reverses direction and can
+split again. Check the far end up front because a group can start within
+the supported range and finish outside it. Appended positions above
+`2^61` return `std.Overflow`. The originals remain available as `reference`.
+
+The [benchmark](day08/bench.blood) checks both passwords, reports grouped
+and individual lookup counts, then times the original stages separately.
+Both combined timings include parsing and exclude file I/O. These are
+medians of six alternating 31-sample release runs per version on one
+M5 Max thread with Blood 0.0.25.
+
+| Both parts | Median | Heap allocations |
 | --- | ---: | ---: |
-| Parse | 14.4 ns | 0 |
-| Part 1 with a parsed request | 397.0 ns | 1 |
-| Parse and solve Part 1 | 408.6 ns | 1 |
-| Part 2 with a parsed request | 435.9 ns | 0 |
+| Prefix and single-letter lookups | 873.79 ns | 1 |
+| Reversed runs | 268.30 ns | 0 |
 
-Part 1 built a 1,359-byte prefix. Part 2 skipped ahead by 100 trillion
-positions and traced only the 16 requested letters. The password fit
-inline in `str` on this build. Longer passwords may allocate.
-See the [Day 8 field notes](LEARNING.md#day-8--word-pass) for why the
-number of jumps grows so slowly.
+Part 1 replaces a 1,359-byte prefix with 12 grouped lookups. Part 2
+needs 16 lookups instead of 91. The two 16-letter strings fit inline
+on this build. Longer passwords may allocate. See the [field notes](LEARNING.md#day-8--word-pass)
+for the jump count and [mutation experiments](day08/MUTATIONS.md) for
+the backwards split that failed on the first generated case.
 
-See [Lancet and Pathogen](day08/MUTATIONS.md) for the mutation runs,
-the typo that exposed a test gap and the arithmetic change no test can detect.
+### Follow the fold
+
+Open `.blood/day08/word-pass.html` after running the trace command.
+[Blood records](day08/trace/main.blood) the first split and both public
+example passwords. Choose a letter in the [standalone page](day08/trace/index.html)
+to follow its group down to the seed. Try the first and second letters
+of `aedeb`. They start together but only one of them needs a second jump.
+The page reads no input files and works offline.
 
 ## Day 9 · Peaceful Parlor
 

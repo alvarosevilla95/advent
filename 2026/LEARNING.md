@@ -578,6 +578,13 @@ With fixed-width arithmetic, a lookup takes O(log log p) jumps and constant
 extra space. All 16 letters took five or six jumps each. The result fit
 inline in Blood's `str` and the solver made no heap allocations.
 
+**Second pass.** [Follow the fold](README.md#follow-the-fold) shows why
+adjacent letters can share the same inverse step. Inside one reversal,
+increasing the destination by one decreases the source by one. At the
+next boundary we split and start again. That reduced the real Part 2
+from 91 lookups to 16. A visitor takes a `Run` by value. The solver
+ignores it, the benchmark counts it and the demo records it.
+
 **What can a passing test hide?** Copying forwards still preserved every
 shorter prefix. The [reference](day08/solver_tests.blood) caught it and
 Blood shrank the failure to seed `ba` and length four. When we made both

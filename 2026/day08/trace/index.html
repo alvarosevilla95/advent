@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Word Pass · Advent of Blood</title>
+<style>
+:root { color-scheme:dark; --ink:#f5ebd8; --dim:#b6ada3; --red:#ff665f; --rule:#524844; --paper:#191616; --mono:ui-monospace,Menlo,monospace }
+* { box-sizing:border-box }
+body { margin:0; background:radial-gradient(ellipse at 50% 0,#301a1b,transparent 440px),#100f10; color:var(--ink); font:16px/1.5 system-ui,sans-serif; min-height:100vh }
+main { width:min(800px,94%); margin:auto; padding:clamp(18px,5vw,48px) 0 }
+header,footer,.pair { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+header,footer,.kicker { font: bold 11px/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase }
+header { padding-bottom:12px; border-bottom:3px double var(--rule) }
+header span,em { color:var(--red) }
+h1 { margin:20px 0 8px; font:italic clamp(50px,10vw,84px)/1 Georgia,serif; letter-spacing:-.06em }
+p { margin:10px 0 20px; color:var(--dim); max-width:64ch }
+button { appearance:none; background:transparent; color:var(--ink); border:1px solid var(--rule); border-radius:3px; cursor:pointer; font:inherit; min-height:44px }
+button:hover { border-color:var(--red) }
+button:focus-visible { outline:3px solid white; outline-offset:2px }
+button[aria-pressed=true] { background:var(--ink); color:var(--paper); border-color:var(--ink) }
+nav { display:flex; gap:6px; font:13px var(--mono) }
+nav button { flex:1; padding:6px }
+article { margin-top:14px; padding:clamp(12px,3vw,28px); background:var(--paper); border:1px solid var(--rule); border-top:3px solid var(--red) }
+.kicker,footer { color:var(--dim) }
+#seed { font:18px var(--mono); letter-spacing:.2em }
+#seed b { color:var(--red); text-decoration:underline }
+.grid { display:grid; grid-template-columns:repeat(var(--size),minmax(0,1fr)); gap:5px }
+#letters { margin:16px 0 4px }
+#letters button { padding:0; font:italic 36px/1.5 Georgia,serif; border-bottom-width:4px }
+#letters button[aria-pressed=true] { background:var(--red); border-color:var(--red) }
+#levels { display:grid; gap:8px; margin:16px 0 }
+.run { display:flex; align-items:center; justify-content:center; min-height:31px; background:#393332; color:#d5cabc; border-radius:3px; font:13px var(--mono) }
+.run.active { color:var(--ink); background:#682526; box-shadow:inset 0 0 0 1px var(--red) }
+.run.done { color:#191616; background:#d7c8ae }
+.done.active { background:var(--red) }
+#detail { border-top:1px dashed var(--rule); padding-top:14px; font:13px/1.6 var(--mono) }
+#trail { list-style:none; margin:8px 0 0; padding:0 }
+li { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0 8px }
+li span { color:var(--dim) }
+li:last-child { color:var(--red) }
+footer { margin-top:14px; letter-spacing:.05em }
+[hidden] { display:none }
+@media(max-width:540px) {
+ body { font-size:14px } nav,.kicker,header,footer { font-size:10px }
+ .grid { gap:3px } .run { font-size:11px }
+ .run { white-space:nowrap; letter-spacing:-.05em }
+ #detail { font-size:12px } li { display:block; margin-top:6px } li span { display:block }
+}
+</style>
+<main>
+<header>Advent of Blood <span>08 / 12 &nbsp;✳&nbsp; Word Pass</span></header>
+<h1>Follow the <em>fold.</em></h1>
+<p>Pick a letter to trace it back to the seed. Read down the page. Each numbered bar groups letters from the same step. Arrows show reading direction. A diamond marks the seed.</p>
+<noscript>With seed abcde, positions 13–17 spell aedeb. Step 4 maps 13–15 to 6, 5, 4. Step 5 maps 16–17 to 9, 8. Follow position 13 through 6 to seed position 1 to recover a.</noscript>
+<section hidden>
+  <nav aria-label="Example">
+    <button>First split</button><button>Part 1</button><button>Part 2</button>
+  </nav>
+  <article>
+    <div class="pair"><span class="kicker" id="start"></span><span id="seed"></span></div>
+    <div class="grid" role="group" aria-label="Choose a password letter" id="letters"></div>
+    <div id="levels" aria-hidden="true"></div>
+    <div id="detail" aria-live="polite" aria-atomic="true">
+      <div class="kicker" id="summary"></div>
+      <ol id="trail"></ol>
+    </div>
+  </article>
+  <footer><span id="cost"></span><span>Recorded in Blood</span></footer>
+</section>
+</main>
+<script>
+const recordings = __TRACES__;
+const $ = id => document.getElementById(id);
+const tabs = [...document.querySelectorAll('nav button')];
+const format = n => n.toLocaleString('en-US');
+const node = (tag, text) => {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+};
+
+function show(example) {
+  const {seed, first, password, runs} = recordings[example];
+  tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', i === example));
+  $('start').textContent = 'Start · ' + format(first);
+  $('letters').style.setProperty('--size', password.length);
+  $('letters').replaceChildren();
+  $('levels').replaceChildren();
+
+  // Visits arrive depth first. Each letter's path tells us which row to draw.
+  const paths = Array.from(password, () => []);
+  const bars = [];
+  for (const run of runs) {
+    const depth = paths[run.offset].length;
+    if (!$('levels').children[depth]) {
+      const row = node('div', '');
+      row.className = 'grid';
+      row.style.setProperty('--size', password.length);
+      $('levels').append(row);
+    }
+    const bar = node('div', run.step ? (run.backwards ? '← ' : '→ ') + format(run.step) : '◆');
+    bar.className = run.step ? 'run' : 'run done';
+    bar.style.gridColumn = (run.offset + 1) + ' / span ' + run.count;
+    $('levels').children[depth].append(bar);
+    bars.push(bar);
+    for (let j = 0; j < run.count; ++j) {
+      const delta = run.backwards ? -j : j;
+      paths[run.offset + j].push({bar, run, position:run.first + delta,
+        source:run.step ? run.source - delta : run.first + delta});
+    }
+  }
+  const jumps = runs.filter(r => r.step);
+  const separate = jumps.reduce((n, run) => n + run.count, 0);
+  $('cost').textContent = jumps.length + ' lookups in groups · ' + separate + ' individually';
+
+  function select(i) {
+    const path = paths[i];
+    Array.from($('letters').children).forEach((button,j) => button.setAttribute('aria-pressed', j === i));
+    bars.forEach(bar => bar.classList.remove('active'));
+    $('seed').replaceChildren('Seed ');
+    Array.from(seed).forEach((letter,j) => $('seed').append(node(j+1 === path.at(-1).source ? 'b' : 'span', letter)));
+    $('summary').textContent = 'Letter ' + (i+1) + ' · ' + password[i] + ' · ' + (path.length-1) + (path.length === 2 ? ' reversal' : ' reversals');
+    $('trail').replaceChildren();
+    for (const {bar,run,position,source} of path) {
+      bar.classList.add('active');
+      const item = node('li', '');
+      if (run.step) {
+        const count = run.count === 1 ? 'alone' : run.count + ' together';
+        item.append(node('span', 'Step ' + format(run.step) + ' · ' + count),
+          format(position) + ' → ' + format(source));
+      } else {
+        item.append(node('span', 'Seed'), format(source) + ' → ' + password[i]);
+      }
+      $('trail').append(item);
+    }
+  }
+  Array.from(password).forEach((letter,i) => {
+    const button = node('button', letter);
+    button.setAttribute('aria-label', letter + ' at position ' + format(first + i));
+    button.onclick = () => select(i);
+    $('letters').append(button);
+  });
+  select(0);
+}
+tabs.forEach((tab,i) => tab.onclick = () => show(i));
+show(0);
+document.querySelector('section').hidden = false;
+</script>
+</html>
