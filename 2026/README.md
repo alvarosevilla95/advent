@@ -1861,28 +1861,36 @@ per version, including parsing. Both agreed with heap Dijkstra.
 
 From `2026/`, build one offline page with Blood, Git and Python 3.
 The [build](day12/workshop/web/build.sh) fetches the same pinned bgpu
-as the native viewer. Open the resulting file directly in Chrome.
+as the native viewer. The site edition requires `inputs/day12.txt`.
+It embeds the entire file in the generated HTML. Anyone with the page
+can recover that input. The HTML stays out of Git.
 
 ```sh
 day12/workshop/web/build.sh
 open .blood/day12/browser/public/index.html
 ```
 
-Click **Muted** to turn on sound, then choose **Take the tour** for a
-24-second descent and return. Try pausing at depth 9 and stepping with
+Both editions open paused at step 0, the west door. **Play** starts
+there. **Take the tour** jumps near the middle for a 24-second descent
+and return. Try pausing at depth 9 and stepping with
 the arrow keys. On touchscreens, tap the map to zoom in, drag to pan
 and use − or + beside the timeline to change depth by one level.
-Open **Field notes** for the controls and the active renderer.
-The page always uses the public example. It can run offline after
-the build and never asks for the personal input.
+Open **Field notes** for the active renderer. **Full screen** hides
+the browser toolbar so the desktop scene fills the viewport.
+
+To build without personal data, run `day12/workshop/web/build.sh --example`
+and open `.blood/day12/browser/example/index.html`. This produces a
+separate 5 × 5 workshop and leaves the site edition untouched.
 
 The [Wasm bridge](day12/workshop/web/bridge.blood.in) calls the same
 [player](day12/workshop/player.blood.in) and [scene](day12/workshop/scene.blood.in)
 as the native window. [WebGPU](day12/workshop/web/gpu.js) draws the same
-48-byte quads with the original WGSL. The [Canvas 2D fallback](day12/workshop/web/canvas.js)
+48-byte quads with the original WGSL. Without WebGPU, [WebGL 2](day12/workshop/web/gl.js)
+uses the same shaders [translated by bnaga](day12/workshop/web/glsl.py).
+If neither GPU API is available, [Canvas 2D](day12/workshop/web/canvas.js)
 keeps the map interactive with simpler lighting. Its still illustration
-and the phone header are a crop of the public film's poster.
-Sound starts muted and needs Web Audio with a 48 kHz AudioWorklet.
+and the phone header are a crop of the example film's poster.
+The first playback gesture enables the 48 kHz AudioWorklet. M toggles sound.
 
 With Node.js, run the [offline check](day12/workshop/web/check.mjs)
 against the Wasm embedded in the page. On macOS you can also compare
@@ -1890,8 +1898,15 @@ all 2,304,000 samples with the native film score.
 
 ```sh
 node day12/workshop/web/check.mjs
-day12/workshop/run.sh --public-soundtrack .blood/day12/browser/score-test.wav
-node day12/workshop/web/check.mjs .blood/day12/browser/score-test.wav
+day12/workshop/run.sh --soundtrack
+node day12/workshop/web/check.mjs .blood/day12/workshop/music-box.wav
+```
+
+For the example build, compare with the example score instead.
+
+```sh
+day12/workshop/run.sh --public-soundtrack .blood/day12/browser/example.wav
+node day12/workshop/web/check.mjs --example .blood/day12/browser/example.wav
 ```
 
 #### Run the native viewer
@@ -1926,7 +1941,8 @@ with libx264 and AAC plus ffprobe produce and check
 fresh score in a temporary directory. The personal capture commands below
 can include private data.
 
-**Take the tour.** Launch with `--tour` for a 24-second descent to the
+**Take the tour.** By default the viewer starts paused at the west door.
+Launch with `--tour` for a 24-second descent to the
 workshop floor and back. Pause at any point or take over by zooming,
 panning, stepping or seeking. The [illustration](day12/workshop/press.wgsl) borrows its black
 paper, crimson ink and worn stamps from [Blood](https://blood-lang.org/).

@@ -49,7 +49,7 @@ already in memory. All 23 answers were checked after each pass.
    remain in the history for anyone who wants to retrace the experiments.
 3. **Bring The Long Way In to the browser first.** The [offline edition](README.md#open-the-browser-edition)
    runs the native player, scene and synthesizer in Wasm. The first
-   chapter can embed it without a server or any personal data.
+   chapter uses the real 19 × 19 workshop and opens at the west door.
 4. **Write the chapters.** Turn the notes into essays, link related
    discoveries across days and give the performance challenge its own
    account. Let the site work even for someone who only reads one essay.
@@ -103,7 +103,9 @@ logic compiled to Wasm, WebGPU or WebGL, and Web Audio. These are options
 to test with Day 12. Keep a recording available for unsupported devices.
 Start audio on user request and offer a reduced-motion way to explore.
 
-Use public or original fixtures. Check generated pages, videos and audio
+Use public or original fixtures by default. Day 12's interactive page is
+the deliberate exception. Its site build embeds the actual Day 12 input.
+Check generated pages, videos and audio
 before publishing. Personal runs can embed puzzle data or answers, even
 when the input files themselves are ignored. Keep a record of credits,
 including [blood-nix](https://github.com/grisetio/blood-nix),
@@ -668,8 +670,9 @@ heap Dijkstra. The smaller public example takes the fallback.
 dives nine levels into the example near its midpoint, following a light
 on a 19,472,200-step route. One sample journey drives the map and the
 music box. The captioned 24-second H.264/AAC tour is about 12 MiB. Use
-the poster until the reader presses play. The [interactive edition](README.md#open-the-browser-edition)
-also fits in a single HTML file of about 200 KiB. It keeps the crimson
+the poster for the example film only. The [interactive edition](README.md#open-the-browser-edition)
+uses the real workshop, with 720 shared routes and 361 rooms per level
+of subdivision. It fits in a single HTML file of about 270 KiB. It keeps the crimson
 ink, camera controls, keyboard stepping and optional synthesized sound. Credit
 [bgpu](https://github.com/Joseluk/bgpu/tree/320d8dc0f6cac5428bd3a4b7a96ba4095af1cdbd),
 FFmpeg and [Blood](https://blood-lang.org/) for the visual inspiration.

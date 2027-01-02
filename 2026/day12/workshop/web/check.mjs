@@ -2,9 +2,15 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 
-const file = new URL("../../../.blood/day12/browser/public/index.html", import.meta.url);
+const example = process.argv[2] === "--example";
+const edition = example ? "example" : "public";
+const root = new URL("../../../", import.meta.url);
+const file = new URL(`.blood/day12/browser/${edition}/index.html`, root);
 const page = readFileSync(file, "utf8");
-const bytes = Buffer.from(page.match(/atob\("([A-Za-z0-9+/=]+)"\)/)[1], "base64");
+const bytes = Buffer.from(page.match(/const bytes = decode\("([A-Za-z0-9+/=]+)"\)/)[1], "base64");
+const input = Buffer.from(page.match(/const input = decode\("([A-Za-z0-9+/=]*)"\)/)[1], "base64");
+if (example) assert.equal(input.length, 0);
+else assert(input.length && input.equals(readFileSync(new URL("inputs/day12.txt", root))));
 const module = new WebAssembly.Module(bytes);
 assert.deepEqual(WebAssembly.Module.imports(module), []);
 function instance() {
@@ -14,28 +20,43 @@ function instance() {
 }
 
 const wasm = instance();
-const id = wasm.workshop_open();
+const source = input.length ? wasm.blood_alloc(input.length, 16) >>> 0 : 0;
+new Uint8Array(wasm.memory.buffer, source, input.length).set(input);
+const id = wasm.workshop_open(source, input.length);
+if (source) wasm.blood_free(source, input.length);
+const route = wasm.blood_alloc(16, 16) >>> 0;
 assert(id);
 const send = (kind, x = 0, y = 0) => wasm.workshop_event(id, kind, x, y);
-const ptr = wasm.blood_alloc(4 * 131072, 16) >>> 0;
+const ptr = wasm.blood_alloc(4 * 262144, 16) >>> 0;
 assert(ptr);
 function frame(dt = 0) {
-  const length = wasm.workshop_frame(id, dt, ptr, 131072);
-  assert(length > 8 && length <= 131072 && (length - 8) % 12 === 0);
+  const length = wasm.workshop_frame(id, dt, route, 2, ptr, 262144);
+  assert(length > 8 && length <= 262144 && (length - 8) % 12 === 0);
   const data = new Float32Array(wasm.memory.buffer, ptr, length);
   assert(data.every(Number.isFinite));
-  const [cue, playing, muted, zoom, high, low, tour, following] = data;
-  return {cue, playing, muted, zoom, step: high * 65536 + low, tour, following};
+  const [cue, playing, muted, zoom, width, routes, tour, following] = data;
+  const [step, last] = new BigUint64Array(wasm.memory.buffer, route, 2);
+  return {cue, playing, muted, zoom, step, last, width, routes, tour, following};
 }
 
 const initial = frame();
-assert.equal(initial.step, 9736100);
-assert(initial.muted && !initial.playing);
-send(7, 256, 1); // 2^24 + 1 does not fit in a single float.
-assert.equal(frame().step, 16777217);
+assert.equal(initial.step, 0n);
+assert(!initial.muted && !initial.playing);
+if (example) {
+  assert.equal(initial.last, 19472200n);
+  assert.equal(initial.width, 5);
+}
+const anchor = initial.last >= 500000000000000n ? 500000000000000n : initial.last / 2n;
+wasm.workshop_seek(id, initial.last - 1n);
+assert.equal(frame().step, initial.last - 1n);
 send(3, 39, 1);
-assert.equal(frame().step, 16777218);
+assert.equal(frame().step, initial.last);
+send(3, 82, 1);
+assert.equal(frame().step, 0n);
 send(0, 1100, 587);
+send(1, 1);
+send(1, 0);
+assert.equal(frame().muted, 1);
 send(1, 1);
 assert.equal(send(1, 0), 1);
 assert.equal(frame().muted, 0);
@@ -44,7 +65,8 @@ const audio = instance();
 const box = audio.workshop_audio_open();
 const scratch = audio.blood_alloc(3200 * 4, 16) >>> 0;
 assert(box && scratch);
-const native = process.argv[2] && readFileSync(process.argv[2]);
+const wav = process.argv[example ? 3 : 2];
+const native = wav && readFileSync(wav);
 if (native) {
   assert.equal(native.toString("ascii", 36, 40), "data");
   assert.equal(native.length, 44 + 720 * 3200 * 2);
@@ -52,7 +74,7 @@ if (native) {
 send(4);
 const start = frame();
 assert(start.tour && start.playing);
-const needed = wasm.workshop_frame(id, 1/30, 0, 0);
+const needed = wasm.workshop_frame(id, 1/30, route, 2, 0, 0);
 assert(needed > 8);
 const retry = frame();
 assert(retry.step > start.step);
@@ -79,9 +101,10 @@ for (let n = 0; n < 720; n++) {
 assert(peak > .08 && peak < 1);
 const end = frame(1/30);
 assert(!end.tour && !end.playing && end.zoom === 0);
-assert.equal(end.step, initial.step + 120);
+assert.equal(end.step, anchor + 120n);
 assert.equal(end.cue, 0);
 wasm.workshop_close(id);
-wasm.blood_free(ptr, 131072 * 4);
+wasm.blood_free(route, 16);
+wasm.blood_free(ptr, 262144 * 4);
 audio.blood_free(scratch, 3200 * 4);
-console.log("Passed: public route, exact seek, frame resize, 720 tour frames and 24 s stereo.");
+console.log(`Passed: ${initial.width}×${initial.width}, ${initial.routes} shared routes, exact seek, frame resize, 720 tour frames and 24 s stereo.`);

@@ -23,9 +23,13 @@ priv struct Player {
 }
 
 priv fn player(j: Journey) -> Player {
+    Player { step: 0, camera: overview(j) }
+}
+
+// The film dives near the middle of the crossing. Free exploration starts west.
+priv fn tour_anchor(j: Journey) -> u64 {
     let count = j.routes[j.root].count
-    let step = if count > 500_000_000_000_000 { 500_000_000_000_000u64 } else { count / 2 }
-    Player { step, camera: overview(j) }
+    if count > 500_000_000_000_000 { 500_000_000_000_000u64 } else { count / 2 }
 }
 
 priv fn start_tour(j: Journey) -> Player {
@@ -45,7 +49,7 @@ priv fn tour_frame(mut p: Player, j: Journey) {
     p.camera.goal = 9.0*smoothstep(t)
     let last = j.routes[j.root].count-1
     let lead = std.num.clamp(1.0-seconds/2.0,0.0,1.0)
-    let anchor = player(j).step
+    let anchor = tour_anchor(j)
     let span = (anchor/32).to_f64()
     let base = anchor-(span*lead*lead*lead).to_u64()
     let walk = seconds*5.0

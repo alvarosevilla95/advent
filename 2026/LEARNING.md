@@ -1015,12 +1015,21 @@ translates events, schedules frames and hands those floats to WebGPU.
 Calling WebGPU from JavaScript lets the page await device creation
 without requiring WebAssembly JavaScript Promise Integration (JSPI).
 
-Two details from earlier days came back. The public journey has
-19,472,200 steps, beyond the range where every integer fits in an
-`f32`. The [bridge](day12/workshop/web/bridge.blood.in) sends the step
-in two 16-bit pieces. And if a scene outgrows the output buffer, the
+Two details from earlier days came back. Even the 19,472,200-step
+example exceeds the range where every integer fits in an `f32`.
+The [bridge](day12/workshop/web/bridge.blood.in) keeps both the step
+and route length in `u64` slots. JavaScript reads them as `BigInt`
+through a `BigUint64Array`. If a scene outgrows the output buffer, the
 host retries with zero elapsed time and makes a fresh view of Wasm
 memory. Advancing again would skip part of the journey.
+
+**Why did the first port look so different?** We were looking at
+25 rooms in the example and 361 in the real map. We compared the
+same real input at step 0, all ten integer depths, 1536 × 960 and
+shader time 2 s. Across 14,745,600 pixels, Chrome WebGPU and the native
+capture differed at seven pixels, each by one channel level. WebGL 2
+matched about 99.96% exactly using the shaders translated by bnaga.
+Those are observations on one machine. Canvas 2D simplifies the art.
 
 The [audio worklet](day12/workshop/web/worklet.js) instantiates the
 same compiled module a second time. The player and the music box have

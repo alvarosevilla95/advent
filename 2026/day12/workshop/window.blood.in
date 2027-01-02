@@ -3,6 +3,7 @@ namespace advent.day12
 // Inject window events at design resolution, independently of the display scale.
 priv fn check_controls(j: Journey) {
     let p = player(j)
+    assert p.step == 0 && !p.playing && !p.tour
     let reset = bgpu_window.Event.Key { key: .Char(82), pressed: true }
     let click = bgpu_window.Event.MouseButton { button: .Left, pressed: true }
     handle(mut p, j, .MouseMoved { x: 300.0, y: 300.0 }, 1280, 800)
@@ -215,6 +216,7 @@ priv fn check_tour(plan: Schematic, j: Journey) {
         assert a.step == b.step && a.fraction == b.fraction
     }
     assert a.tour && a.camera.zoom == 9.0 && a.elapsed == 12.0
+    assert a.step == tour_anchor(j) + 60
     handle(mut a,j,.Key { key: .Space, pressed: true },1280,800)
     advance(mut a,j,0.05)
     assert !a.playing && a.elapsed == 12.0 && music_cue(plan,j,a) == 0

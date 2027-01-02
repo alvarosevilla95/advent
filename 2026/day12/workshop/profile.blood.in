@@ -55,6 +55,7 @@ priv fn sweep(d: bgpu.Device, mut r: Renderer, plan: Schematic, j: Journey,
 {
     let times = Vec.with_capacity<Timing>(FRAMES)
     let p = player(j)
+    p.step = tour_anchor(j) // Keep the historical profiling workload.
     // Vary which depth comes just after the wait. Keep slots in submission
     // order and record the actual camera depth separately.
     let first = run*FRAMES/SWEEPS

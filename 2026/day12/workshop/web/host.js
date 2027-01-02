@@ -5,20 +5,39 @@ async function openWorkshop() {
   const {module, instance} = await WebAssembly.instantiate(bytes);
   const wasm = instance.exports;
   wasm.__wasm_call_ctors?.();
-  const id = wasm.workshop_open();
-  if (!id) throw new Error("Could not construct the public journey");
+  const source = input.length ? wasm.blood_alloc(input.length, 16) >>> 0 : 0;
+  if (input.length && !source) throw new Error("Could not allocate the input");
+  new Uint8Array(wasm.memory.buffer, source, input.length).set(input);
+  const id = wasm.workshop_open(source, input.length);
+  if (source) wasm.blood_free(source, input.length);
+  if (!id) throw new Error("Could not construct the journey");
+  const route = wasm.blood_alloc(16, 16) >>> 0;
+  if (!route) throw new Error("Could not allocate the route counters");
 
   const viewport = element("viewport");
   let canvas = viewport.querySelector("canvas");
   let draw;
-  function fallback(reason) {
-    if (reason) console.warn("Using Canvas 2D", reason);
+  function freshCanvas() {
     // A canvas cannot change its context type after WebGPU initialization.
     const replacement = canvas.cloneNode();
     canvas.replaceWith(replacement);
     canvas = replacement;
+  }
+  function software() {
+    freshCanvas();
     draw = canvasRenderer(canvas);
     element("backend").textContent = "Canvas 2D";
+  }
+  function fallback() {
+    freshCanvas();
+    try {
+      draw = webglRenderer(canvas, software);
+    } catch (error) {
+      console.warn("WebGL initialization failed", error);
+      draw = null;
+    }
+    if (draw) element("backend").textContent = "WebGL 2";
+    else software();
   }
   try {
     draw = await gpuRenderer(canvas, fallback);
@@ -53,21 +72,27 @@ async function openWorkshop() {
   }
   reserve(32768);
   function frame(dt, seconds) {
-    let size = wasm.workshop_frame(id, dt, ptr, capacity);
+    let size = wasm.workshop_frame(id, dt, route, 2, ptr, capacity);
     if (size > capacity) {
       reserve(size);
-      size = wasm.workshop_frame(id, 0, ptr, capacity);
+      size = wasm.workshop_frame(id, 0, route, 2, ptr, capacity);
     }
     if (size < 8 || size > capacity || (size - 8) % 12) throw new Error("Invalid scene size");
     // Wasm may grow memory during any call. No typed view lives past this frame.
     const data = new Float32Array(wasm.memory.buffer, ptr, size);
-    const [cue, playing, muted, zoom, hi, lo, tour, following] = data;
+    const [cue, playing, muted, zoom, width, , tour, following] = data;
+    const [step, last] = new BigUint64Array(wasm.memory.buffer, route, 2);
     sound.cue(cue);
     draw(data.subarray(8), seconds);
-    const step = hi * 65536 + lo;
     const seek = element("seek");
-    if (+seek.value !== step) seek.value = step;
-    text("position", step.toLocaleString("en-US") + " / 19,472,200");
+    if (seek.max === "1") {
+      seek.max = String(last);
+      text("cells", String(width * width));
+      text("length", last.toLocaleString("en-US"));
+    }
+    if (seek.value !== String(step)) seek.value = String(step);
+    text("position", step.toLocaleString("en-US"));
+    seek.title = step.toLocaleString("en-US") + " / " + element("length").textContent;
     text("depth", "Depth " + zoom.toFixed(2));
     text("play", playing ? "Pause" : "Play");
     if (!element("sound").disabled) text("sound", muted ? "Muted" : "Sound on");
@@ -106,8 +131,7 @@ async function openWorkshop() {
     button.onclick = () => key(+button.dataset.key);
   });
   element("seek").oninput = e => {
-    const step = Number(e.target.value);
-    send(7, step >>> 16, step & 65535);
+    wasm.workshop_seek(id, BigInt(e.target.value));
   };
   element("tour").onclick = () => {
     send(4);
@@ -201,6 +225,7 @@ async function openWorkshop() {
     observer.disconnect();
     sound.close();
     wasm.blood_free(ptr, capacity * 4);
+    wasm.blood_free(route, 16);
     wasm.workshop_close(id);
   });
   status.textContent = "";

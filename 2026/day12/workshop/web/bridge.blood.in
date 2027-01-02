@@ -3,12 +3,14 @@ namespace advent.day12
 priv struct Workshop { plan: Schematic, j: Journey, p: Player }
 
 @export("workshop_open")
-pub fn web_open() -> u64 {
-    let plan = try { parse(example())? } catch { _ => { return 0u64 } }
+pub fn web_open(source: [u8]) -> u64 {
+    let plan = try {
+        let text = if source.len() == 0 { example() } else { std.text.from_utf8_slice(source)? }
+        parse(text)?
+    } catch { _ => { return 0u64 } }
     let j = try { journey(plan, 8)? } catch { _ => { return 0u64 } }
-    assert plan.width == 5 && j.routes[j.root].count == 19_472_201
+    if source.len() == 0 { assert plan.width == 5 && j.routes[j.root].count == 19_472_201 }
     let p = player(j)
-    p.muted = true
     std.hot.box_new(Workshop { plan: move plan, j: move j, p: move p })
 }
 
@@ -20,6 +22,7 @@ pub fn web_close(id: u64) { let _ = std.hot.try_box_drop<Workshop>(id) }
 pub fn web_event(id: u64, code: u32, x: f32, y: f32) -> u32 {
     let .Some(w) = std.hot.try_box_take<Workshop>(id) else { return 0 }
     let muted = w.p.muted
+    let playing = w.p.playing
     let p = w.p
     match code {
         0 => handle(mut p,w.j,.MouseMoved { x, y },1280,800)
@@ -51,26 +54,31 @@ pub fn web_event(id: u64, code: u32, x: f32, y: f32) -> u32 {
             p.space_down = false
             p.music_down = false
         }
-        // A phone range input can seek to an exact step above 2^24.
-        7 => {
-            p.tour = false
-            p.playing = false
-            p.camera.following = true
-            p.fraction = 0.0
-            p.step = std.num.min(w.j.routes[w.j.root].count-1,(x.to_u64() << 16) | y.to_u64())
-        }
         _ => {}
     }
-    let unmuted = muted && !p.muted
+    let enable = !p.muted && (muted || (!playing && p.playing))
     w.p = move p
     let _ = std.hot.try_box_put<Workshop>(id, move w)
-    if unmuted { 1 } else { 0 }
+    if enable { 1 } else { 0 }
 }
 
-// Eight floats of transport state precede the native 12-float quads.
+// Keep the real route index exact in both directions, even above 2^24.
+@export("workshop_seek")
+pub fn web_seek(id: u64, step: u64) {
+    let .Some(w) = std.hot.try_box_take<Workshop>(id) else { return }
+    w.p.tour = false
+    w.p.playing = false
+    w.p.camera.following = true
+    w.p.fraction = 0.0
+    w.p.step = std.num.min(w.j.routes[w.j.root].count-1, step)
+    let _ = std.hot.try_box_put<Workshop>(id, move w)
+}
+
+// Two u64s for the route, then eight floats of state and the native quads.
 // A short buffer returns the required length. Retry with dt=0.
 @export("workshop_frame")
-pub fn web_frame(id: u64, dt: f32, mut out: [f32]) -> u32 {
+pub fn web_frame(id: u64, dt: f32, mut route: [u64], mut out: [f32]) -> u32 {
+    if route.len() != 2 { return 0 }
     let .Some(w) = std.hot.try_box_take<Workshop>(id) else { return 0 }
     if dt > 0.0 { advance(mut w.p,w.j,std.num.min(dt,0.1)) }
     let stats = Traversal {}
@@ -81,8 +89,10 @@ pub fn web_frame(id: u64, dt: f32, mut out: [f32]) -> u32 {
         out[1] = if w.p.playing { 1.0 } else { 0.0 }
         out[2] = if w.p.muted { 1.0 } else { 0.0 }
         out[3] = w.p.camera.zoom.to_f32()
-        out[4] = (w.p.step >> 16).to_f32()
-        out[5] = (w.p.step & 65535).to_f32()
+        route[0] = w.p.step
+        route[1] = w.j.routes[w.j.root].count-1
+        out[4] = w.plan.width.to_f32()
+        out[5] = w.j.routes.len().to_f32()
         out[6] = if w.p.tour { 1.0 } else { 0.0 }
         out[7] = if w.p.camera.following { 1.0 } else { 0.0 }
         for i in 0..panel.len() { out[i+8] = panel[i] }

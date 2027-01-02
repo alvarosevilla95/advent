@@ -35,6 +35,9 @@ dd { margin:0 }
 small { color:#bbb5af }
 header, #press, #readout, .zoom { display:none }
 @media (min-width:761px) and (min-height:531px) and (hover:hover) {
+  main:fullscreen article { width:min(100vw, 160vh) }
+  main:fullscreen nav { display:none }
+  main:fullscreen canvas { outline:none }
   /* Keyboard and screen-reader equivalents for controls painted by Blood. */
   #controls { position:absolute; inset:0; pointer-events:none }
   #controls button, #controls input { position:absolute; opacity:0; margin:0 }
@@ -103,7 +106,7 @@ header, #press, #readout, .zoom { display:none }
     <button id="follow" data-key="67">Follow</button>
     <button id="floor" data-key="70">Floor</button>
     <button class="zoom" data-key="40" aria-label="Zoom out one level">−</button>
-    <input id="seek" aria-label="Step along the route" type="range" min="0" max="19472200" value="9736100">
+    <input id="seek" aria-label="Step along the route" type="range" min="0" max="1" value="0">
     <button class="zoom" data-key="38" aria-label="Zoom in one level">+</button>
   </div>
 </div>
@@ -119,8 +122,8 @@ header, #press, #readout, .zoom { display:none }
 <dialog aria-labelledby="notes">
   <form method="dialog"><button>Close</button></form>
   <h2 id="notes">12 / Field notes</h2>
-  <p>Each room contains 25 smaller rooms. Follow the light along the shortest crossing, 19,472,200 steps from the west door to the east. Take the tour or press Floor to descend all nine levels.</p>
-  <p>Turn sound on and press Play. The room chooses the notes, depth changes their brightness, and the light moves the music from ear to ear.</p>
+  <p>Each room contains <span id="cells"></span> smaller rooms. Follow the light along the shortest crossing, <span id="length"></span> steps from the west door to the east. Take the tour or press Floor to descend all nine levels.</p>
+  <p>Press Play and use M to toggle sound. The room chooses the notes, depth changes their brightness, and the light moves the music from ear to ear.</p>
   <dl>
     <dt>Space · M</dt><dd>Play or pause · Sound</dd>
     <dt>← → · ↑ ↓</dt><dd>Step · Zoom</dd>
@@ -128,12 +131,16 @@ header, #press, #readout, .zoom { display:none }
     <dt>Tap · Drag</dt><dd>Zoom in · Pan the map</dd>
     <dt>R</dt><dd>Return to the west door</dd>
   </dl>
-  <small>Advent of Blood · Day 12 · Public example<br>Made with Blood, bgpu and WebAssembly. <span id="backend"></span></small>
+  <small>Advent of Blood · Day 12 · __EDITION__<br>Made with Blood, bgpu and WebAssembly. <span id="backend"></span></small>
 </dialog>
+<script id="vertex" type="text/plain">__VERTEX__</script>
+<script id="fragment" type="text/plain">__FRAGMENT__</script>
 <script id="shader" type="text/plain">__WGSL__</script>
 <script id="worklet" type="text/plain">__WORKLET__</script>
 <script type="module">
-const bytes = Uint8Array.from(atob("__WASM__"), c => c.charCodeAt(0));
+const decode = data => Uint8Array.from(atob(data), c => c.charCodeAt(0));
+const bytes = decode("__WASM__");
+const input = decode("__INPUT__");
 __SCRIPTS__
 </script>
 <!--
