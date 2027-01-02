@@ -9,7 +9,7 @@ priv enum Filter { All, Aligned, Tilted }
 @derive(Copy)
 priv enum Msg {
     Down(u64), Hover(u64), Up(u64), Leave, Load(u64), Undo, Show(Filter),
-    Play, Tick, Previous, Next, Speed, Seek(f32), Quit
+    Play, Tick, Previous, Next, Speed, Seek(f32), Rays, Quit
 }
 
 // A gesture owns one small snapshot, even when it paints many trees.
@@ -33,6 +33,7 @@ priv struct Editor {
     hover: u64 = OUTSIDE
     brush: Option<bool> = .None
     filter: Filter = .All
+    rays: bool = false
     trees: u64 = 0
     aligned: u64 = 0
     tilted: u64 = 0
@@ -191,6 +192,7 @@ priv fn update(mut s: Editor, msg: Msg, now: u64, mut cmds: ui.Cmds<Msg>) {
                 refresh(mut s, OUTSIDE)
             }
         }
+        .Rays => { s.rays = !s.rays }
         .Show(filter) => { s.filter = filter; refresh(mut s, OUTSIDE) }
         .Previous => {
             if n > 0 { select_square(mut s, if s.index == 0 { n - 1 } else { s.index - 1 }) }

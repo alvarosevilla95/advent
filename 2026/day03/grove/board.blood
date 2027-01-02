@@ -95,6 +95,7 @@ priv fn highlight(s: Editor, mut c: ui.canvas.Ctx, u: f32) {
     let b = center(square.corners[1], u)
     let d = center(square.corners[3], u)
     let opposite = center(square.corners[2], u)
+    if s.rays { guides(mut c, square, u) }
     let fill = ui.Color.from_rgb(color, 0.11 * s.phase)
     c.tri_solid(a, b, opposite, fill, 0)
     c.tri_solid(a, opposite, d, fill, 0)

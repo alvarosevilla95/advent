@@ -320,6 +320,21 @@ Run `blood test day03` to check both parts against all 65,536 possible 4×4
 forests. The [tests](day03/solver_tests.blood) use 14 aligned square masks
 and 6 tilted ones.
 
+### Count 64 possible squares at a time
+
+The [CLI](day03/main.blood) uses [ray tables](day03/rays.blood) for maps
+up to 512 cells on each axis. Fix the top tree and the vertical component
+`dy` of the first side. As `dx` increases, the three other corners move
+right, down-right and down. Bit zero in each word represents `dx = 1`,
+bit 63 represents `dx = 64`, and the next block starts at 65. AND the
+three words and count the set bits. Part 1 uses just `dy = 0` and Part 2
+includes all legal values of `dy`.
+
+The 512-cell limit caps the three tables at 8 MiB combined. Larger maps
+use the original sequential solvers. Bad maps go to the original parser
+to preserve the first row and column in reading order. See the [timings
+and worked example](SECOND_ADVENT.md#day-3--foggy-forest).
+
 ### Foggy Forest editor
 
 Run `blood run advent.day03.grove.main --release` from `2026/`. The native
@@ -335,15 +350,20 @@ Edits live in memory until the window closes.
   slider or arrow keys to inspect a square. Mint marks aligned squares and
   gold marks tilted ones. The diagram highlights the first side and shows
   its vector, the square's area and its bounding box span.
+- Select **Orchard**, then **Rays** in the square inspector. Each column
+  represents a candidate `dx`. Large dots mean trees. Columns 3 and 6
+  have three hits, so both light up in the Match row. Erase the tree at
+  (7, 7) to remove just the larger match. **Undo** brings it back.
 - **Space** plays or pauses the outlines in discovery order. The speed
   button cycles from 1× through 8×. **Esc** closes the window.
 
 Start in [main.blood](day03/grove/main.blood). The [editor state](day03/grove/model.blood)
 stores nine bit masks per undo snapshot and caches the matching squares.
 The [board](day03/grove/board.blood) maps pointer positions back to grid
-cells using the same spacing it uses to draw them. Both the CLI and editor
-call the same [pair scan](day03/part_two.blood). The CLI increments a
-counter while the editor keeps the clockwise corners of each match.
+cells using the same spacing it uses to draw them. The editor uses the
+[original pair scan](day03/part_two.blood) to keep the clockwise corners
+of every match. The optional [ray view](day03/grove/rays.blood) builds
+three short masks for the selected anchor and tilt on the 9×9 board.
 
 Run `blood test day03/grove` for the headless interaction tests. To
 inspect a rendered frame on macOS, run
@@ -366,8 +386,10 @@ list takes O(T) space.
 
 With `inputs/day3.txt` present, run `blood run advent.day03.compare.main --release`.
 The [comparison command](day03/compare.blood) requires the local file and
-prints the forest dimensions, density and both answers. It reads and parses
-once, then uses `std.perf.Bencher` to time each Part 1 solver over 31 samples
+prints the forest dimensions, density and both answers. The first two
+rows time both parts together with parsing and report heap bytes per
+solve over 31 samples. File I/O stays outside the timer. The remaining
+rows reuse a parsed forest and time each Part 1 solver over 31 samples
 and each Part 2 strategy over 15. Each timed result must agree with the
 sequential solver for that part. The measurements include repacking in
 Part 1 and building the tree list in Part 2. Only the synthetic fixtures

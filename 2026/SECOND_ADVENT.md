@@ -111,14 +111,14 @@ including [blood-nix](https://github.com/grisetio/blood-nix),
 
 ## Chapter notebook
 
-**Days 1–2 complete · Day 3 next.** The ideas below are candidates. Day 12 is the
+**Days 1–3 complete · Day 4 next.** The ideas below are candidates. Day 12 is the
 flagship. The rest can earn their place during the walkthrough.
 
 | Day | Blood feature to explore | Possible experience |
 | --- | --- | --- |
 | [1 · Dusty Shed](README.md#day-1--dusty-shed) | Borrowed input, maps and inline storage | North Pole Express terminal replay |
 | [2 · Fulminating Farmland](README.md#day-2--fulminating-farmland) | Refined types, compile-time tables and SIMD | Scrub the two robots' journeys |
-| [3 · Foggy Forest](README.md#day-3--foggy-forest) | Scoped concurrency and deterministic schedules | Edit a forest and watch squares appear |
+| [3 · Foggy Forest](README.md#day-3--foggy-forest) | Bitsets, scoped concurrency and deterministic schedules | Edit a grove and inspect three rays |
 | [4 · Perilous Pier](README.md#day-4--perilous-pier) | Services, typed failures and HTTP | Adapt the barcode repair desk |
 | [5 · Rhythmic Factory](README.md#day-5--rhythmic-factory) | Model checking and Wasm | Reuse Midnight Diner |
 | [6 · Obscured Airfield](README.md#day-6--obscured-airfield) | Layout, niches and generated code | A public cut of the Bloodshot film |
@@ -235,3 +235,47 @@ a static table for readers who prefer text. Use only the public example.
 Show how Blood's [standard library](https://github.com/anomalyco/blood/tree/v0.0.25)
 turns a vector comparison into ARM64 `cmhs.16b`. Follow the cubic easing
 curve into Day 7's shaders and Day 12's camera.
+
+### Day 3 · Foggy Forest
+
+**Puzzle.** Four trees can mark a square even if other trees grow inside.
+Part 1 counts squares aligned with the grid. Part 2 counts every angle,
+including the aligned squares. Our 141×141 forest has 1,508 trees.
+
+**What paid off?** On one M5 Max thread, the original sequential CLI took
+2,086.5 µs for both parts. The [ray solver](day03/rays.blood) took 41.9 µs,
+saving 2.045 ms (49.8×). Blood 0.0.25, medians of six 31-sample release
+medians per solver, alternating order. Each solve parsed the same real input
+and checked both answers. File I/O was excluded. Heap allocation rose from
+70.3 to 688.3 KiB per solve. The [comparison command](day03/bench.blood)
+also preserves the original experiments on already parsed forests.
+
+**How many squares fit in a word?** We spent a day splitting 1,136,278
+pairs between workers. What if one thread could test 64 horizontal offsets
+in a single intersection? Fix the top tree and `dy`. As `dx` grows, the
+other corners move right, down-right and down. Pack the three lines of
+trees into words. Every bit in `right & diagonal & down` that's set counts
+one square. For `dy = 0` these are exactly the squares from Part 1.
+
+**The second trick.** Scan from bottom right to top left so the neighboring
+word is ready to shift by one. As `dy` grows, the three starting positions
+move down, down-left and left. Store each table in the order it will be
+read, so all three scans advance through adjacent words. Above 512 on
+either axis use the original solver to bound table space. Keep the
+[pair scan](day03/part_two.blood) for drawing, where every corner matters.
+
+**The test that mattered.** Omitting the diagonal from the intersection
+failed on seed 0. The generator shrank the case to three trees,
+`...##.` above `...#..`. The repaired code passed the replay. The [tests](day03/solver_tests.blood)
+also cover all 65,536 four-by-four forests against independent masks.
+Four isolated trees at offsets 64 and 65 catch the transition between
+words that small boards can never exercise.
+
+**Essay and showcase.** Keep the [grove](README.md#foggy-forest-editor)
+interactive. In Orchard, choose Rays. The top-left tree starts two aligned
+squares. The mask has bits 2 and 5 set, so the offsets are 3 and 6.
+Erase the bottom-right tree and watch the second bit disappear. Contrast
+this with the tilted preset. Keep the moonlit palette and bring the
+[Blood UI](https://github.com/anomalyco/blood/tree/v0.0.25/pkg/ui) editor's
+gestures and undo to the site. Use the original presets, keyboard and
+touch editing, a text account of matches and a static diagram for fallback.

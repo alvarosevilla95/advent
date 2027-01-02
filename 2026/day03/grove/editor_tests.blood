@@ -165,3 +165,64 @@ test "unrelated erases keep the selection and redundant clears do not consume un
     update(mut s, .Up(4), 0, mut cmds)
     assert s.trees == 5
 }
+
+test "each ray intersection matches exactly the outlines with the same anchor and dy" {
+    let s = initial()
+    let cmds = ui.Cmds.new<Msg>()
+    for id in [0u64, 1, 2] {
+        update(mut s, .Load(id), 0, mut cmds)
+        for sq in s.matches {
+            let a = sq.corners[0]
+            let dy = sq.corners[1].y - a.y
+            let expected = 0u64
+            for other in s.matches {
+                let b = other.corners[1]
+                if other.corners[0] == a && b.y - a.y == dy {
+                    expected |= 1u64 << (b.x - a.x - 1).to_u64()
+                }
+            }
+            let masks = ray_masks(s.plot, a, dy.to_u64())
+            assert masks[3] == expected
+        }
+    }
+}
+
+test "Rays toggles on the selected square and survives resizing and undo" {
+    let s = initial()
+    let sh = ui.Window.headless(.Dark)
+    let scene = ui.Scene.open<Msg>(128, 1040.0, 740.0)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let root = ui.key("grove")
+    let panel = root.child("workspace").child("sidebar")
+    let toggle = panel.child("inspector").child("mode").child("rays")
+    let .Some(button) = scene.rect_of(toggle) else { assert false; return }
+    let x = button.x + button.w * 0.5
+    let y = button.y + button.h * 0.5
+    scene.input_with(mut s, .Down { x, y }, draw, test_on)
+    scene.input_with(mut s, .Up { x, y }, draw, test_on)
+    assert s.rays && s.index == 0
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert sh.core.gpu.error is .None
+    scene.input_with(mut s, .Activate { id: root.child("header").child("orchard") }, draw, test_on)
+    scene.input_with(mut s, .Resize { width: 754.0, height: 550.0 }, draw, test_on)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let masks = ray_masks(s.plot, s.matches[0].corners[0], 0)
+    assert masks[3] == 0b00100100
+    let .Some(map) = scene.rect_of(root.child("workspace").child("map")) else { assert false; return }
+    let corner_x = map.x + 8.0 * pitch(map.w)
+    let corner_y = map.y + 8.0 * pitch(map.w)
+    scene.input_with(mut s, .Down { x: corner_x, y: corner_y }, draw, test_on)
+    scene.input_with(mut s, .Up { x: corner_x, y: corner_y }, draw, test_on)
+    assert ray_masks(s.plot, s.matches[0].corners[0], 0)[3] == 0b00000100
+    scene.input_with(mut s, .Activate { id: root.child("header").child("undo") }, draw, test_on)
+    assert ray_masks(s.plot, s.matches[0].corners[0], 0) == masks
+    scene.input_with(mut s, .Activate { id: root.child("header").child("clear") }, draw, test_on)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert s.matches.is_empty()
+    scene.input_with(mut s, .Activate { id: root.child("header").child("undo") }, draw, test_on)
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert s.rays && s.matches.len() == 6
+    scene.input_with(mut s, .Activate { id: toggle }, draw, test_on)
+    assert !s.rays
+    assert sh.core.gpu.error is .None
+}

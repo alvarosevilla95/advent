@@ -99,20 +99,31 @@ priv fn inspector(s: Editor, mut v: ui.View<Msg>, w: f32, h: f32) {
         let dy = sq.corners[1].y - sq.corners[0].y
         let area = dx * dx + dy * dy
         let span = dx + dy
-        label(mut v, name, 18.0, 12.0, w - 115.0, 19.0, color, ui.FACE_BOLD, .Left)
-        label(mut v, "$at / $n", w - 115.0, 16.0, 96.0, 14.0, PAPER, ui.FACE_SEMIBOLD, .Right)
+        let title = if s.rays { "(${sq.corners[0].x}, ${sq.corners[0].y})   dy $dy" } else { name }
+        label(mut v, title, 16.0, 12.0, w - 152.0, 17.0, color, ui.FACE_BOLD, .Left)
+        label(mut v, "$at / $n", w - 156.0, 15.0, 72.0, 13.0, PAPER, ui.FACE_SEMIBOLD, .Right)
         let r = std.num.min(w * 0.26, h - 76.0)
         let left = r + 48.0
         let t = (h + 40.0) * 0.5
-        let keys = ["Vector", "Area", "Box span"]
-        let values = ["($dx, $dy)", "$area", "$span"]
-        for i in 0..3u64 {
-            let y = t - 37.0 + i.to_f32() * 27.0
-            label(mut v, keys[i], left, y, 80.0, 14.0, SUBTLE, ui.FACE_MEDIUM, .Left)
-            label(mut v, values[i], left, y, w - left - 20.0, 14.0, PAPER, ui.FACE_SEMIBOLD, .Right)
+        if s.rays {
+            ray_table(s, mut v, w, h)
+        } else {
+            let keys = ["Vector", "Area", "Box span"]
+            let values = ["($dx, $dy)", "$area", "$span"]
+            for i in 0..3u64 {
+                let y = t - 37.0 + i.to_f32() * 27.0
+                label(mut v, keys[i], left, y, 80.0, 14.0, SUBTLE, ui.FACE_MEDIUM, .Left)
+                label(mut v, values[i], left, y, w - left - 20.0, 14.0, PAPER, ui.FACE_SEMIBOLD, .Right)
+            }
         }
-        v.canvas_static("diagram", ui.Size { w, h }) { mut c =>
-            diagram(mut c, 24.0, t - r * 0.5, r, dy.to_f32() / span.to_f32(), color)
+        v.row("mode", ui.Box { h: .Fixed(48.0), align: .Center }) { mut v =>
+            v.space()
+            button(mut v, "rays", "Rays", 62.0, s.rays, .Rays)
+            v.spacer("inset", .Fixed(10.0), .Fixed(1.0))
+        }
+        if s.rays { return }
+        v.canvas_static("diagram", ui.Size { w, h: h - 48.0 }) { mut c =>
+            diagram(mut c, 24.0, t - r * 0.5 - 48.0, r, dy.to_f32() / span.to_f32(), color)
         }
     }
 }

@@ -1,0 +1,74 @@
+namespace advent.day03.grove
+
+priv const RAY_COLORS: [u32; 3] = [0x8ed7ff, 0xcdb1ff, 0xffac92]
+
+// With A and dy fixed, B moves right, C down-right and D down.
+// On this 9×9 board each candidate dx fits in one of eight columns.
+priv fn ray_cell(a: advent.day03.Point, dy: u64, ray: u64, dx: u64) -> u64 {
+    let x = a.x.to_u64()
+    let y = a.y.to_u64()
+    let col = if ray == 0 { x + dx } else if ray == 1 { x - dy + dx } else { x - dy }
+    let row = if ray == 0 { y + dy } else if ray == 1 { y + dy + dx } else { y + dx }
+    if col >= SIZE || row >= SIZE { return OUTSIDE }
+    row * SIZE + col
+}
+
+priv fn ray_masks(plot: Plot, a: advent.day03.Point, dy: u64) -> [u64; 4] {
+    let masks: [u64; 4] = [0; 4]
+    for ray in 0..3u64 {
+        for dx in 1..SIZE {
+            let cell = ray_cell(a, dy, ray, dx)
+            if cell == OUTSIDE { break }
+            if occupied(plot, cell) { masks[ray] |= 1u64 << (dx - 1) }
+        }
+    }
+    masks[3] = masks[0] & masks[1] & masks[2]
+    masks
+}
+
+priv fn guides(mut c: ui.canvas.Ctx, square: advent.day03.Square, u: f32) {
+    let a = square.corners[0]
+    let dy = (square.corners[1].y - a.y).to_u64()
+    for ray in 0..3u64 {
+        let color = RAY_COLORS[ray]
+        let start = ray_cell(a, dy, ray, 0)
+        let from = ui.canvas.Pt.new(((start % SIZE) + 1).to_f32() * u, ((start / SIZE) + 1).to_f32() * u)
+        for dx in 1..SIZE {
+            let cell = ray_cell(a, dy, ray, dx)
+            if cell == OUTSIDE { break }
+            let to = ui.canvas.Pt.new(((cell % SIZE) + 1).to_f32() * u, ((cell / SIZE) + 1).to_f32() * u)
+            c.line(from, to, ui.canvas.StrokeStyle { width: 2.0, ink: rgb(color), dash_period: 8.0, dash_duty: 0.6 })
+            c.arc(to, u * 0.32, 0.0, 6.283185, ui.canvas.StrokeStyle { width: 1.5, ink: rgb(color) })
+            from = to
+        }
+    }
+}
+
+priv fn ray_table(s: Editor, mut v: ui.View<Msg>, w: f32, h: f32) {
+    let sq = s.matches[s.index]
+    let a = sq.corners[0]
+    let dx = (sq.corners[1].x - a.x).to_u64()
+    let dy = (sq.corners[1].y - a.y).to_u64()
+    let masks = ray_masks(s.plot, a, dy)
+    let names = ["Right", "Diagonal", "Down", "Match"]
+    let step = (w - 93.0) / 8.0
+    let row = (h - 52.0) / 5.0
+    let top = 44.0
+    let color = if dy == 0 { MINT } else { GOLD }
+    label(mut v, "dx", 16.0, top, 60.0, 13.0, SUBTLE, ui.FACE_SEMIBOLD, .Left)
+    for i in 0..4u64 {
+        let ink = if i == 3 { color } else { RAY_COLORS[i] }
+        label(mut v, names[i], 16.0, top + (i + 1).to_f32() * row, 65.0, 13.0, ink, ui.FACE_SEMIBOLD, .Left)
+    }
+    for k in 1..SIZE {
+        let x = 80.0 + (k - 1).to_f32() * step
+        if k == dx { rect(mut v, x + 2.0, top - 2.0, step - 4.0, row * 4.0 + 22.0, 7.0, 0x31515a) }
+        label(mut v, "$k", x, top, step, 13.0, if k == dx { PAPER } else { SUBTLE }, ui.FACE_SEMIBOLD, .Center)
+        for i in 0..4u64 {
+            let ink = if i == 3 { color } else { RAY_COLORS[i] }
+            let hit = masks[i].bit(k - 1)
+            let y = top + (i + 1).to_f32() * row + 9.0
+            dot(mut v, x + step * 0.5, y, if hit { 5.0 } else { 1.8 }, if hit { ink } else { 0x65828a })
+        }
+    }
+}
