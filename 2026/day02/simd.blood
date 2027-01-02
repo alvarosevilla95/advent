@@ -95,3 +95,47 @@ priv fn reduce_penalties(
     if penalty == INVALID { return part_two_scalar(input)? }
     bytes.len().checked_mul(6)? - penalty.to_u64()
 }
+
+// The original CLI made two passes. Keep it as a baseline and for precise errors.
+pub fn reference(input: [u8]) -> (u64, u64) fails { InvalidInstruction, std.Overflow } {
+    (part_one(input)?, part_two_swizzle(input)?)
+}
+
+pub fn solve_both(input: [u8]) -> (u64, u64) fails { InvalidInstruction, std.Overflow } {
+    if adjacent(program(input)) is .Some(answers) { return answers }
+    reference(input)?
+}
+
+// Each distance is prev - curr, plus six if curr >= prev. The differences
+// cancel except for the final penalty. Starting at red always adds six.
+priv fn adjacent(bytes: [u8]) -> Option<(u64, u64)> {
+    if bytes.len() == 0 { return .Some((0, 0)) }
+    // At most 255 increments per byte lane after the first instruction.
+    if bytes.len() > 1 + 255 * 16 { return .None }
+    let laps = std.simd.u8x16.splat(0)
+    let maxima = std.simd.u8x16.splat(0)
+    let zero = std.simd.u8x16.splat(0)
+    let unit = std.simd.u8x16.splat(1)
+    let at = 1u64
+    while at + 16 <= bytes.len() {
+        let prev = swizzle_penalties(std.simd.u8x16.load_tail(bytes, at - 1, 'r'))
+        let curr = swizzle_penalties(std.simd.u8x16.load_tail(bytes, at, 'r'))
+        laps = laps + std.simd.u8x16.select(curr >= prev, unit, zero)
+        maxima = std.simd.u8x16.max(maxima, curr)
+        at += 16
+    }
+    let count = 1u64
+    for v in std.simd.u8x16.to_array(laps) { count += v.to_u64() }
+    let penalty = PENALTY_BY_BYTE[bytes[0].to_u64()]
+    for v in std.simd.u8x16.to_array(maxima) { penalty = std.num.max(penalty, v) }
+    let last = PENALTY_BY_BYTE[bytes[at - 1].to_u64()]
+    while at < bytes.len() {
+        let curr = PENALTY_BY_BYTE[bytes[at].to_u64()]
+        penalty = std.num.max(penalty, curr)
+        if curr >= last { count += 1 }
+        last = curr
+        at += 1
+    }
+    if penalty == INVALID { return .None }
+    .Some((count * 6 - last.to_u64(), bytes.len() * 6 - penalty.to_u64()))
+}

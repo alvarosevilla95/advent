@@ -1,9 +1,5 @@
 namespace advent.day02
 
-priv fn solve(input: [u8]) -> (u64, u64) fails { InvalidInstruction, std.Overflow } {
-    (part_one(input)?, part_two_swizzle(input)?)
-}
-
 pub fn main()
     needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, InvalidInstruction, std.Overflow }
@@ -11,9 +7,9 @@ pub fn main()
     let path = "inputs/day2.txt"
     let (one, two) = if std.sys.Fs.exists(path)? {
         let input = std.sys.Fs.read(path)?
-        solve(input)?
+        solve_both(input)?
     } else {
-        solve("obbvb")?
+        solve_both("obbvb")?
     }
     std.sys.Stdio.write_out("$one\n$two\n")?
 }

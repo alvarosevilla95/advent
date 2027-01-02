@@ -52,3 +52,39 @@ test "only the six waypoint bytes name a color" {
     }
     assert valid == CYCLE.len()
 }
+
+@tag("vm")
+test "adjacent SIMD agrees with walking and choosing the farthest stop" (seed: u64, mut t: std.Tape) {
+    // Retain at least one full block of comparisons even after shrinking.
+    let input = Vec.filled<u8>(17, 'r')
+    for i in 0..input.len() { input[i] = "roygbv".byte(t.pick(6)) }
+    let tail = t.vec(64) { mut draw => "roygbv".byte(draw.pick(6)) }
+    for byte in tail { input.push(byte) }
+    let walked = 0u64
+    for target in input {
+        walked += 1
+        while "roygbv".byte(walked % 6) != target { walked += 1 }
+    }
+    let expected = (walked, greedy(input))
+    assert adjacent(input) == .Some(expected)
+    assert solve_both(input)? == expected
+}
+
+test "each lane can count 255 full laps before falling back" {
+    for n in [16u64, 17, 18, 32, 33, 34, 4080, 4081, 4082, 4097] {
+        let input = Vec.filled<u8>(n, 'r')
+        let expected = (n * 6, n * 6)
+        if n <= 4081 { assert adjacent(input) == .Some(expected) }
+        else { assert adjacent(input) is .None }
+        assert solve_both(input)? == expected
+    }
+}
+
+test "mixed colors straddle the final SIMD block and the fallback" {
+    for n in [4080u64, 4081, 4082] {
+        let input = mixed_program(n)
+        let expected = reference(input)?
+        if n <= 4081 { assert adjacent(program(input)) == .Some(expected) }
+        assert solve_both(input)? == expected
+    }
+}

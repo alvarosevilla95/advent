@@ -76,3 +76,26 @@ pub fn bench_two_swizzle_long(mut b: std.perf.Bencher) -> u64 {
 pub fn bench_two_gather_long(mut b: std.perf.Bencher) -> u64 {
     measure(mut b, mixed_program(32768), 196603) { input => part_two_gather(input) ?? 0 }
 }
+
+// Compare the complete CLI workloads on identical, already loaded bytes.
+priv fn measure_both(mut b: std.perf.Bencher, input: [u8], expected: (u64, u64),
+    run: [u8] -> (u64, u64)) -> u64
+{
+    b.set_bytes_per_iter(input.len())
+    let checksum = 0u64
+    while b.step() {
+        let (one, two) = run(input)
+        assert one.black_box() == expected.0
+        assert two.black_box() == expected.1
+        checksum = checksum.wrapping_add(one).wrapping_add(two)
+    }
+    checksum
+}
+
+pub fn bench_both_reference(mut b: std.perf.Bencher) -> u64 {
+    measure_both(mut b, mixed_program(932), (3346, 5587)) { input => reference(input) ?? (0, 0) }
+}
+
+pub fn bench_both_adjacent(mut b: std.perf.Bencher) -> u64 {
+    measure_both(mut b, mixed_program(932), (3346, 5587)) { input => solve_both(input) ?? (0, 0) }
+}
